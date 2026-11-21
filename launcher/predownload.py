@@ -275,8 +275,14 @@ def run_predownload_check(ui: UIPort, minecraft_dir: Path, _tr) -> Optional[bool
         ``False`` —— 用户放弃预下载（此时仍会写"已询问过"标记，与原实现一致）；
         ``True``  —— 已发起下载（返回时进度窗口已按原 ``wait_window`` 语义关闭）。
 
-    线程约定：与原实现一致 —— 本函数由主线程（``app.after`` 回调）调用，
-    下载仍然跑在 ``_run_download`` 线程里，没有把阻塞工作搬到新线程。
+    线程约定：可以在**任意线程**调用（QML 版的启动链条把它放进后台任务）。
+    UI 端口自己负责切回主线程；下载仍然跑在 ``_run_download`` 线程里。
+
+    ``ui.show_progress(modal=True, wait_event=finished)`` 阻塞的是**本线程**，
+    不是界面线程：窗口没关之前这里不会往下走。这条时序是必需的 —— 抢在窗口
+    建好之前调 ``close_progress`` 会把刚弹出的窗口立刻关掉，随后还在队列里的
+    进度上报又会开出一个没有标题的会话，谁也关不掉（用户看到的"解压中"永远
+    留着、什么都点不了）。
     """
     if is_predownloaded(minecraft_dir):
         return None
@@ -308,10 +314,14 @@ def run_predownload_check(ui: UIPort, minecraft_dir: Path, _tr) -> Optional[bool
     finished = threading.Event()
 
     def _run_download():
-        dl_result = predownloader.run()
-        # 收尾在主线程之外执行：关闭进度窗/弹提示都由端口负责切主线程
-        _finish_predownload(ui, _tr, dl_result)
-        finished.set()
+        try:
+            dl_result = predownloader.run()
+            # 收尾在主线程之外执行：关闭进度窗/弹提示都由端口负责切主线程
+            _finish_predownload(ui, _tr, dl_result)
+        finally:
+            # 无论收尾成没成功都要放行等待方：`finished` 同时也是端口的
+            # wait_event，漏掉它会让调用线程一直等一个不会到来的关闭。
+            finished.set()
 
     download_thread = threading.Thread(target=_run_download, daemon=True)
     download_thread.start()
@@ -324,10 +334,12 @@ def run_predownload_check(ui: UIPort, minecraft_dir: Path, _tr) -> Optional[bool
 
     # 建窗 + 模态等待，等价原来的
     #   progress_win = _create_progress_window(...) ; progress_win.wait_window()
-    # 先起线程再建窗是刻意的：modal 等待会在主线程阻塞，而端口只在主线程就地建窗
-    # （worker 的上报只能入队），所以窗口必须由这一次调用创建。
-    # wait_event 是兜底：等待"窗口关闭"或"下载线程结束"二者先到 —— 就算
-    # close_progress 抢在窗口之前被轮询消费掉，主线程也不会死等。
+    # 先起线程再建窗是刻意的：端口只在主线程就地建窗（worker 的上报只能入队），
+    # 所以窗口必须由这一次调用创建。`modal=True` 阻塞的是**调用线程**：窗口没关
+    # 之前这里不会继续往下走，也就不会把结束提示/关闭请求提前排进队列 —— 老路径
+    # 正是那样把窗口刚建好就关掉的（随后残留的"解压中"上报把无主会话开了回来）。
+    # wait_event 是兜底：等"窗口关闭"或"下载线程结束"二者先到，端口侧的关闭请求
+    # 万一丢了，调用线程也不会被挂死。
     ui.show_progress(
         ProgressReport(
             title=_tr("predownload_progress_title"),
@@ -342,8 +354,9 @@ def run_predownload_check(ui: UIPort, minecraft_dir: Path, _tr) -> Optional[bool
         modal=True,
         wait_event=finished,
     )
-    # 兜底：若上面是因 wait_event 提前结束的，确保残留的进度窗口被关掉
-    # （正常路径下这里是无操作：窗口已由 close_progress 关闭）
+    # 兜底关闭：正常路径下窗口已由 `_finish_predownload` 的 close_progress 关掉
+    # （端口那边是"没有会话就忽略"的幂等空操作）；若上面是被 wait_event 提前
+    # 放行的，这一句负责把还没关的窗口清掉。
     ui.close_progress(_tr("predownload_progress_title"))
 
     return True

@@ -35,12 +35,16 @@ QTimer 照常工作，worker 的请求仍会被处理、取消按钮仍然可点
   与 Tk 版同一取舍）：宁可"用户还没读完、流程已经继续"，也绝不让 worker 永久卡死。
 - ``show_progress(modal=True)`` 与 Tk 版一样**没有超时**：调用方必须保证最终调用
   ``close_progress``（或传入 ``wait_event``，由后台任务置位来放行）。
+  它阻塞的是**调用线程**，不是界面线程：worker 线程投递后等会话事件，主线程
+  就地显示后用嵌套事件循环等同一件事。这样"窗口没关之前调用方不会继续往下走"，
+  不会出现"调用方抢先把 close_progress 排进队列、窗口刚建好就被自己关掉"的时序
+  （预下载的"解压中"永远关不掉就是这么来的）。
 
 ## 与 ``TkUIPort`` 的差异（其余逐条对齐）
 
 1. 不做 Tk 那种"打开即模态"的隐式阻塞：主线程调用 ``show_info`` 这类**非阻塞**
    请求会立刻返回（QML 对话框天生异步）。只有显式要求阻塞（``blocking=True`` /
-   ``modal=True``）或问答类方法才会等待。
+   ``modal=True``）或问答类方法才会等待；``modal=True`` 等的是**调用线程**。
 2. 主线程上的等待同样受 ``timeout_s`` 限制（Tk 的 ``wait_window`` 没有超时）——
    宁可返回兜底值，也不让主线程永久挂住整个界面。
 3. 降级路径直接委托给内部的 ``NullUIPort``，返回值与日志与无界面场景逐字一致。
@@ -96,6 +100,9 @@ MIN_POLL_MS = 5
 PROGRESS_KWARGS = ("heading", "detail", "cancel_label", "on_cancel", "modal", "wait_event")
 #: 需要宿主作答的请求种类（其余是即发即忘）
 REPLY_KINDS = frozenset({"show_alert", "confirm", "ask_text", "choose"})
+#: 等模态进度会话时的轮询间隔（秒）。没有"两个 Event 一起等"的原语，
+#: ``wait_event`` 只能轮询；50ms 对用户不可感知，也不会烧 CPU。
+PROGRESS_WAIT_POLL_S = 0.05
 #: 提示类方法的 level（与宿主 kind 同一套字符串）
 ALERT_LEVELS = (KIND_INFO, KIND_WARNING, KIND_ERROR)
 
@@ -112,6 +119,11 @@ class _Request:
     error: Optional[BaseException] = None
     replied: bool = False
     reply: Optional[Reply] = None
+    #: 仅 ``show_progress``：提交时的进度会话代号。会话关闭时代号 +1，
+    #: 排队期间会话被关掉的请求在轮询体里按过期丢弃（不能让它把会话开回来）。
+    progress_epoch: Optional[int] = None
+    #: 仅 ``show_progress(modal=True)``：这次会话关闭时要放行的等待事件。
+    progress_waiter: Optional[threading.Event] = None
 
 
 class QtUIPort:
@@ -147,6 +159,10 @@ class QtUIPort:
         self._null = NullUIPort(name="QtUIPort(降级)")
         self._progress_title: Optional[str] = None
         self._progress_done: Optional[threading.Event] = None
+        #: 进度会话代号：每关掉一个会话 +1，用于丢弃"排队期间会话已经关闭"的上报
+        self._progress_epoch = 0
+        #: 不是会话事件的模态等待者（会话已经开着时又来的 modal 请求）
+        self._progress_waiters: List[threading.Event] = []
         self._modal_loop: Optional[QEventLoop] = None
         self.log = logging.getLogger("app.bridges.ui_port_qt")
 
@@ -235,6 +251,7 @@ class QtUIPort:
         self._scheduled = False
         self._release_pending()
         self._release_inflight()
+        self._release_progress()
         # 主线程正处于嵌套等待时直接退出它；其他线程只改标志，让嵌套循环的
         # QTimer 自己发现 _stopped 后退出（不跨线程碰 QEventLoop）。
         if self._on_main_thread() and self._modal_loop is not None:
@@ -267,6 +284,22 @@ class QtUIPort:
             req.result = req.fallback
             if req.event is not None:
                 req.event.set()
+
+    def _release_progress(self) -> None:
+        """放行所有在等模态进度的调用方（端口停止时不能让后台线程干等）。"""
+        with self._lock:
+            waiters, self._progress_waiters = self._progress_waiters, []
+            done = self._progress_done
+        if done is not None:
+            done.set()
+        for waiter in waiters:
+            waiter.set()
+
+    @staticmethod
+    def _release_progress_waiter(waiter: Optional[threading.Event]) -> None:
+        """放行一个等待者（没有就是空操作）。"""
+        if waiter is not None:
+            waiter.set()
 
     def _mark_inflight(self, req: _Request, active: bool) -> None:
         with self._lock:
@@ -338,6 +371,10 @@ class QtUIPort:
                 # 结果由宿主的 reply 写进 req.result，绝不能拿处理函数的返回值覆盖它
                 # （host.present() 返回 None，覆盖一次就等于所有答案都丢了）
                 handler(reply=req.reply, **req.payload)
+            elif req.kind == "show_progress":
+                # 代号 / 等待事件是本端口自己的簿记，不进 payload（payload 是
+                # 建窗参数，原样交给 _do_show_progress）
+                req.result = handler(**req.payload, epoch=req.progress_epoch, waiter=req.progress_waiter)
             else:
                 req.result = handler(**req.payload)
         except Exception as e:  # noqa: BLE001 - 单条请求失败不能连累调用方
@@ -539,12 +576,78 @@ class QtUIPort:
         )
 
     def show_progress(self, report: ProgressReport, **kwargs: Any) -> None:
-        """显示/更新进度对话框；只认 ``PROGRESS_KWARGS`` 里的扩展参数。"""
+        """显示/更新进度对话框；只认 ``PROGRESS_KWARGS`` 里的扩展参数。
+
+        ``modal=True`` 时**调用线程**等到"这个进度会话关闭"才返回，界面线程
+        始终能响应：
+
+        * worker 线程：把请求投进队列后等会话事件；
+        * 主线程：就地显示，再用嵌套事件循环等同一件事。
+
+        没有超时（与 Tk 版 ``wait_window`` 一致）：调用方必须最终调
+        ``close_progress``，或传 ``wait_event`` 让后台任务置位放行。这条
+        契约保证"窗口没关之前调用方不会继续往下走"—— 少了它，调用方会抢在
+        窗口建好之前就把 ``close_progress`` 排进队列（预下载曾经就是这样：
+        窗口刚弹出来就被自己关掉，随后残留的进度上报又开出一个**没有标题**的
+        会话，再也没人关得掉，整窗遮罩把用户锁死）。
+        """
         if not self._ready():
             self._degrade("show_progress", report, **kwargs)
             return
         payload = {k: v for k, v in kwargs.items() if k in PROGRESS_KWARGS}
-        self._call("show_progress", report=report, **payload)
+        modal = bool(payload.get("modal", False))
+        wait_event = payload.get("wait_event")
+        if not isinstance(wait_event, threading.Event):
+            wait_event = None
+        # 只把"建窗参数"投给 ``_do_show_progress``；modal / wait_event 由本方法消费
+        request_payload = {
+            "report": report,
+            "heading": payload.get("heading"),
+            "detail": payload.get("detail"),
+            "cancel_label": payload.get("cancel_label") or "",
+            "on_cancel": payload.get("on_cancel"),
+        }
+        with self._lock:
+            epoch = self._progress_epoch
+
+        if self._on_main_thread():
+            req = self._new_request("show_progress", request_payload, wait=False, fallback=None)
+            req.progress_epoch = epoch
+            self._handle(req)
+            if not modal or not req.result:
+                # 没开窗（过期上报 / 宿主缺位）就没有可等的东西
+                return
+            done = self._progress_done
+            if done is None:  # 会话在显示的同时已经被别的路径收掉了
+                return
+            self._enter_modal_loop(done, wait_event=wait_event, timeout_s=None)
+            return
+
+        waiter = threading.Event() if modal else None
+        req = self._new_request("show_progress", request_payload, wait=False, fallback=None)
+        req.progress_epoch = epoch
+        req.progress_waiter = waiter
+        self._queue.put(req)
+        if waiter is not None:
+            self._await_progress(waiter, wait_event)
+
+    def _await_progress(self, waiter: threading.Event, wait_event: Optional[threading.Event]) -> None:
+        """worker 线程等"这次进度会话结束"（``modal=True`` 的阻塞语义）。
+
+        放行条件：会话关闭（由 ``_do_close_progress`` 置位）、``wait_event``、
+        端口停止、宿主消失。后两条是"绝不让后台线程永久卡住"的兜底 —— 界面都
+        没了的时候，模态等待没有意义。
+
+        为什么轮询而不是 ``waiter.wait()``：``wait_event`` 是外部传入的
+        ``threading.Event``，标准库没有"两个 Event 一起等"的原语，兼顾两者最省
+        的写法是按小间隔醒来重查（``PROGRESS_WAIT_POLL_S``）。
+        """
+        while not waiter.is_set():
+            if self._stopped or not self._host_available:
+                return
+            if wait_event is not None and wait_event.is_set():
+                return
+            waiter.wait(PROGRESS_WAIT_POLL_S)
 
     def close_progress(self, title: Optional[str] = None) -> None:
         """关闭进度对话框；``title`` 不为 None 时只关闭标题匹配的那个。"""
@@ -635,24 +738,48 @@ class QtUIPort:
         detail: Optional[str] = None,
         cancel_label: str = "",
         on_cancel: Optional[Callable[[], None]] = None,
-        modal: bool = False,
-        wait_event: Optional[threading.Event] = None,
-    ) -> None:
-        """显示或更新进度对话框。
+        epoch: Optional[int] = None,
+        waiter: Optional[threading.Event] = None,
+    ) -> bool:
+        """显示或更新进度对话框；**返回是否真的把这次上报交给了宿主**。
 
         端口只维护**一个**进度会话：``report.title`` 非空时记住标题（之后的
         ``report.title is None`` 表示沿用），``close_progress`` 结束会话。
         ``heading`` / ``cancel_label`` / ``on_cancel`` 是建窗参数，宿主只在首次
-        创建时使用它们（与 Tk 版一致）。
+        创建时使用它们（与 Tk 版一致）。``waiter``（modal 调用方的等待事件）在
+        新会话里直接当"会话关闭"事件；会话已经开着时登记进 ``_progress_waiters``。
 
-        ``modal=True`` 时在主线程用嵌套事件循环等待，放行条件是"标题匹配的
-        ``close_progress``"或 ``wait_event`` 置位 —— 与 Tk 版 ``wait_window``
-        等价，且**没有超时**（调用方必须保证收尾）。
+        两种上报会被丢弃（返回 False，并立刻放行等待者）：
+
+        1. ``epoch`` 与会话代号不符 —— 请求排队期间会话已经被 close_progress 关了；
+        2. **没有打开的会话**，却只带更新不带标题 —— 已关闭会话的残响。放它进来
+           会新建一个没有标题的会话，而 ``close_progress`` 带着标题，永远匹配
+           不上它（用户看到的就是"进度窗关不掉、整窗点不动"）。
         """
+        if report is None:
+            self.log.warning("进度上报缺少 report，已忽略")
+            self._release_progress_waiter(waiter)
+            return False
+        if epoch is not None and epoch != self._progress_epoch:
+            self.log.debug(
+                "丢弃过期进度上报（提交于会话 #%s，当前 #%s）：排队期间会话已关闭", epoch, self._progress_epoch
+            )
+            self._release_progress_waiter(waiter)
+            return False
+        if self._progress_title is None and not getattr(report, "title", None):
+            self.log.debug("丢弃没有标题的进度上报：当前没有打开的进度会话（已关闭会话的残响）")
+            self._release_progress_waiter(waiter)
+            return False
+
         if self._progress_done is None:
-            self._progress_done = threading.Event()
+            # 新会话：modal 调用方的等待事件直接当会话事件，close 时一并放行
+            self._progress_done = waiter if waiter is not None else threading.Event()
+        elif waiter is not None and waiter is not self._progress_done:
+            with self._lock:
+                self._progress_waiters.append(waiter)
         if report.title:
             self._progress_title = report.title
+
         payload = {
             "report": report,
             "title": self._progress_title,
@@ -664,30 +791,41 @@ class QtUIPort:
         host = self._host
         if host is None:
             self.log.warning("宿主缺位，进度请求已忽略")
-        else:
-            host.show_progress(payload)
-        if not modal:
-            return
-        if not self._on_main_thread():  # 防御：嵌套事件循环只能在主线程开
-            self.log.warning("show_progress(modal=True) 只能在主线程等待，已按非模态处理")
-            return
-        self._enter_modal_loop(self._progress_done, wait_event=wait_event, timeout_s=None)
+            self._release_progress_waiter(waiter)
+            return False
+        host.show_progress(payload)
+        return True
 
     def _do_close_progress(self, title: Optional[str] = None) -> None:
-        """关闭进度对话框；``title`` 不为 None 时只关闭标题匹配的那个。"""
+        """关闭进度对话框；``title`` 不为 None 时只关闭标题匹配的那个。
+
+        标题不匹配时**不关**（那是一次过期的关闭请求，不能误伤当前会话）；簿记里
+        没有会话时也什么都不做（重复关闭是调用方的常态）。"关不掉的会话"在源头
+        就堵住了：没有会话时的无标题上报会被 ``_do_show_progress`` 丢弃。
+        """
+        host = self._host
         if self._progress_title is None:
             self.log.debug("当前没有进度会话，close_progress(%s) 已忽略", title)
             return
         if title is not None and title != self._progress_title:
             self.log.debug("close_progress(%s) 与当前进度 %r 不匹配，已忽略", title, self._progress_title)
             return
+
         done, self._progress_done = self._progress_done, None
         self._progress_title = None
-        host = self._host
-        if host is not None:
-            host.close_progress()
-        if done is not None:
-            done.set()
+        # 会话结束：之后还在队列里的上报一律按过期丢弃（见 _do_show_progress）
+        with self._lock:
+            self._progress_epoch += 1
+            waiters, self._progress_waiters = self._progress_waiters, []
+        try:
+            if host is not None:
+                host.close_progress()
+        finally:
+            # 先关界面、再放行等待方：调用方醒来时窗口已经消失
+            if done is not None:
+                done.set()
+            for waiter in waiters:
+                waiter.set()
 
     def _do_set_clipboard(self, text: str) -> bool:
         """写入剪贴板；失败返回 False，由调用方降级提示（不假装成功）。"""
@@ -725,6 +863,8 @@ class QtUIPort:
             "pending": self._queue.qsize(),
             "inflight": len(self._inflight),
             "progress_title": self._progress_title,
+            "progress_epoch": self._progress_epoch,
+            "progress_waiters": len(self._progress_waiters),
             "modal_waiting": self._modal_loop is not None,
         }
 
@@ -734,4 +874,4 @@ class QtUIPort:
         return f"<QtUIPort {state} host={host} pending={self._queue.qsize()}>"
 
 
-__all__ = ["DEFAULT_POLL_MS", "DEFAULT_TIMEOUT_S", "QtUIPort"]
+__all__ = ["DEFAULT_POLL_MS", "DEFAULT_TIMEOUT_S", "PROGRESS_WAIT_POLL_S", "QtUIPort"]
