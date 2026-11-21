@@ -91,10 +91,7 @@ class MusicHost:
     def _sync_remote_playlists(self) -> None:
         if not hasattr(self, "library_controller"):
             return
-        self.library_controller.set_remote_state(
-            list(self.account.remotePlaylists),
-            bool(self.account.playlistsFailed),
-        )
+        self.library_controller.set_remote_state(list(self.account.remotePlaylists), bool(self.account.playlistsFailed))
 
     def scan(self) -> None:
         self.library_controller.scan()
@@ -111,10 +108,7 @@ class MusicHost:
             self.account.cancelQrLogin()
         except Exception:
             pass
-        for name, obj in (
-            ("player", self.player),
-            ("loudness", self.loudness),
-        ):
+        for name, obj in (("player", self.player), ("loudness", self.loudness)):
             if obj is None:
                 continue
             fn = getattr(obj, "shutdown", None)

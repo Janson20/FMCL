@@ -76,11 +76,7 @@ QML_NAME = "Overlay"
 KINDS: Tuple[str, ...] = ("monitor", "lyric", "toast")
 
 #: QML 悬浮窗的 `objectName` 约定：`setupWindow()` 没被调用时的兜底查找依据。
-OBJECT_NAMES: Dict[str, str] = {
-    "monitor": "monitorOverlay",
-    "lyric": "lyricOverlay",
-    "toast": "toastOverlay",
-}
+OBJECT_NAMES: Dict[str, str] = {"monitor": "monitorOverlay", "lyric": "lyricOverlay", "toast": "toastOverlay"}
 
 #: 配置字段名（`config.py` 的 `Config.overlay_geometry`）—— 唯一的位置存储。
 CONFIG_FIELD = "overlay_geometry"
@@ -172,8 +168,13 @@ def _load_user32(user32: Any = None) -> Any:
         api.SetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
         api.SetWindowLongW.restype = ctypes.c_long
         api.SetWindowPos.argtypes = [
-            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, ctypes.c_uint,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_uint,
         ]
         api.SetWindowPos.restype = ctypes.c_int
         _USER32 = api
@@ -210,7 +211,8 @@ def apply_no_activate(window: Any, user32: Any = None) -> bool:
     if not native_patch_supported():
         logger.debug(
             "跳过 WS_EX_NOACTIVATE 补丁：sys.platform=%s，QPA=%s（非 Windows 由 Qt 平台实现处理）",
-            sys.platform, _qpa_platform_name(),
+            sys.platform,
+            _qpa_platform_name(),
         )
         return False
     api = _load_user32(user32)
@@ -230,8 +232,7 @@ def apply_no_activate(window: Any, user32: Any = None) -> bool:
         if not (exstyle & WS_EX_NOACTIVATE):  # 第 2 步（幂等：已置上就不重复写）
             api.SetWindowLongW(hwnd, GWL_EXSTYLE, exstyle | WS_EX_NOACTIVATE)
         api.SetWindowPos(  # 第 3 步
-            hwnd, None, 0, 0, 0, 0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            hwnd, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
         )
         now = int(api.GetWindowLongW(hwnd, GWL_EXSTYLE)) & 0xFFFFFFFF
     except Exception as e:  # noqa: BLE001 - Win32 调用失败退化成"没补上"
@@ -274,10 +275,7 @@ class ScreenInfo:
         return {"x": self.logical[0], "y": self.logical[1], "width": self.logical[2], "height": self.logical[3]}
 
     def physical_geometry_dict(self) -> Dict[str, int]:
-        return {
-            "x": self.physical[0], "y": self.physical[1],
-            "width": self.physical[2], "height": self.physical[3],
-        }
+        return {"x": self.physical[0], "y": self.physical[1], "width": self.physical[2], "height": self.physical[3]}
 
     def to_physical(self, x: int, y: int) -> Tuple[int, int]:
         return (
@@ -321,8 +319,10 @@ def read_screen_info(screen: Any = None) -> ScreenInfo:
     except Exception:  # noqa: BLE001
         logical = (0, 0, 0, 0)
     physical = (
-        _round_half_up(logical[0] * dpr), _round_half_up(logical[1] * dpr),
-        _round_half_up(logical[2] * dpr), _round_half_up(logical[3] * dpr),
+        _round_half_up(logical[0] * dpr),
+        _round_half_up(logical[1] * dpr),
+        _round_half_up(logical[2] * dpr),
+        _round_half_up(logical[3] * dpr),
     )
     return ScreenInfo(name=name, dpr=dpr, logical=logical, physical=physical)
 
@@ -366,8 +366,10 @@ def _parse_persisted(raw: Any) -> Tuple[Dict[str, Tuple[int, int]], Dict[str, Di
             continue
         x, y = entry.get("x"), entry.get("y")
         if (
-            isinstance(x, (int, float)) and not isinstance(x, bool)
-            and isinstance(y, (int, float)) and not isinstance(y, bool)
+            isinstance(x, (int, float))
+            and not isinstance(x, bool)
+            and isinstance(y, (int, float))
+            and not isinstance(y, bool)
         ):
             positions[kind] = (int(x), int(y))
         clean: Dict[str, Any] = {}
@@ -680,10 +682,7 @@ class OverlayBridge(QObject):
             return {"x": sx + x, "y": sy + y, "width": width, "height": height}
         if kind == "toast":
             margin = 16
-            return {
-                "x": sx + sw - width - margin, "y": sy + sh - height - margin,
-                "width": width, "height": height,
-            }
+            return {"x": sx + sw - width - margin, "y": sy + sh - height - margin, "width": width, "height": height}
         return {"x": sx + sw - width - 10, "y": sy + 50, "width": width, "height": height}
 
     @Slot(str, result="QVariantMap")
@@ -1005,7 +1004,8 @@ class OverlayBridge(QObject):
             return
         raw = getattr(cfg, CONFIG_FIELD, None)
         payload: Dict[str, Any] = {
-            name: dict(entry) for name, entry in (raw.items() if isinstance(raw, dict) else [])
+            name: dict(entry)
+            for name, entry in (raw.items() if isinstance(raw, dict) else [])
             if isinstance(entry, dict)
         }
         entry = payload.get(kind, {})
@@ -1041,17 +1041,16 @@ class OverlayBridge(QObject):
             geo = self._default_geometry(kind)
             source = "default"
         else:
-            geo = {
-                "x": int(pos[0]), "y": int(pos[1]),
-                "width": int(props["width"]), "height": int(props["height"]),
-            }
+            geo = {"x": int(pos[0]), "y": int(pos[1]), "width": int(props["width"]), "height": int(props["height"])}
             source = "restored"
-        geo.update({
-            "opacity": props["opacity"],
-            "locked": bool(props["locked"]),
-            "topMost": bool(props["topMost"]),
-            "source": source,
-        })
+        geo.update(
+            {
+                "opacity": props["opacity"],
+                "locked": bool(props["locked"]),
+                "topMost": bool(props["topMost"]),
+                "source": source,
+            }
+        )
         return geo
 
     @Slot(str, int, int)
@@ -1096,19 +1095,22 @@ class OverlayBridge(QObject):
             props = {kind: dict(value) for kind, value in self._props.items()}
         raw = getattr(cfg, CONFIG_FIELD, None)
         payload: Dict[str, Any] = {
-            key: dict(value) for key, value in (raw.items() if isinstance(raw, dict) else [])
-            if isinstance(value, dict)
+            key: dict(value) for key, value in (raw.items() if isinstance(raw, dict) else []) if isinstance(value, dict)
         }
         for kind in KINDS:
             pos = positions.get(kind)
             if pos is None:
                 continue  # 窗口还没建过：不写入，避免用空值抹掉已有位置
             entry = payload.get(kind, {})
-            entry.update({
-                "x": int(pos[0]), "y": int(pos[1]),
-                "width": int(props[kind]["width"]), "height": int(props[kind]["height"]),
-                "opacity": float(props[kind]["opacity"]),
-            })
+            entry.update(
+                {
+                    "x": int(pos[0]),
+                    "y": int(pos[1]),
+                    "width": int(props[kind]["width"]),
+                    "height": int(props[kind]["height"]),
+                    "opacity": float(props[kind]["opacity"]),
+                }
+            )
             if kind == "lyric":
                 # K-Q3：只有桌面歌词有锁定态；不要给 monitor/toast 写多余字段。
                 entry["locked"] = bool(props[kind]["locked"])
@@ -1213,16 +1215,11 @@ class OverlayBridge(QObject):
             self.overlayFailed.emit(f"未知的悬浮窗类型: {kind!r}（可选 {', '.join(KINDS)}）")
             return False
         if not native_patch_supported():
-            logger.debug(
-                "applyNoActivate(%s) 跳过：sys.platform=%s，QPA=%s",
-                kind, sys.platform, _qpa_platform_name(),
-            )
+            logger.debug("applyNoActivate(%s) 跳过：sys.platform=%s，QPA=%s", kind, sys.platform, _qpa_platform_name())
             return False
         window = self._find_window(kind)
         if window is None:
-            self.overlayFailed.emit(
-                f"{kind}: 悬浮窗未登记（先调 setupWindow），无法应用 WS_EX_NOACTIVATE"
-            )
+            self.overlayFailed.emit(f"{kind}: 悬浮窗未登记（先调 setupWindow），无法应用 WS_EX_NOACTIVATE")
             return False
         ok = apply_no_activate(window, user32=self._user32)
         if not ok:
@@ -1494,5 +1491,3 @@ __all__ = [
     "native_patch_supported",
     "read_screen_info",
 ]
-
-

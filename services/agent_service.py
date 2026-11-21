@@ -58,7 +58,6 @@ from services.agent.tools.system import DANGEROUS_MARKER
 from services.agent.tools.user import ASK_USER_MARKER
 from services.base import Service
 
-
 # ═══════════════════════════════════════════════════════════════════
 # 从 agent_chat.py / agent_mixin.py 逐字搬出的纯逻辑
 # ═══════════════════════════════════════════════════════════════════
@@ -90,9 +89,7 @@ def system_prompt_text() -> str:
 
 
 def build_callbacks(
-    base: Optional[Dict[str, Callable]],
-    get_session_id: Callable[[], str],
-    get_config: Callable[[], dict],
+    base: Optional[Dict[str, Callable]], get_session_id: Callable[[], str], get_config: Callable[[], dict]
 ) -> Dict[str, Callable]:
     """注入 `get_current_session_id` / `get_config` 两个回调（原 `agent_mixin.py` 的 2 处）。
 
@@ -131,10 +128,7 @@ def resolve_provider_id(choice: str) -> str:
 
 
 def build_provider(
-    pid: str,
-    pc: Optional[agent_config.ProviderConfig],
-    thinking_enabled: bool = False,
-    reasoning_effort: str = "",
+    pid: str, pc: Optional[agent_config.ProviderConfig], thinking_enabled: bool = False, reasoning_effort: str = ""
 ) -> Optional[BaseProvider]:
     """按 provider id 造 provider 实例（原 `_on_provider_changed` 的四个分支，逐字）。
 
@@ -617,11 +611,7 @@ class AgentService(Service):
         return resolve_provider_id(choice)
 
     def build_provider(
-        self,
-        pid: str,
-        pc: Optional[ProviderConfig],
-        thinking_enabled: bool = False,
-        reasoning_effort: str = "",
+        self, pid: str, pc: Optional[ProviderConfig], thinking_enabled: bool = False, reasoning_effort: str = ""
     ) -> Optional[BaseProvider]:
         return build_provider(pid, pc, thinking_enabled, reasoning_effort)
 
@@ -689,9 +679,6 @@ class AgentService(Service):
         return fetch_credits(fetch_jdz_user_info)
 
     def build_callbacks(
-        self,
-        base: Optional[Dict[str, Callable]],
-        get_session_id: Callable[[], str],
-        get_config: Callable[[], dict],
+        self, base: Optional[Dict[str, Callable]], get_session_id: Callable[[], str], get_config: Callable[[], dict]
     ) -> Dict[str, Callable]:
         return build_callbacks(base, get_session_id, get_config)

@@ -98,9 +98,7 @@ def dump_db_bytes(db_path: Path, required_tables: Sequence[str] = REQUIRED_TABLE
         return None
 
     if required_tables and not db_bytes_have_tables(data, required_tables):
-        logger.error(
-            f"成就同步: {db_path} 读出来的 {len(data)} 字节里没有必需的表 {list(required_tables)}，拒绝上传"
-        )
+        logger.error(f"成就同步: {db_path} 读出来的 {len(data)} 字节里没有必需的表 {list(required_tables)}，拒绝上传")
         return None
     return data
 
@@ -149,10 +147,4 @@ def build_empty_db_bytes(db_dir: Optional[Path] = None) -> Optional[bytes]:
                 pass
 
 
-__all__ = [
-    "REQUIRED_TABLES",
-    "build_empty_db_bytes",
-    "db_bytes_have_tables",
-    "dump_db_bytes",
-    "record_last_sync_time",
-]
+__all__ = ["REQUIRED_TABLES", "build_empty_db_bytes", "db_bytes_have_tables", "dump_db_bytes", "record_last_sync_time"]

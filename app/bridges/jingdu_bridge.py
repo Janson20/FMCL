@@ -150,12 +150,7 @@ class JingduBridge(QObject):
             try:
                 result = self._service.login(name, secret)
             except JingduAccountError as e:
-                return {
-                    "ok": False,
-                    "kind": e.kind,
-                    "detail": e.detail,
-                    "status": e.status,
-                }
+                return {"ok": False, "kind": e.kind, "detail": e.detail, "status": e.status}
             except Exception as e:  # noqa: BLE001
                 return {"ok": False, "kind": "unknown", "detail": str(e), "status": 0}
             token = str(result.get("token") or "")
@@ -170,12 +165,7 @@ class JingduBridge(QObject):
                         "status": int(fetched.get("status", 0) or 0),
                     }
                 info = fetched.get("info")
-            return {
-                "ok": True,
-                "token": token,
-                "info": dict(info) if isinstance(info, dict) else {},
-                "username": name,
-            }
+            return {"ok": True, "token": token, "info": dict(info) if isinstance(info, dict) else {}, "username": name}
 
         self._submit(
             "jingdu.login",

@@ -31,10 +31,7 @@ def _hidden_console_kwargs() -> Dict[str, Any]:
     startupinfo = subprocess.STARTUPINFO()
     startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startupinfo.wShowWindow = subprocess.SW_HIDE
-    return {
-        "creationflags": subprocess.CREATE_NO_WINDOW,
-        "startupinfo": startupinfo,
-    }
+    return {"creationflags": subprocess.CREATE_NO_WINDOW, "startupinfo": startupinfo}
 
 
 class ServerMixin:
@@ -263,10 +260,7 @@ class ServerMixin:
         return parse_mc_version_from_dir(version_id, self.minecraft_dir)
 
     def install_server(
-        self,
-        version_id: str,
-        *,
-        progress_callback: Optional[Callable[[str, int, int], None]] = None,
+        self, version_id: str, *, progress_callback: Optional[Callable[[str, int, int], None]] = None
     ) -> Tuple[bool, str]:
         """
         下载并安装 Minecraft 服务器
@@ -309,6 +303,7 @@ class ServerMixin:
             if progress_callback is None:
                 client_callback = self._get_callback()
             else:
+
                 def client_sink(current: int, total: int, status: str) -> None:
                     report("client", current, total)
                     if self.on_progress is not None:
@@ -322,9 +317,7 @@ class ServerMixin:
             # 1. 安装同名客户端版本（会自动下载 Java runtime）
             logger.info(f"正在安装客户端版本 {version_id}（自动下载 Java runtime）...")
             self._set_status(f"正在准备环境: 安装 {version_id} ...")
-            self._mcllib.install.install_minecraft_version(
-                version_id, self.minecraft_dir, callback=client_callback
-            )
+            self._mcllib.install.install_minecraft_version(version_id, self.minecraft_dir, callback=client_callback)
 
             java_path = self._ensure_java_runtime(version_id)
             if java_path != "java" and os.path.isfile(java_path):
@@ -355,11 +348,7 @@ class ServerMixin:
             # 3. 下载 server jar
             logger.info(f"正在下载服务器 jar: {server_jar_url}")
             self._set_status(f"正在下载服务器 {version_id} jar ...")
-            resp = req.get(
-                server_jar_url,
-                stream=True,
-                headers={"User-Agent": str(USER_AGENT)},
-            )
+            resp = req.get(server_jar_url, stream=True, headers={"User-Agent": str(USER_AGENT)})
             resp.raise_for_status()
             total = int(resp.headers.get("content-length", 0))
             downloaded = 0
@@ -805,9 +794,7 @@ class ServerMixin:
         返回处理的服务器数量。不会碰不是本进程启动的服务器。
         """
         processes = {
-            version: proc
-            for version, proc in list(self._server_processes().items())
-            if self._process_alive(proc)
+            version: proc for version, proc in list(self._server_processes().items()) if self._process_alive(proc)
         }
         if not processes:
             self._server_processes().clear()

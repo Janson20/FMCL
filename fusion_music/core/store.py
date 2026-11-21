@@ -17,6 +17,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 from .. import jsonio, paths
 from .models import Track, normalize_singers
 
+
 def _migrate_singers(tracks: Iterable[Track]) -> List[Track]:
     """读盘时把歌手字段归一成「、」分隔。
 
@@ -32,6 +33,7 @@ def _migrate_singers(tracks: Iterable[Track]) -> List[Track]:
             track.singer = fixed
         out.append(track)
     return out
+
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +64,7 @@ try:  # 可选：中文按拼音首字母排序（与旧 music_playlist.py 一�
 except Exception:  # pragma: no cover
     _PinyinStyle = None
     _pinyin = None
+
 
 def name_sort_key(title: str) -> str:
     """名称排序键：中文取拼音**首字母**，非中文取小写原字符。
@@ -102,11 +105,13 @@ def sort_tracks(tracks: List[Track], mode: str) -> None:
     elif mode == SORT_NAME_DESC:
         tracks.sort(key=lambda s: name_sort_key(s.name), reverse=True)
 
+
 # ──────────────────────────────────────────────────────────────
 # 通用 JSON 读写
 #
 # 公开给同包的 session.py 复用（播放会话走的是同一套「原子写入 + 损坏备份」）。
 # ──────────────────────────────────────────────────────────────
+
 
 def atomic_write_json(path: Path, data: Any) -> None:
     """曲库 / 会话的写盘（缩进 1：人可读，又不至于把上千首歌撑成两倍体积）。
@@ -124,6 +129,7 @@ def read_json(path: Path, default: Any) -> Any:
 # ──────────────────────────────────────────────────────────────
 # 歌单
 # ──────────────────────────────────────────────────────────────
+
 
 @dataclass
 class Playlist:
@@ -170,6 +176,7 @@ class Playlist:
             sort_mode=str(data.get("sort_mode") or SORT_ADD_TIME_DESC),
             is_system=bool(data.get("is_system")),
         )
+
 
 class Library:
     """全部本地音乐数据的统一入口。"""
@@ -219,24 +226,12 @@ class Library:
                 playlist.songs = _migrate_singers(playlist.songs)
             if not any(p.id == FAVORITES_ID for p in self._playlists):
                 self._playlists.insert(
-                    0,
-                    Playlist(
-                        id=FAVORITES_ID,
-                        name="我喜欢的音乐",
-                        is_system=True,
-                        sort_mode=SORT_ADD_TIME_DESC,
-                    ),
+                    0, Playlist(id=FAVORITES_ID, name="我喜欢的音乐", is_system=True, sort_mode=SORT_ADD_TIME_DESC)
                 )
 
-            self._history = _migrate_singers(
-                Track.from_dict(d) for d in read_json(self._history_path, [])
-            )
-            self._favorites = _migrate_singers(
-                Track.from_dict(d) for d in read_json(self._favorites_path, [])
-            )
-            self._local = _migrate_singers(
-                Track.from_dict(d) for d in read_json(self._local_path, [])
-            )
+            self._history = _migrate_singers(Track.from_dict(d) for d in read_json(self._history_path, []))
+            self._favorites = _migrate_singers(Track.from_dict(d) for d in read_json(self._favorites_path, []))
+            self._local = _migrate_singers(Track.from_dict(d) for d in read_json(self._local_path, []))
 
             # 「我喜欢」与独立文件保持一致（以文件为准）
             fav = self.favorites_playlist()
@@ -254,8 +249,7 @@ class Library:
     def save(self) -> None:
         with self._lock:
             atomic_write_json(
-                self._playlists_path,
-                {"version": SCHEMA_VERSION, "playlists": [p.to_dict() for p in self._playlists]},
+                self._playlists_path, {"version": SCHEMA_VERSION, "playlists": [p.to_dict() for p in self._playlists]}
             )
             atomic_write_json(self._history_path, [t.to_dict() for t in self._history])
             atomic_write_json(self._favorites_path, [t.to_dict() for t in self._favorites])

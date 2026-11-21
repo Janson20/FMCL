@@ -102,9 +102,20 @@ IGNORED_PATTERNS: Tuple[IgnoredPattern, ...] = (
 #: 与 `tests/test_shell_qml.py:QML_ERROR_MARKERS` 同一份判据，另加 PageStack 自己的
 #: `console.log("PageStack sync failed: …")`（它是 debug 级，只按级别判会漏掉）。
 FAILURE_MARKERS: Tuple[str, ...] = (
-    "TypeError", "ReferenceError", "SyntaxError", "is not defined", "Unable to assign",
-    "Cannot assign", "is not a type", "Cannot read property", "of null", "is not a function",
-    "failed to load component", "PageStack sync failed", "PageStack:", "Unable to assign",
+    "TypeError",
+    "ReferenceError",
+    "SyntaxError",
+    "is not defined",
+    "Unable to assign",
+    "Cannot assign",
+    "is not a type",
+    "Cannot read property",
+    "of null",
+    "is not a function",
+    "failed to load component",
+    "PageStack sync failed",
+    "PageStack:",
+    "Unable to assign",
 )
 
 
@@ -180,28 +191,34 @@ def child_env() -> Dict[str, str]:
     return env
 
 
-def run_child(out_dir: Path, mutations: Sequence[str] = (), skip: Sequence[str] = (),
-              timeout: int = DEFAULT_TIMEOUT) -> ChildRun:
+def run_child(
+    out_dir: Path, mutations: Sequence[str] = (), skip: Sequence[str] = (), timeout: int = DEFAULT_TIMEOUT
+) -> ChildRun:
     """按唯一入口起一次子进程走查（`python tests/_smoke_driver.py …`）。"""
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / "smoke_result.json"
-    command = [sys.executable, "-X", "utf8", str(DRIVER), "--out", str(out_dir),
-               "--json-out", str(json_path)]
+    command = [sys.executable, "-X", "utf8", str(DRIVER), "--out", str(out_dir), "--json-out", str(json_path)]
     for mutation in mutations:
         command += ["--mutation", mutation]
     if skip:
         command += ["--skip", ",".join(skip)]
     started = time.perf_counter()
     completed = subprocess.run(
-        command, capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(REPO_ROOT), env=child_env(), timeout=timeout,
+        command,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(REPO_ROOT),
+        env=child_env(),
+        timeout=timeout,
     )
     duration = (time.perf_counter() - started) * 1000
     payload: Optional[Dict[str, Any]] = None
     for line in completed.stdout.splitlines():
         if line.startswith(MARKER):
             try:
-                payload = json.loads(line[len(MARKER):])
+                payload = json.loads(line[len(MARKER) :])
             except ValueError as exc:  # noqa: BLE001 - 结果解析失败要在报告里说清楚
                 payload = {"_parseError": str(exc)}
     if payload is None and json_path.is_file():
@@ -209,8 +226,14 @@ def run_child(out_dir: Path, mutations: Sequence[str] = (), skip: Sequence[str] 
             payload = json.loads(json_path.read_text(encoding="utf-8"))
         except ValueError:
             payload = None
-    return ChildRun(returncode=completed.returncode, payload=payload, stdout=completed.stdout,
-                    stderr=completed.stderr, duration_ms=duration, command=command)
+    return ChildRun(
+        returncode=completed.returncode,
+        payload=payload,
+        stdout=completed.stdout,
+        stderr=completed.stderr,
+        duration_ms=duration,
+        command=command,
+    )
 
 
 # ─── 判定 ──────────────────────────────────────────────────────
@@ -260,8 +283,7 @@ def evaluate(run: ChildRun, out_dir: Path) -> Report:
         report.fail("child", "child.noPayload", run.parse_error)
         return report
     if run.returncode != 0:
-        report.fail("child", "child.exitCode",
-                    f"子进程退出码 {run.returncode}（装配失败或走查中断）")
+        report.fail("child", "child.exitCode", f"子进程退出码 {run.returncode}（装配失败或走查中断）")
     if payload.get("fatal"):
         report.fail("child", "child.fatal", str(payload["fatal"]))
     if payload.get("walkError"):
@@ -300,9 +322,11 @@ def evaluate(run: ChildRun, out_dir: Path) -> Report:
         info["sha256"] = sha256_of(path)
         info["verified"] = bool(verified)
         if not verified:
-            report.fail("shot", str(shot.get("file", "?")),
-                        f"截图不合法：{size} 字节（记录 {shot.get('bytes')}）、"
-                        f"magic={head!r}、阈值 {MIN_SHOT_BYTES}")
+            report.fail(
+                "shot",
+                str(shot.get("file", "?")),
+                f"截图不合法：{size} 字节（记录 {shot.get('bytes')}）、" f"magic={head!r}、阈值 {MIN_SHOT_BYTES}",
+            )
         report.shots.append(info)
     if not report.shots:
         report.fail("shot", "shots.empty", "一张截图都没有")
@@ -321,11 +345,15 @@ def render_table(report: Report) -> str:
     lines.append("=" * 96)
     lines.append("FMCL 阶段 2 UI 冒烟测试（任务 2.19）—— 12 个一级页面 + 主题/语言热切换 + 组件")
     lines.append("=" * 96)
-    lines.append(f"平台：{payload.get('qpa', '?')}   Qt：{env.get('qt', '?')}   "
-                 f"Python：{env.get('python', '?')}   桥：{env.get('bridgeStatus', '?')}")
-    lines.append(f"装配：{assemble.get('ms', '?')} ms（start_startup=False，不开跑启动流程）；"
-                 f"路由表 {payload.get('routes', {}).get('routeCount', '?')} 条，"
-                 f"一级导航 {payload.get('routes', {}).get('count', '?')} 项")
+    lines.append(
+        f"平台：{payload.get('qpa', '?')}   Qt：{env.get('qt', '?')}   "
+        f"Python：{env.get('python', '?')}   桥：{env.get('bridgeStatus', '?')}"
+    )
+    lines.append(
+        f"装配：{assemble.get('ms', '?')} ms（start_startup=False，不开跑启动流程）；"
+        f"路由表 {payload.get('routes', {}).get('routeCount', '?')} 条，"
+        f"一级导航 {payload.get('routes', {}).get('count', '?')} 项"
+    )
     lines.append("")
     header = f"{'#':>3}  {'路由':<13}{'对象名':<20}{'三态':<6}{'截图文件':<26}{'大小':>9}  {'消息':>4}"
     lines.append(header)
@@ -341,36 +369,46 @@ def render_table(report: Report) -> str:
     lines.append("")
     lines.append("主题热切换（每个预设一次，切完零报错）：")
     for row in payload.get("themeRows", []):
-        lines.append(f"  - {row.get('name', ''):<10} currentTheme={row.get('current', ''):<10} "
-                     f"revision {row.get('revisionBefore')}->{row.get('revisionAfter')} "
-                     f"bgDark={row.get('bgDark')} 截图={row.get('screenshot', {}).get('file')} "
-                     f"消息={row.get('messageCount')}")
+        lines.append(
+            f"  - {row.get('name', ''):<10} currentTheme={row.get('current', ''):<10} "
+            f"revision {row.get('revisionBefore')}->{row.get('revisionAfter')} "
+            f"bgDark={row.get('bgDark')} 截图={row.get('screenshot', {}).get('file')} "
+            f"消息={row.get('messageCount')}"
+        )
     lines.append("语言热切换（每种语言一次，切完零报错）：")
     for row in payload.get("languageRows", []):
-        lines.append(f"  - {row.get('code', ''):<7} 键数={row.get('keyCount')} "
-                     f"标题={row.get('titleText', '')!r} 截图={row.get('screenshot', {}).get('file')} "
-                     f"消息={row.get('messageCount')}")
+        lines.append(
+            f"  - {row.get('code', ''):<7} 键数={row.get('keyCount')} "
+            f"标题={row.get('titleText', '')!r} 截图={row.get('screenshot', {}).get('file')} "
+            f"消息={row.get('messageCount')}"
+        )
     logview = payload.get("logView") or {}
     if logview:
         rate = logview.get("appendPerLine", {})
         paced = logview.get("paced", {})
         cap = logview.get("cap", {})
         lines.append("组件（LogView / LogDemo，任务 2.18）：")
-        lines.append(f"  - LogView 追加：{rate.get('lines')} 行 {rate.get('ms')} ms "
-                     f"= {rate.get('perSecond')} 行/秒（同步循环）；"
-                     f"带事件循环 {paced.get('lines')} 行 {paced.get('ms')} ms "
-                     f"= {paced.get('perSecond')} 行/秒")
-        lines.append(f"  - LogView 上限：maxLines={cap.get('maxLines')} 瞬态峰值 {cap.get('peak')}、"
-                     f"安静后 {cap.get('settled')}；搜索高亮可见块 "
-                     f"{logview.get('search', {}).get('visibleHitBoxes')}；"
-                     f"自动滚动不抢={logview.get('autoScrollAfterDrag')}；"
-                     f"复制 {logview.get('copy', {}).get('clipboardChars')} 字符")
+        lines.append(
+            f"  - LogView 追加：{rate.get('lines')} 行 {rate.get('ms')} ms "
+            f"= {rate.get('perSecond')} 行/秒（同步循环）；"
+            f"带事件循环 {paced.get('lines')} 行 {paced.get('ms')} ms "
+            f"= {paced.get('perSecond')} 行/秒"
+        )
+        lines.append(
+            f"  - LogView 上限：maxLines={cap.get('maxLines')} 瞬态峰值 {cap.get('peak')}、"
+            f"安静后 {cap.get('settled')}；搜索高亮可见块 "
+            f"{logview.get('search', {}).get('visibleHitBoxes')}；"
+            f"自动滚动不抢={logview.get('autoScrollAfterDrag')}；"
+            f"复制 {logview.get('copy', {}).get('clipboardChars')} 字符"
+        )
     logdemo = payload.get("logDemo") or {}
     if logdemo:
-        lines.append(f"  - LogDemo：结构化日志 {logdemo.get('structuredLines')} 行"
-                     f"（级别 {logdemo.get('structuredLevels')}）+ 纯文本 {logdemo.get('plainLines')} 行 → "
-                     f"{logdemo.get('linesAfterPlain')} 行；按钮回环 {logdemo.get('reload', {}).get('signalCount')} 次；"
-                     f"生成 5000 行后 {logdemo.get('afterGenerate5000')}、清空后 {logdemo.get('afterClear')}")
+        lines.append(
+            f"  - LogDemo：结构化日志 {logdemo.get('structuredLines')} 行"
+            f"（级别 {logdemo.get('structuredLevels')}）+ 纯文本 {logdemo.get('plainLines')} 行 → "
+            f"{logdemo.get('linesAfterPlain')} 行；按钮回环 {logdemo.get('reload', {}).get('signalCount')} 次；"
+            f"生成 5000 行后 {logdemo.get('afterGenerate5000')}、清空后 {logdemo.get('afterClear')}"
+        )
     lines.append("")
     lines.append("-" * 96)
     summary = report_summary(report)
@@ -381,8 +419,10 @@ def render_table(report: Report) -> str:
         f"Qt 消息 {summary['messages']} 条（放行 {summary['ignored']} 条、失败 {summary['failedMessages']} 条）；"
         f"截图 {summary['shotsNonEmpty']}/{summary['shots']} 张非空"
     )
-    lines.append(f"耗时：子进程 {report.run.duration_ms / 1000:.1f} s"
-                 + ("（未解析到子进程结果）" if report.run.payload is None else ""))
+    lines.append(
+        f"耗时：子进程 {report.run.duration_ms / 1000:.1f} s"
+        + ("（未解析到子进程结果）" if report.run.payload is None else "")
+    )
     if report.ignored:
         lines.append("放行的平台噪声（登记在案，逐条列理由）：")
         for entry in report.ignored:
@@ -460,16 +500,11 @@ def report_as_json(report: Report, run: ChildRun) -> str:
 
 #: 第三条自检用的样本：`(消息, 期望被判成失败)`。文本尽量与真实 QML 报错一致。
 CLASSIFY_SAMPLES: Tuple[Tuple[str, str, bool], ...] = (
-    ("TypeError: Cannot read property 'x' of null",
-     "QtWarningMsg", True),
-    ("ReferenceError: notDefinedAnywhere is not defined",
-     "QtWarningMsg", True),
-    ("PageStack sync failed: component not ready",
-     "QtDebugMsg", True),
-    ("qml: 这一页正常打了一条日志",
-     "QtDebugMsg", False),
-    ("QFontDatabase: Cannot find font directory /tmp/fonts",
-     "QtWarningMsg", False),
+    ("TypeError: Cannot read property 'x' of null", "QtWarningMsg", True),
+    ("ReferenceError: notDefinedAnywhere is not defined", "QtWarningMsg", True),
+    ("PageStack sync failed: component not ready", "QtDebugMsg", True),
+    ("qml: 这一页正常打了一条日志", "QtDebugMsg", False),
+    ("QFontDatabase: Cannot find font directory /tmp/fonts", "QtWarningMsg", False),
 )
 
 
@@ -484,29 +519,34 @@ def self_test(out_root: Path, timeout: int = DEFAULT_TIMEOUT) -> int:
     """
     results: List[Tuple[str, bool, str]] = []
 
-    run = run_child(out_root / "bad_route", mutations=["bad-route"],
-                    skip=["theme", "components"], timeout=timeout)
+    run = run_child(out_root / "bad_route", mutations=["bad-route"], skip=["theme", "components"], timeout=timeout)
     report = evaluate(run, out_root / "bad_route")
     hits = [entry for entry in report.failures if entry["id"] == "mutation.badRoute"]
-    results.append((
-        "① 非法路由必须让脚本失败",
-        (not report.ok) and bool(hits),
-        f"父进程判定={'红（exit 1）' if not report.ok else '绿'}，"
-        f"{len(report.failures)} 条失败，命中 mutation.badRoute：{bool(hits)}",
-    ))
+    results.append(
+        (
+            "① 非法路由必须让脚本失败",
+            (not report.ok) and bool(hits),
+            f"父进程判定={'红（exit 1）' if not report.ok else '绿'}，"
+            f"{len(report.failures)} 条失败，命中 mutation.badRoute：{bool(hits)}",
+        )
+    )
 
-    run = run_child(out_root / "bad_binding", mutations=["bad-binding"],
-                    skip=["pages", "theme", "components"], timeout=timeout)
+    run = run_child(
+        out_root / "bad_binding", mutations=["bad-binding"], skip=["pages", "theme", "components"], timeout=timeout
+    )
     report = evaluate(run, out_root / "bad_binding")
     messages = [entry for entry in report.failures if entry["kind"] == "message"]
-    caught = [entry for entry in messages
-              if "notDefinedAnywhere" in entry["detail"] or "is not defined" in entry["detail"]]
-    results.append((
-        "② 坏绑定必须被消息计数判成失败",
-        (not report.ok) and bool(caught),
-        f"父进程判定={'红（exit 1）' if not report.ok else '绿'}，"
-        f"消息类失败 {len(messages)} 条，命中绑定报错（notDefinedAnywhere）{len(caught)} 条",
-    ))
+    caught = [
+        entry for entry in messages if "notDefinedAnywhere" in entry["detail"] or "is not defined" in entry["detail"]
+    ]
+    results.append(
+        (
+            "② 坏绑定必须被消息计数判成失败",
+            (not report.ok) and bool(caught),
+            f"父进程判定={'红（exit 1）' if not report.ok else '绿'}，"
+            f"消息类失败 {len(messages)} 条，命中绑定报错（notDefinedAnywhere）{len(caught)} 条",
+        )
+    )
 
     wrong: List[str] = []
     for text, mode, expected in CLASSIFY_SAMPLES:
@@ -520,9 +560,17 @@ def self_test(out_root: Path, timeout: int = DEFAULT_TIMEOUT) -> int:
         for marker in ("TypeError", "ReferenceError", "is not defined", "of null"):
             if marker in entry.pattern:
                 wrong.append(f"登记项吞掉了报错特征 {marker!r}：{entry.pattern!r}")
-    results.append(("③ IGNORED_PATTERNS 不许吞掉真报错", not wrong,
-                    "; ".join(wrong) if wrong else f"{len(CLASSIFY_SAMPLES)} 个样本 + "
-                                                   f"{len(IGNORED_PATTERNS)} 条登记项判定正确"))
+    results.append(
+        (
+            "③ IGNORED_PATTERNS 不许吞掉真报错",
+            not wrong,
+            (
+                "; ".join(wrong)
+                if wrong
+                else f"{len(CLASSIFY_SAMPLES)} 个样本 + " f"{len(IGNORED_PATTERNS)} 条登记项判定正确"
+            ),
+        )
+    )
 
     print("=" * 96)
     print("UI 冒烟测试 负例自检（三条都要被抓住，全抓住才是绿）")
@@ -531,8 +579,10 @@ def self_test(out_root: Path, timeout: int = DEFAULT_TIMEOUT) -> int:
         print(f"  [{'OK' if ok else 'FAIL'}] {name} —— {detail}")
     failed = [name for name, ok, _ in results if not ok]
     print("-" * 96)
-    print("自检结论：" + ("三条负例全被抓住，本脚本的失败判定不是空断言。"
-                          if not failed else f"有 {len(failed)} 条没被抓住：{failed}"))
+    print(
+        "自检结论："
+        + ("三条负例全被抓住，本脚本的失败判定不是空断言。" if not failed else f"有 {len(failed)} 条没被抓住：{failed}")
+    )
     return 0 if not failed else 1
 
 
@@ -555,12 +605,15 @@ def list_ignored() -> int:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="FMCL 阶段 2 UI 冒烟测试（任务 2.19）：装配真引擎，遍历 12 个一级页面并截图，"
-                    "任一处 QML warning/error 即失败。",
+        "任一处 QML warning/error 即失败。"
     )
     parser.add_argument("--json", action="store_true", help="输出机器可读结果（stdout 只有 JSON）")
-    parser.add_argument("--json-out", default="",
-                        help="把机器可读结果**另存**到这个路径（UTF-8 无 BOM）——"
-                             "CI 与 PowerShell 下比重定向 stdout 可靠（PS 5.1 的 `>` 会写成 UTF-16）")
+    parser.add_argument(
+        "--json-out",
+        default="",
+        help="把机器可读结果**另存**到这个路径（UTF-8 无 BOM）——"
+        "CI 与 PowerShell 下比重定向 stdout 可靠（PS 5.1 的 `>` 会写成 UTF-16）",
+    )
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="截图目录（默认 poc/ui_smoke/）")
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="子进程超时（秒）")
     parser.add_argument("--self-test", action="store_true", help="负例自检：证明失败判定不是空断言")

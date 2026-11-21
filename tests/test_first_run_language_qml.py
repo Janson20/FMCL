@@ -43,7 +43,7 @@ def probe() -> Dict[str, Any]:
     payload = None
     for line in completed.stdout.splitlines():
         if line.startswith(PROBE_MARKER):
-            payload = json.loads(line[len(PROBE_MARKER):])
+            payload = json.loads(line[len(PROBE_MARKER) :])
     assert payload is not None, (
         f"探针没有输出结果（exit={completed.returncode}）：\n"
         f"stdout={completed.stdout[-2000:]!r}\nstderr={completed.stderr[-2000:]!r}"
@@ -73,8 +73,10 @@ def test_language_comes_before_the_agreement() -> None:
 def test_options_come_from_the_translation_bridge() -> None:
     """四种语言各一行，选项来自 `Tr.availableLanguages`（不在 QML 里写死名单）。"""
     assert probe()["options"] == [
-        "languageOption_en_US", "languageOption_ja_JP",
-        "languageOption_zh_CN", "languageOption_zh_TW",
+        "languageOption_en_US",
+        "languageOption_ja_JP",
+        "languageOption_zh_CN",
+        "languageOption_zh_TW",
     ]
 
 

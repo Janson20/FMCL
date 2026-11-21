@@ -1,6 +1,5 @@
 """网易云音乐 音源插件"""
 
-
 # ---------------------------------------------------------------------------
 # Vendored from FMCL (https://github.com/Janson20/FMCL) — ui/music_source/wy.py
 # Licensed under GPL-3.0-only, same as this project.
@@ -48,27 +47,27 @@ _WY_LEVEL_TO_QUALITY = {
     "higher": "128k",
     "exhigh": "320k",
     "lossless": "flac",
-    "sky": "flac",          # 沉浸声：无损级别
-    "jyeffect": "flac",     # 音效：无损级别
+    "sky": "flac",  # 沉浸声：无损级别
+    "jyeffect": "flac",  # 音效：无损级别
     "hires": "flac24bit",
     "jymaster": "flac24bit",  # 母带
 }
 #: level 名缺失时按 maxbr 兜底（网易口径：999000 = 无损，1999000 = Hi-Res）
-_WY_MAXBR_TO_QUALITY = (
-    (1999000, "flac24bit"),
-    (999000, "flac"),
-    (320000, "320k"),
-    (128000, "128k"),
-)
+_WY_MAXBR_TO_QUALITY = ((1999000, "flac24bit"), (999000, "flac"), (320000, "320k"), (128000, "128k"))
 #: 内部档位 → 请求播放地址时要的 ``br``
 _WY_QUALITY_BR = {"flac24bit": 1999000, "flac": 999000, "320k": 320000, "128k": 128000}
 #: 内部档位 → v1 接口认的 ``level`` 名（标准名和我们的档位 id 不是一回事）
 _WY_REQUEST_LEVEL = {"flac24bit": "hires", "flac": "lossless", "320k": "exhigh", "128k": "standard"}
 #: 服务端返回的 level → 排序等级，用来判断"是不是被静默降级了"
 _WY_LEVEL_RANK = {
-    "standard": 0, "higher": 1, "exhigh": 2,
-    "lossless": 3, "sky": 3, "jyeffect": 3,
-    "hires": 4, "jymaster": 4,
+    "standard": 0,
+    "higher": 1,
+    "exhigh": 2,
+    "lossless": 3,
+    "sky": 3,
+    "jyeffect": 3,
+    "hires": 4,
+    "jymaster": 4,
 }
 #: 内部档位的排序等级（同一把尺子）
 _WY_QUALITY_RANK = {"128k": 0, "320k": 2, "flac": 3, "flac24bit": 4}
@@ -95,25 +94,48 @@ def _quality_served_rank(item: dict) -> int:
 # 仅剥离"含版本词"的括号：真实歌名一部分的括号（如 幹物女(WeiWei)、
 # 逃避现实 (feat.洛天依)）不属于版本后缀，不剥离，避免原版被误判"不干净"。
 _VERSION_WORDS = (
-    "live", "cover", "伴奏", "翻唱", "翻自", "原唱", "remix", "重混",
-    "重置", "重录", "官方", "official", "纯音乐", "钢琴", "吉他", "现场",
-    "demo", "inst", "instrumental", "中文版", "日文版", "粤语版", "国语版",
-    "日语", "填词", "合唱版", "男声版", "女声版", "mv", "清唱", "版",
-    "vocaloid", "翻调",
+    "live",
+    "cover",
+    "伴奏",
+    "翻唱",
+    "翻自",
+    "原唱",
+    "remix",
+    "重混",
+    "重置",
+    "重录",
+    "官方",
+    "official",
+    "纯音乐",
+    "钢琴",
+    "吉他",
+    "现场",
+    "demo",
+    "inst",
+    "instrumental",
+    "中文版",
+    "日文版",
+    "粤语版",
+    "国语版",
+    "日语",
+    "填词",
+    "合唱版",
+    "男声版",
+    "女声版",
+    "mv",
+    "清唱",
+    "版",
+    "vocaloid",
+    "翻调",
 )
 _VERSION_SUFFIX_RE = re.compile(
-    r"[\s\u3000]*[（(\[]"
-    r"[^（）()\[\]］]*?(?:"
-    + "|".join(_VERSION_WORDS)
-    + r")[^（）()\[\]］]*[）)\]][\s\u3000]*$",
+    r"[\s\u3000]*[（(\[]" r"[^（）()\[\]］]*?(?:" + "|".join(_VERSION_WORDS) + r")[^（）()\[\]］]*[）)\]][\s\u3000]*$",
     re.IGNORECASE,
 )
 # 歌名开头的【标签】前缀（如【星尘】尘降、【诗岸翻唱】落花后日谈），
 # 分组时剥离；含版本词的标签视为版本标记（【翻唱】/【伴奏】/【英文版】等）
 _TAG_PREFIX_RE = re.compile(r"^【[^】]*】[\s\u3000]*")
-_VERSION_TAG_RE = re.compile(
-    r"^【[^】]*?(?:" + "|".join(_VERSION_WORDS) + r")[^】]*】"
-)
+_VERSION_TAG_RE = re.compile(r"^【[^】]*?(?:" + "|".join(_VERSION_WORDS) + r")[^】]*】")
 # 歌手名首尾标点（"周杰伦-"、"BEYOND." 等），规范化时去除
 _ARTIST_EDGE_RE = re.compile(r"^[\s\-\.\,、'‘’。·]+|[\s\-\.\,、'‘’。·]+$")
 # 歌手名中的括号别名（如 "冯沁苑(买辣椒也用券)" -> "买辣椒也用券"）
@@ -200,9 +222,7 @@ CURATED_ORIGINAL_IDS = {
 # 中文翻唱，日语原唱 病名は愛だった 不在其中），拉取原唱版本信息插入
 # 结果顶部并标原唱（CURATED_ORIGINAL_IDS 跨歌名匹配的加强版：原唱不在
 # 结果页内也置顶）；仅第一页生效，避免翻页时重复插入。
-PIN_ORIGINAL_SONGS = {
-    "病名为爱": "548648148",  # 病名は愛だった - Neru、鏡音レン、鏡音リン、z'5
-}
+PIN_ORIGINAL_SONGS = {"病名为爱": "548648148"}  # 病名は愛だった - Neru、鏡音レン、鏡音リン、z'5
 
 # 徽章原唱表（规范化歌名 -> 原唱）：算法候选不可靠时，置顶结果页最热
 # 干净版本并由徽章显示真实原唱名（is_original + original_name）。
@@ -231,16 +251,7 @@ NO_SOURCE_ORIGINALS = {
 # 《自由落体》Winky诗版/FREEFALL版/梁咏琪版等、《彼岸花》洛天依/王菲/周深版、
 # 《Babel》Gustavo Bravetti/Califair版等），算法无法判定用户搜索意图，
 # 命中时对整组结果不标记任何原唱。
-NO_ORIGINAL_SONGS = {
-    "蝴蝶",
-    "哑巴",
-    "千秋不负",
-    "超能力",
-    "side by side",
-    "自由落体",
-    "彼岸花",
-    "babel",
-}
+NO_ORIGINAL_SONGS = {"蝴蝶", "哑巴", "千秋不负", "超能力", "side by side", "自由落体", "彼岸花", "babel"}
 
 # 特别规则：封茗囧菌、洛少爷、双笙（陈元汐）以翻唱虚拟歌手曲目为主，
 # 搜索结果中同时出现歌手含这些歌手的歌曲与歌手含虚拟歌手的同名歌曲时，
@@ -311,27 +322,19 @@ class _BaikeOriginalLookup:
     )
     # 词条页信息卡（index_cardName__xxx 字段名 / index_cardValue__xxx 值）
     _CARD_ITEM_RE = re.compile(
-        r'<div class="index_cardName__[^"]*">([^<]+)</div>'
-        r'\s*<div class="index_cardValue__[^"]*">(.*?)</div>',
+        r'<div class="index_cardName__[^"]*">([^<]+)</div>' r'\s*<div class="index_cardValue__[^"]*">(.*?)</div>',
         re.DOTALL,
     )
     _TAG_RE = re.compile(r"<[^>]+>")
     _WS_RE = re.compile(r"\s+")
-    _NEXT_DATA_RE = re.compile(
-        r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>',
-        re.DOTALL,
-    )
+    _NEXT_DATA_RE = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.DOTALL)
     _ITEM_LINK_RE = re.compile(r'href="(/item/[^"]*)"[^>]*>(.*?)</a>', re.DOTALL)
     _SONG_KEYWORDS = ("歌曲", "演唱", "歌手", "音乐", "歌", "曲")
     _SONG_CLASSIFY = ("音乐作品", "歌曲", "音乐")
     _CAPTCHA_PATHS = ("captcha", "anticrawl")
 
     def __init__(
-        self,
-        timeout: float = 10,
-        max_retries: int = 1,
-        request_interval: float = 0.5,
-        max_candidates: int = 4,
+        self, timeout: float = 10, max_retries: int = 1, request_interval: float = 0.5, max_candidates: int = 4
     ) -> None:
         self.timeout = timeout
         self.max_retries = max_retries
@@ -437,23 +440,20 @@ class _BaikeOriginalLookup:
                         self.WAP_BAIKE_BASE
                         + "/item/"
                         + urllib.parse.quote(lemma["lemmaTitle"])
-                        + "/" + str(lemma["lemmaId"]),
+                        + "/"
+                        + str(lemma["lemmaId"]),
                         lemma["lemmaTitle"],
                         lemma.get("lemmaDesc") or "",
                     )
                 )
         return title, resp, candidates
 
-    def _search_candidates(
-        self, session: requests.Session, name: str
-    ) -> Optional[List[Tuple[str, str, str]]]:
+    def _search_candidates(self, session: requests.Session, name: str) -> Optional[List[Tuple[str, str, str]]]:
         with self._lock:
             healthy = self._search_healthy
         if not healthy:
             return None
-        resp = self._fetch(
-            session, self.WAP_BAIKE_BASE + "/search/word?word=" + urllib.parse.quote(name)
-        )
+        resp = self._fetch(session, self.WAP_BAIKE_BASE + "/search/word?word=" + urllib.parse.quote(name))
         if resp is None:
             return None
         if self._is_captcha(resp):
@@ -601,9 +601,7 @@ class NetEaseMusicSource(BaseMusicSource):
 
                 origin = simple.get("originSongSimpleData") or {}
                 origin_artists = (
-                    [format_singer(decode_name(a.get("name", ""))) for a in origin.get("artists", [])]
-                    if origin
-                    else []
+                    [format_singer(decode_name(a.get("name", ""))) for a in origin.get("artists", [])] if origin else []
                 )
 
                 info = MusicInfo(
@@ -791,14 +789,10 @@ class NetEaseMusicSource(BaseMusicSource):
         # 两首须为不同歌曲：各自歌手集合互斥，避免合唱被同时计入。
         artist_sets = [(info, self._singer_artists(info)) for info in results]
         original_hits = [
-            info
-            for info, artists in artist_sets
-            if (artists & _VOCAL_SYNTH_ARTISTS) and not (artists & _COVER_ARTISTS)
+            info for info, artists in artist_sets if (artists & _VOCAL_SYNTH_ARTISTS) and not (artists & _COVER_ARTISTS)
         ]
         cover_hits = [
-            info
-            for info, artists in artist_sets
-            if (artists & _COVER_ARTISTS) and not (artists & _VOCAL_SYNTH_ARTISTS)
+            info for info, artists in artist_sets if (artists & _COVER_ARTISTS) and not (artists & _VOCAL_SYNTH_ARTISTS)
         ]
         if original_hits and cover_hits:
             # 排除表命中（如《世末歌者》原唱是乐正绫，洛天依Official 版是
@@ -811,9 +805,7 @@ class NetEaseMusicSource(BaseMusicSource):
             }
             original_hits = [i for i in original_hits if self._group_key(i.name) in shared_keys]
             if original_hits:
-                official_hits = [
-                    i for i in original_hits if self._singer_artists(i) & _VOCAL_SYNTH_OFFICIALS
-                ]
+                official_hits = [i for i in original_hits if self._singer_artists(i) & _VOCAL_SYNTH_OFFICIALS]
                 if official_hits:
                     # 有 Official 版本：只标全部 Official 版本
                     matched = official_hits
@@ -861,10 +853,7 @@ class NetEaseMusicSource(BaseMusicSource):
                 clean = [info for info in cluster if self._is_clean_name(info.name)]
                 if not clean:
                     continue
-                ref_clean = [
-                    info for info in self._referenced_anchors(cluster)
-                    if self._is_clean_name(info.name)
-                ]
+                ref_clean = [info for info in self._referenced_anchors(cluster) if self._is_clean_name(info.name)]
                 group_clusters.setdefault(key, []).append((cluster, clean, ref_clean))
 
         # 无有效歌曲发布时间的簇需查专辑发布日期
@@ -897,13 +886,7 @@ class NetEaseMusicSource(BaseMusicSource):
         if candidates:
             # 有效日期优先（如《千本樱（中文版）》搜索中，有发布日期的
             # 日文原版 千本桜 胜过无日期的 remix 簇），再按歌名匹配度、日期
-            candidates.sort(
-                key=lambda x: (
-                    0 if self._is_valid_date(x[1].publish_time) else 1,
-                    x[0],
-                    x[1].publish_time,
-                )
-            )
+            candidates.sort(key=lambda x: (0 if self._is_valid_date(x[1].publish_time) else 1, x[0], x[1].publish_time))
             original = candidates[0][1]
         else:
             # 无算法候选：不标记（跟随平台，原唱不在结果页内的歌不标原唱）
@@ -924,9 +907,7 @@ class NetEaseMusicSource(BaseMusicSource):
         cached = self._pin_original_cache.get(song_id)
         if cached is None:
             try:
-                resp = self._eapi_post(
-                    "/api/v3/song/detail", {"c": json.dumps([{"id": int(song_id)}])}
-                )
+                resp = self._eapi_post("/api/v3/song/detail", {"c": json.dumps([{"id": int(song_id)}])})
                 songs = self._merge_privileges(resp.get("songs") or [], resp.get("privileges"))
                 if not songs:
                     return None
@@ -1031,9 +1012,7 @@ class NetEaseMusicSource(BaseMusicSource):
             for lst in pending:
                 self._notify_baike_backfill(lst, singer)
 
-        threading.Thread(
-            target=_worker, daemon=True, name=f"BaikeOriginal-{key[:16]}"
-        ).start()
+        threading.Thread(target=_worker, daemon=True, name=f"BaikeOriginal-{key[:16]}").start()
 
     def _notify_baike_backfill(self, results: List[MusicInfo], singer: str) -> None:
         """应用百科回填并通知 UI 刷新（缓存命中/后台查询完成后共用）"""
@@ -1102,19 +1081,12 @@ class NetEaseMusicSource(BaseMusicSource):
         best = None  # 兜底: 簇大小优先 (size, referenced, valid, -date)
         best_ref = None  # 有效被引用锚点竞争: 按被引用锚点日期最早者
         for cluster, clean, ref_clean in metas:
-            candidate, eff, referenced, ref_eff = self._cluster_candidate(
-                cluster, clean, ref_clean, album_times
-            )
+            candidate, eff, referenced, ref_eff = self._cluster_candidate(cluster, clean, ref_clean, album_times)
             if candidate is None:
                 continue
             if kw_artists and not (self._singer_artists(candidate) & kw_artists):
                 continue
-            score = (
-                len(cluster),
-                referenced,
-                0 if self._is_valid_date(eff) else 1,
-                -eff if eff > 0 else 0,
-            )
+            score = (len(cluster), referenced, 0 if self._is_valid_date(eff) else 1, -eff if eff > 0 else 0)
             if best is None or score > best[0]:
                 best = (score, candidate)
             # 有有效日期被引用锚点的簇：按被引用锚点日期最早者优先
@@ -1365,7 +1337,10 @@ class NetEaseMusicSource(BaseMusicSource):
                     return got["url"]
                 logger.debug(
                     "网易 %s 请求 %s 只给到 %s（level=%s），按不可用处理",
-                    song_id, quality, got.get("br"), got.get("level"),
+                    song_id,
+                    quality,
+                    got.get("br"),
+                    got.get("level"),
                 )
         except Exception as e:
             # 单个候选失败属兜底流程常态，降为 debug 避免刷屏（外层有汇总日志）
@@ -1444,8 +1419,15 @@ class NetEaseMusicSource(BaseMusicSource):
     _BASE_COOKIE_NAMES = {"os", "appver", "channel", "_ntes_nuid", "__remember_me"}
     # Set-Cookie 属性分段（解析 Cookie 字符串时跳过，避免污染会话）
     _COOKIE_ATTR_NAMES = {
-        "expires", "max-age", "domain", "path", "secure", "samesite",
-        "httponly", "priority", "partitioned",
+        "expires",
+        "max-age",
+        "domain",
+        "path",
+        "secure",
+        "samesite",
+        "httponly",
+        "priority",
+        "partitioned",
     }
 
     def login_qr_key(self) -> Optional[str]:
@@ -1542,9 +1524,7 @@ class NetEaseMusicSource(BaseMusicSource):
                 continue
             try:
                 self._session.cookies.clear(
-                    domain=cookie.domain or ".music.163.com",
-                    path=cookie.path or "/",
-                    name=cookie.name,
+                    domain=cookie.domain or ".music.163.com", path=cookie.path or "/", name=cookie.name
                 )
                 cleared += 1
             except Exception:
@@ -1693,8 +1673,7 @@ class NetEaseMusicSource(BaseMusicSource):
             return None
         try:
             track_count = int(playlist.get("trackCount") or 0)
-            tracks = self._merge_privileges(playlist.get("tracks") or [],
-                                            playlist.get("privileges"))
+            tracks = self._merge_privileges(playlist.get("tracks") or [], playlist.get("privileges"))
             if track_count > 0 and len(tracks) >= track_count:
                 return self._parse_song_detail_songs(tracks)
             # tracks 不完整：trackIds（新格式）→ 分批 /api/v3/song/detail 补齐
@@ -1727,11 +1706,7 @@ class NetEaseMusicSource(BaseMusicSource):
         null；而可用音质只能从权限上读（``playMaxBrLevel``）。这里合并成
         **浅拷贝**，调用方缓存的原始响应不会被改写。
         """
-        priv_map = {
-            str(p.get("id")): p
-            for p in (privileges or [])
-            if isinstance(p, dict) and p.get("id") is not None
-        }
+        priv_map = {str(p.get("id")): p for p in (privileges or []) if isinstance(p, dict) and p.get("id") is not None}
         if not priv_map:
             return list(songs or [])
         merged: List[dict] = []

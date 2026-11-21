@@ -16,14 +16,7 @@ import logging
 import threading
 from typing import Any, Optional
 
-from PySide6.QtCore import (
-    QObject,
-    QTimer,
-    QUrl,
-    Property,
-    Signal,
-    Slot,
-)
+from PySide6.QtCore import QObject, QTimer, QUrl, Property, Signal, Slot
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
 from . import cache
@@ -52,6 +45,7 @@ SESSION_SAVE_DELAY_MS = 1500
 #: 上千首的队列一次要写近 1MB / 上百毫秒，一分钟一次已经是能接受的上限。
 SESSION_PROGRESS_MS = 60000
 
+
 class _Emitter(QObject):
     """把工作线程的结果投递回主线程（Qt 会自动排队到接收者线程）。"""
 
@@ -59,6 +53,7 @@ class _Emitter(QObject):
     lyricReady = Signal(int, object)
     #: 预取分析用的解析结果（track, 播放地址, 是否本地文件）
     analysisReady = Signal(object, str, bool)
+
 
 class PlayerEngine(QObject):
     """播放引擎，直接暴露给 QML。"""
@@ -678,6 +673,7 @@ class PlayerEngine(QObject):
             return
         # 切歌瞬间可能正好在淡入，这时硬切也听不出来，但斜坡更稳妥
         self._set_track_gain(self._current, ramp=self._playing)
+
     # ── 内部：均衡分析 ──────────────────────────────────────
 
     def _request_analysis(self, track, target: str = "", is_local: bool = False) -> None:
@@ -708,8 +704,7 @@ class PlayerEngine(QObject):
                 self._loudness.prefetch(track, target=path, is_local=True)
                 return
             threading.Thread(
-                target=self._analysis_resolve_worker, args=(track,),
-                daemon=True, name="prefetch-analysis",
+                target=self._analysis_resolve_worker, args=(track,), daemon=True, name="prefetch-analysis"
             ).start()
         except Exception as e:
             logger.debug("预取响度分析失败: %s", e)
@@ -865,12 +860,9 @@ class PlayerEngine(QObject):
             name="resolve-track",
         ).start()
 
-    def _resolve_worker(self, seq: int, track: Track, quality: str,
-                        allow_fallback: bool, cache_media: bool) -> None:
+    def _resolve_worker(self, seq: int, track: Track, quality: str, allow_fallback: bool, cache_media: bool) -> None:
         try:
-            result = resolve(
-                track, quality, allow_fallback=allow_fallback, cache_media=cache_media
-            )
+            result = resolve(track, quality, allow_fallback=allow_fallback, cache_media=cache_media)
         except Exception as e:
             logger.exception("解析曲目异常")
             result = e  # type: ignore[assignment]
@@ -912,17 +904,14 @@ class PlayerEngine(QObject):
         # 跨源兜底时 _current 换成了另一首，增益要跟着换；
         # 同时把「刚解析出来的地址」交给分析服务（在线曲目不必再解析一次）
         self._set_track_gain(self._current)
-        self._request_analysis(self._current, target=resolved.target,
-                               is_local=bool(resolved.is_local))
+        self._request_analysis(self._current, target=resolved.target, is_local=bool(resolved.is_local))
 
     # ── 内部：歌词 ──────────────────────────────────────────
 
     def _fetch_lyrics(self, seq: int, track: Track) -> None:
         if not track:
             return
-        threading.Thread(
-            target=self._lyric_worker, args=(seq, track), daemon=True, name="fetch-lyrics"
-        ).start()
+        threading.Thread(target=self._lyric_worker, args=(seq, track), daemon=True, name="fetch-lyrics").start()
 
     def _lyric_worker(self, seq: int, track: Track) -> None:
         try:
@@ -955,10 +944,7 @@ class PlayerEngine(QObject):
                 # 请求（get_lyric + fetch_translation），而逐字歌词本来就藏在同一
                 # 个接口里（带上 yv/ytv/yrv 即可，见 fetch_lyric_bundle）。
                 bundle = fetch_lyric_bundle(
-                    song_id,
-                    want_translation=want_translation,
-                    want_roma=want_roma,
-                    want_word=want_word,
+                    song_id, want_translation=want_translation, want_roma=want_roma, want_word=want_word
                 )
                 if bundle is not None:
                     if not raw:
@@ -1093,15 +1079,9 @@ class PlayerEngine(QObject):
             self._advance_auto()
         elif status == QMediaPlayer.InvalidMedia:
             if self._current is not None:
-                self.errorOccurred.emit(
-                    f"无法解码「{self._current.name}」，已跳过"
-                )
+                self.errorOccurred.emit(f"无法解码「{self._current.name}」，已跳过")
                 QTimer.singleShot(600, self._advance_auto)
-        elif status in (
-            QMediaPlayer.LoadedMedia,
-            QMediaPlayer.BufferingMedia,
-            QMediaPlayer.BufferedMedia,
-        ):
+        elif status in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferingMedia, QMediaPlayer.BufferedMedia):
             if not self._seekable:
                 self._seekable = True
                 self.seekableChanged.emit()

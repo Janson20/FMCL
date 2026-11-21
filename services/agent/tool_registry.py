@@ -117,7 +117,7 @@ class ToolRegistry:
 
         # 检查是否需要用户确认
         if result_text.startswith(DANGEROUS_MARKER):
-            rest = result_text[len(DANGEROUS_MARKER) + 1:]
+            rest = result_text[len(DANGEROUS_MARKER) + 1 :]
             try:
                 payload = json.loads(rest)
                 return ToolResult(

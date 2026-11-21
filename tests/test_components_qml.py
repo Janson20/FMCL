@@ -55,9 +55,18 @@ COMPONENTS: List[str] = sorted(path.stem for path in COMPONENTS_DIR.glob("Fm*.qm
 
 #: Qt 消息里出现这些子串 = QML 真的报错了（与 `tests/test_shell_qml.py` 同一套判据）
 QML_ERROR_MARKERS = (
-    "TypeError", "ReferenceError", "SyntaxError", "is not defined",
-    "Unable to assign", "Cannot assign", "is not a type", "Cannot read property",
-    "of null", "failed to load component", "Cannot override", "non-existent property",
+    "TypeError",
+    "ReferenceError",
+    "SyntaxError",
+    "is not defined",
+    "Unable to assign",
+    "Cannot assign",
+    "is not a type",
+    "Cannot read property",
+    "of null",
+    "failed to load component",
+    "Cannot override",
+    "non-existent property",
 )
 
 #: 明确放行的 Qt 提示（与本任务无关，且**不是** QML 报错）
@@ -133,7 +142,7 @@ def unguarded_context_reads(text: str) -> List[str]:
     for pattern in patterns:
         for match in re.finditer(pattern, view):
             line, col = index.line_col(match.start())
-            snippet = text[match.start():match.start() + 40].split("\n")[0]
+            snippet = text[match.start() : match.start() + 40].split("\n")[0]
             found.append(f"{line}:{col} {snippet}")
     return found
 
@@ -157,11 +166,28 @@ def root_object_name(text: str) -> str:
 def test_there_are_enough_components():
     """`03` 任务 2.8 的清单是 19 项，加上 2.10 预留的上色图标件共 20 个。"""
     assert len(COMPONENTS) >= 19, f"组件数只有 {len(COMPONENTS)} 个：{COMPONENTS}"
-    for required in ("FmButton", "FmTextField", "FmTextArea", "FmSwitch", "FmRadio",
-                     "FmComboBox", "FmSlider", "FmSearchField", "FmListItem", "FmCard",
-                     "FmPagination", "FmTag", "FmProgressRing", "FmProgressBar",
-                     "FmInfoBar", "FmEmptyState", "FmLoadingState", "FmErrorState",
-                     "FmTable", "FmIcon"):
+    for required in (
+        "FmButton",
+        "FmTextField",
+        "FmTextArea",
+        "FmSwitch",
+        "FmRadio",
+        "FmComboBox",
+        "FmSlider",
+        "FmSearchField",
+        "FmListItem",
+        "FmCard",
+        "FmPagination",
+        "FmTag",
+        "FmProgressRing",
+        "FmProgressBar",
+        "FmInfoBar",
+        "FmEmptyState",
+        "FmLoadingState",
+        "FmErrorState",
+        "FmTable",
+        "FmIcon",
+    ):
         assert required in COMPONENTS, f"2.8 点名的 {required} 不在组件库里"
 
 
@@ -223,7 +249,7 @@ def test_component_reads_all_guarded_context_props(name):
     found = unguarded_context_reads(read(COMPONENTS_DIR / f"{name}.qml"))
     assert found == [], (
         f"{name}.qml 有 {len(found)} 处没判空的上下文属性读取：{found[:5]} —— "
-        '写成 `Theme?.x ?? 兜底`（引擎析构时上下文属性先被清成 null，'
+        "写成 `Theme?.x ?? 兜底`（引擎析构时上下文属性先被清成 null，"
         "而绑定还排在求值队列里，不判空会刷一屏 TypeError）"
     )
 
@@ -257,7 +283,7 @@ def test_guard_accepts_the_two_legal_guarded_forms():
 
 def test_guard_ignores_comments():
     """注释里写 `Theme.*` 是**该写**的（说明纪律），守卫不能误报。"""
-    assert unguarded_context_reads('// 颜色只能来自 Theme.accent 之类的语义色键\nItem { }') == []
+    assert unguarded_context_reads("// 颜色只能来自 Theme.accent 之类的语义色键\nItem { }") == []
 
 
 # ─── 3. 白名单（R5 的独立复核 + 负例） ──────────────────────────
@@ -871,11 +897,7 @@ _PROBE_CACHE: Dict[str, Any] = {}
 
 
 def run_probe(
-    tmp_path: Path,
-    mode: str,
-    extra: Tuple[str, ...] = (),
-    out_dir: Path = None,
-    platform: str = "offscreen",
+    tmp_path: Path, mode: str, extra: Tuple[str, ...] = (), out_dir: Path = None, platform: str = "offscreen"
 ) -> Dict[str, Any]:
     """跑一次探针（按 mode 缓存：一个测试会话里同一个 mode 只跑一次，每次都是新进程）。
 
@@ -907,7 +929,7 @@ def run_probe(
     payload = None
     for line in stdout.splitlines():
         if line.startswith(PROBE_MARKER):
-            payload = json.loads(line[len(PROBE_MARKER):])
+            payload = json.loads(line[len(PROBE_MARKER) :])
     assert payload is not None, (
         f"探针没有输出结果（mode={mode}, exit={done.returncode}）：\n"
         f"stdout={stdout[-2000:]!r}\nstderr={(done.stderr or '')[-2000:]!r}"
@@ -936,9 +958,9 @@ def gallery_report(tmp_path_factory: pytest.TempPathFactory) -> Dict[str, Any]:
 def test_probe_built_every_component(components_report):
     assert "fatal" not in components_report, f"探针挂了：{components_report.get('traceback')}"
     assert components_report.get("errors") in (None, []), f"实例化报错：{components_report.get('errors')}"
-    assert components_report.get("missing") == [], (
-        f"这些组件没建出来（根 objectName 找不到）：{components_report.get('missing')}"
-    )
+    assert (
+        components_report.get("missing") == []
+    ), f"这些组件没建出来（根 objectName 找不到）：{components_report.get('missing')}"
     assert sorted(components_report["expected"]) == COMPONENTS, "探针漏了组件（与 Fm*.qml 清单不一致）"
     assert sorted(components_report["found"]) == sorted(components_report["expected"].values())
     assert components_report["requests"] > 0, "组件里的 FmIcon 一次都没向 provider 取图"
@@ -958,13 +980,11 @@ def test_gallery_is_reachable_by_deep_link_and_not_in_the_primary_nav(gallery_re
     assert gallery_report["route"] == "dev/gallery"
     assert gallery_report["page"] == "galleryPage", "深链之后 PageStack 上的页面应该就是 Gallery"
     assert gallery_report["isWindow"] is True, "根对象应当还是真窗口（App.qml 的 FluWindow）"
-    assert "dev/gallery" not in gallery_report["navItems"], (
-        "Gallery 是开发自查页，不该出现在 12 个一级导航里"
-    )
+    assert "dev/gallery" not in gallery_report["navItems"], "Gallery 是开发自查页，不该出现在 12 个一级导航里"
 
 
 def test_gallery_shows_every_component(gallery_report):
-    groups = {name[len("galleryItem_"):] for name in gallery_report["expectedGroups"]}
+    groups = {name[len("galleryItem_") :] for name in gallery_report["expectedGroups"]}
     missing = [name for name in COMPONENTS if name not in groups]
     assert missing == [], f"Gallery 里缺这些组件的实例：{missing}"
     assert len(groups) >= len(COMPONENTS)
@@ -980,9 +1000,9 @@ def test_gallery_loads_without_qml_errors(gallery_report):
 def test_gallery_icons_are_colored_by_the_provider_not_the_black_fallback(gallery_report):
     """`fallbackUsed` 全为 false = `image://fmcl-icon` 真的在供图（不是退化成黑 SVG）。"""
     assert gallery_report["provider"]["requests"] > 0, "provider 一次都没被调用"
-    assert gallery_report["fallbackIcons"] == [], (
-        f"这些图标的 provider 取图失败、退化成了未上色的 SVG：{gallery_report['fallbackIcons']}"
-    )
+    assert (
+        gallery_report["fallbackIcons"] == []
+    ), f"这些图标的 provider 取图失败、退化成了未上色的 SVG：{gallery_report['fallbackIcons']}"
 
 
 def test_gallery_interactions_really_change_state(gallery_report):
@@ -1022,12 +1042,10 @@ def test_negative_bad_color_does_not_crash_and_degrades_visibly(tmp_path, caplog
     assert report.get("errors") in (None, []), f"非法颜色不该让整个组件树起不来：{report.get('errors')}"
     assert report["survived"] is True
     assert report["badImageExists"] is True, "手写 URL 的那张图应当照常建出来（不崩）"
-    assert any("不是合法颜色" in line for line in report["providerLogs"]), (
-        f"provider 必须对非法颜色打 warning（实际日志：{report['providerLogs']}）"
-    )
-    assert report["typedRejected"] is True, (
-        "FmIcon 的 color 是强类型 color：非法颜色应当在**构建期**就被 QML 拒绝"
-    )
+    assert any(
+        "不是合法颜色" in line for line in report["providerLogs"]
+    ), f"provider 必须对非法颜色打 warning（实际日志：{report['providerLogs']}）"
+    assert report["typedRejected"] is True, "FmIcon 的 color 是强类型 color：非法颜色应当在**构建期**就被 QML 拒绝"
     assert any("color expected" in error for error in report["typedErrors"]), report["typedErrors"]
     assert report["goodFallback"] is False, "正常颜色的图标不该退化 —— 否则这条负例没有区分度"
 
@@ -1035,7 +1053,7 @@ def test_negative_bad_color_does_not_crash_and_degrades_visibly(tmp_path, caplog
 def test_negative_unguarded_theme_is_caught():
     """**负例 N3**：漏 `Theme` 判空必须被守卫抓到（与静态层的实现是同一个函数）。"""
     baseline = read(COMPONENTS_DIR / "FmCard.qml")
-    mutated = baseline.replace('Theme?.radiusLg ?? 0', "Theme.radiusLg", 1)
+    mutated = baseline.replace("Theme?.radiusLg ?? 0", "Theme.radiusLg", 1)
     assert mutated != baseline, "变异锚点没命中"
     assert unguarded_context_reads(mutated), "漏判空的 Theme 读取没被抓到"
 
@@ -1051,14 +1069,15 @@ if __name__ == "__main__":
     payload = run_probe(REPO_ROOT / "tmp" / "evidence_2_16", "gallery", out_dir=out)
     native = "windows" if os.name == "nt" else ("cocoa" if sys.platform == "darwin" else "xcb")
     second = run_probe(
-        REPO_ROOT / "tmp" / "evidence_2_16_native", "gallery",
-        out_dir=REPO_ROOT / "poc" / "gallery_2_16_native", platform=native,
+        REPO_ROOT / "tmp" / "evidence_2_16_native",
+        "gallery",
+        out_dir=REPO_ROOT / "poc" / "gallery_2_16_native",
+        platform=native,
     )
     for name, report in (("offscreen", payload), (native, second)):
         summary = {k: v for k, v in report.items() if k not in ("qmlMessages", "_stderr")}
         print(f"--- {name} ---")
         print(json.dumps(summary, ensure_ascii=False, indent=2))
-    print(f"\n截图与清单已写入 {out}、{out.parent / 'gallery_2_16_native'} 与 "
-          f"{out.parent / 'components_2_16.txt'}")
+    print(f"\n截图与清单已写入 {out}、{out.parent / 'gallery_2_16_native'} 与 " f"{out.parent / 'components_2_16.txt'}")
     failed = [name for name, report in (("offscreen", payload), (native, second)) if "fatal" in report]
     raise SystemExit(1 if failed else 0)

@@ -11,8 +11,6 @@ from typing import Dict, List, Optional
 from logzero import logger
 
 
-
-
 @dataclass
 class ProviderConfig:
     """单个提供商的配置"""

@@ -12,7 +12,6 @@ import pytest
 from launcher.bedrock import appx, launch, source
 from launcher.bedrock.download import check_md5, download_file
 
-
 # ─── source.py：版本库与链接解析 ──────────────────────────────
 
 SAMPLE_DB = {
@@ -214,6 +213,7 @@ def test_download_mirror_fallback(tmp_path):
 
 # ─── dotnet.py：.NET 10 SDK 检测与下载直链 ─────────────────
 
+
 class _FakeSubprocessResult:
     def __init__(self, stdout: str):
         self.stdout = stdout
@@ -236,7 +236,9 @@ def test_dotnet_has_sdk10(monkeypatch):
 
 
 def test_dotnet_has_sdk10_installed(monkeypatch):
-    dotnet = _patch_dotnet_env(monkeypatch, "10.0.102 [C:\\Program Files\\dotnet\\sdk]\n9.0.100 [C:\\Program Files\\dotnet\\sdk]\n")
+    dotnet = _patch_dotnet_env(
+        monkeypatch, "10.0.102 [C:\\Program Files\\dotnet\\sdk]\n9.0.100 [C:\\Program Files\\dotnet\\sdk]\n"
+    )
     assert dotnet.has_sdk10() is True
 
 
@@ -373,6 +375,7 @@ def test_dotnet_sdk_download_url_error(monkeypatch):
 
 # ─── extractor.py：GDK 解压（.NET 委托） ───────────────────
 
+
 class _FakeExtractorProc:
     """模拟 BedrockXvdExtractor 进程：固定输出行 + 退出码"""
 
@@ -405,10 +408,7 @@ def test_extractor_progress_and_count(tmp_path, monkeypatch):
     """进度行解析与 COUNT 汇总、参数传递（game_type）"""
     exe = tmp_path / "BedrockXvdExtractor.exe"
     exe.write_bytes(b"MZ")
-    proc = _FakeExtractorProc(
-        ["PROGRESS:1/3:file1.bin", "PROGRESS:2/3:dir/file2.bin", "COUNT:3"],
-        returncode=0,
-    )
+    proc = _FakeExtractorProc(["PROGRESS:1/3:file1.bin", "PROGRESS:2/3:dir/file2.bin", "COUNT:3"], returncode=0)
     extractor = _patch_extractor(monkeypatch, proc, exe)
     progress: list = []
 
@@ -474,7 +474,10 @@ def test_build_helper_runtime_root_frozen(monkeypatch, tmp_path):
     monkeypatch.setattr(build_helper.sys, "frozen", True, raising=False)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     assert build_helper._runtime_root() == tmp_path / "FMCL" / "local"
-    assert build_helper._extractor_exe() == tmp_path / "FMCL" / "local" / "native-bin" / "BedrockXvdExtractor" / "BedrockXvdExtractor.exe"
+    assert (
+        build_helper._extractor_exe()
+        == tmp_path / "FMCL" / "local" / "native-bin" / "BedrockXvdExtractor" / "BedrockXvdExtractor.exe"
+    )
 
 
 def test_components_assets_dir_frozen(monkeypatch, tmp_path):
@@ -487,6 +490,7 @@ def test_components_assets_dir_frozen(monkeypatch, tmp_path):
 
 
 # ─── components.py：闭源认证组件按需下载 ──────────────────
+
 
 def _fake_nupkg(dll_data: bytes = b"MZfake-dll" * 16) -> bytes:
     """构造内存中的假 nupkg（zip 格式，lib 目录下含目标 DLL）"""
@@ -513,10 +517,7 @@ def test_components_latest_version(monkeypatch):
     """版本列表解析：取最新稳定版（跳过带 -/+ 的预发布版本）"""
     from launcher.bedrock import components
 
-    monkeypatch.setattr(
-        components, "_get",
-        lambda url: b'{"versions": ["1.0.0.1", "1.0.0.2-beta", "1.0.0.3"]}',
-    )
+    monkeypatch.setattr(components, "_get", lambda url: b'{"versions": ["1.0.0.1", "1.0.0.2-beta", "1.0.0.3"]}')
     assert components._latest_version() == "1.0.0.3"
 
 
@@ -578,10 +579,7 @@ def test_components_download_flow(tmp_path, monkeypatch):
     target = components.download()
     assert target.read_bytes() == dll_data
     # 已就绪后重复调用直接返回，不再请求网络
-    monkeypatch.setattr(
-        components, "_get",
-        lambda url: (_ for _ in ()).throw(AssertionError("不应再次请求网络")),
-    )
+    monkeypatch.setattr(components, "_get", lambda url: (_ for _ in ()).throw(AssertionError("不应再次请求网络")))
     assert components.download() == target
 
 
@@ -603,7 +601,7 @@ def test_is_valid_msi(tmp_path):
     from launcher.bedrock.env import is_valid_msi
 
     msi = tmp_path / "GameInputRedist.msi"
-    msi.write_bytes(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" + b"\x00" * 64)
+    msi.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64)
     assert is_valid_msi(msi)
     msi.write_bytes(b"Realms Plus \xe6\x98\xaf\xe8\xae\xa2\xe9\x98\x85\xe6\x9c\x8d\xe5\x8a\xa1")
     assert not is_valid_msi(msi)
@@ -784,8 +782,7 @@ def test_msa_cache_v1_plaintext_migrate(tmp_path):
     fake_rt = "gAAAAABqfcKsSjqBjaI3JcpWY6oXOrYcO3Yo8XZAFB-RX51IIQRrMrnzbLv7QLkI1ulxTxGf"
     cache_file = tmp_path / msauth.CACHE_FILE_NAME
     cache_file.write_text(
-        json.dumps({"access_token": fake_at, "refresh_token": fake_rt, "saved_at": 1786626732}),
-        encoding="utf-8",
+        json.dumps({"access_token": fake_at, "refresh_token": fake_rt, "saved_at": 1786626732}), encoding="utf-8"
     )
     creds = msauth.load_credentials()
     assert creds.get("access_token") == fake_at
@@ -911,12 +908,17 @@ def test_manager_install_and_remove(tmp_path, monkeypatch):
     def fake_verify(file_path, variation):
         return True
 
-    monkeypatch.setattr("launcher.bedrock.resolve_download_url", lambda build_info, arch="x64": "http://fake.example.com/mc.appx")
+    monkeypatch.setattr(
+        "launcher.bedrock.resolve_download_url", lambda build_info, arch="x64": "http://fake.example.com/mc.appx"
+    )
     monkeypatch.setattr("launcher.bedrock.download_file", fake_download_file)
     monkeypatch.setattr("launcher.bedrock.verify_variation_md5", fake_verify)
     monkeypatch.setattr(
         "launcher.bedrock.appx.extract_appx",
-        lambda pkg, dst, progress_cb=None: (dst.mkdir(parents=True, exist_ok=True), (dst / "AppxManifest.xml").write_text(SAMPLE_MANIFEST, encoding="utf-8")),
+        lambda pkg, dst, progress_cb=None: (
+            dst.mkdir(parents=True, exist_ok=True),
+            (dst / "AppxManifest.xml").write_text(SAMPLE_MANIFEST, encoding="utf-8"),
+        ),
     )
     monkeypatch.setattr("launcher.bedrock.appx.register_appx", lambda dst, timeout=180: None)
     monkeypatch.setattr("launcher.bedrock.env.ensure_developer_mode", lambda notify=None: (True, ""))

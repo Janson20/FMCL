@@ -76,8 +76,14 @@ class LauncherStub:
         return None
 
 
-def make_version(root: Path, name: str, *, json_name: Optional[str] = None,
-                 top_level_json: bool = False, payload: Optional[dict] = None) -> Path:
+def make_version(
+    root: Path,
+    name: str,
+    *,
+    json_name: Optional[str] = None,
+    top_level_json: bool = False,
+    payload: Optional[dict] = None,
+) -> Path:
     """造一个已安装版本目录，返回目录路径（`json_name=None` 表示不放 JSON）。"""
     versions_dir = root / ".minecraft" / "versions"
     version_dir = versions_dir / name
@@ -153,8 +159,11 @@ class TestFindVersionJar:
         version_dir = make_version(tmp_path, "1.20.4")
         (version_dir / "client.jar").write_bytes(b"jar")
         stub = LauncherStub(tmp_path)
-        found = stub._find_version_jar(stub.config.get_versions_dir(), "1.20.4",
-                                       {"url": "https://piston-data.mojang.com/v1/objects/abc/client.jar"})
+        found = stub._find_version_jar(
+            stub.config.get_versions_dir(),
+            "1.20.4",
+            {"url": "https://piston-data.mojang.com/v1/objects/abc/client.jar"},
+        )
         assert found is not None and found.name == "client.jar"
 
     def test_renamed_instance_keeps_the_old_jar_name(self, tmp_path: Path) -> None:
@@ -176,10 +185,13 @@ class TestFindVersionJar:
 
 class TestRenameInstance:
     def _prepare(self, tmp_path: Path) -> LauncherStub:
-        version_dir = make_version(tmp_path, "1.18.2-forge-40.3.11",
-                                   json_name="1.18.2-forge-40.3.11.json",
-                                   top_level_json=True,
-                                   payload={"id": "1.18.2-forge-40.3.11", "type": "release"})
+        version_dir = make_version(
+            tmp_path,
+            "1.18.2-forge-40.3.11",
+            json_name="1.18.2-forge-40.3.11.json",
+            top_level_json=True,
+            payload={"id": "1.18.2-forge-40.3.11", "type": "release"},
+        )
         (version_dir / "1.18.2-forge-40.3.11.jar").write_bytes(b"jar")
         (version_dir / "natives").mkdir()
         (version_dir / "natives" / "a.dll").write_bytes(b"dll")
@@ -230,7 +242,9 @@ class TestVerifyInstalledVersion:
         payload = b"client jar bytes"
         sha1 = hashlib.sha1(payload).hexdigest()
         version_dir = make_version(
-            tmp_path, "1.18.2-forge", json_name="1.18.2-forge.json",
+            tmp_path,
+            "1.18.2-forge",
+            json_name="1.18.2-forge.json",
             payload={"id": "1.18.2-forge", "downloads": {"client": {"sha1": sha1, "url": "https://x/client.jar"}}},
         )
         (version_dir / "1.18.2-forge.jar").write_bytes(payload)
@@ -243,7 +257,9 @@ class TestVerifyInstalledVersion:
 
     def test_verify_reports_a_corrupted_jar(self, tmp_path: Path) -> None:
         version_dir = make_version(
-            tmp_path, "1.18.2-forge", json_name="1.18.2-forge.json",
+            tmp_path,
+            "1.18.2-forge",
+            json_name="1.18.2-forge.json",
             payload={"id": "1.18.2-forge", "downloads": {"client": {"sha1": "0" * 40, "url": "https://x/client.jar"}}},
         )
         (version_dir / "client.jar").write_bytes(b"tampered")
@@ -264,8 +280,9 @@ class TestVerifyInstalledVersion:
         stub = TestRenameInstance()._prepare(tmp_path)
         old_dir = stub.config.get_versions_dir() / "1.18.2-forge-40.3.11"
         (old_dir / "1.18.2-forge-40.3.11.json").write_text(
-            json.dumps({"id": "1.18.2-forge-40.3.11",
-                        "downloads": {"client": {"sha1": sha1, "url": "https://x/client.jar"}}}),
+            json.dumps(
+                {"id": "1.18.2-forge-40.3.11", "downloads": {"client": {"sha1": sha1, "url": "https://x/client.jar"}}}
+            ),
             encoding="utf-8",
         )
         (old_dir / "1.18.2-forge-40.3.11.jar").write_bytes(payload)
@@ -393,9 +410,9 @@ class TestCallbackSurvivesMroShadowing:
         from launcher import MinecraftLauncher
         from launcher.multimc import MultiMCMixin
 
-        assert MinecraftLauncher._set_status is MultiMCMixin._set_status, (
-            "MRO 变了？这条钉子说明的是「_set_status 会被遮住」，请重新评估 D-172 的修法"
-        )
+        assert (
+            MinecraftLauncher._set_status is MultiMCMixin._set_status
+        ), "MRO 变了？这条钉子说明的是「_set_status 会被遮住」，请重新评估 D-172 的修法"
 
     def test_install_works_through_a_shadowing_mro(self, tmp_path: Path) -> None:
         """被遮住时安装也必须跑通：进度走 `_emit_*`，老方法只按它自己的一元签名调。"""
@@ -442,7 +459,8 @@ class TestInstallCancellation:
         sink: list = []
         with pytest.raises(InstallCancelled):
             stub.install_version(
-                "1.20.4", "无",
+                "1.20.4",
+                "无",
                 on_progress=lambda current, total, text: sink.append((current, total, text)),
                 cancel_check=lambda: stub.cancelled[0],
             )
@@ -503,13 +521,7 @@ class TestInstallProgressSink:
 def _library(path_rel: str, payload: bytes, url: str = "https://libs/a.jar") -> Dict[str, Any]:
     return {
         "name": "g:a:1",
-        "downloads": {
-            "artifact": {
-                "path": path_rel,
-                "sha1": hashlib.sha1(payload).hexdigest(),
-                "url": url,
-            }
-        },
+        "downloads": {"artifact": {"path": path_rel, "sha1": hashlib.sha1(payload).hexdigest(), "url": url}},
     }
 
 
@@ -520,17 +532,16 @@ class TestRepairInstalledVersion:
         ok_payload = b"good library"
         bad_payload = b"tampered library"
         version_dir = make_version(
-            tmp_path, "1.20.4", json_name="1.20.4.json",
+            tmp_path,
+            "1.20.4",
+            json_name="1.20.4.json",
             payload={
                 "id": "1.20.4",
                 "libraries": [
                     _library("g/a/1/a-1.jar", ok_payload),
                     _library("g/b/1/b-1.jar", ok_payload, url="https://libs/b.jar"),
                 ],
-                "downloads": {"client": {
-                    "sha1": hashlib.sha1(jar_payload).hexdigest(),
-                    "url": "https://x/client.jar",
-                }},
+                "downloads": {"client": {"sha1": hashlib.sha1(jar_payload).hexdigest(), "url": "https://x/client.jar"}},
             },
         )
         libs = tmp_path / ".minecraft" / "libraries" / "g"

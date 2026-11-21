@@ -346,10 +346,7 @@ class MicrosoftLoginManager:
         return profile
 
     def login(
-        self,
-        status_callback: Optional[Callable[[str], None]] = None,
-        *,
-        cancel_event: Optional[threading.Event] = None,
+        self, status_callback: Optional[Callable[[str], None]] = None, *, cancel_event: Optional[threading.Event] = None
     ) -> Optional[Account]:
         """浏览器 OAuth 登录（PKCE + localhost 回调）。取消时返回 None。
 
@@ -496,10 +493,7 @@ class MicrosoftLoginManager:
             return False
 
     def login_device_code(
-        self,
-        status_callback: Optional[Callable[[str], None]] = None,
-        *,
-        cancel_event: Optional[threading.Event] = None,
+        self, status_callback: Optional[Callable[[str], None]] = None, *, cancel_event: Optional[threading.Event] = None
     ) -> Optional[Account]:
         """设备码登录（微软 /devicelogin 页面）。
 
@@ -556,8 +550,7 @@ class MicrosoftLoginManager:
                 status_callback(f"代码 {user_code} 已复制到剪贴板，请在浏览器中打开 {DEVICE_LOGIN_PAGE} 并输入此代码")
             else:
                 status_callback(
-                    f"代码 {user_code} 无法写入剪贴板，请手动复制此代码，"
-                    f"并在浏览器中打开 {DEVICE_LOGIN_PAGE} 输入"
+                    f"代码 {user_code} 无法写入剪贴板，请手动复制此代码，" f"并在浏览器中打开 {DEVICE_LOGIN_PAGE} 输入"
                 )
 
         if not clipboard_ok:
@@ -757,9 +750,7 @@ class AuthlibInjectorManager:
                 logger.info(f"\u4e0b\u8f7d authlib-injector: {url}")
                 resp = requests.get(url, headers=_build_ua_header(), timeout=60, stream=True)
                 if resp.status_code == 200:
-                    fd, tmp_path = tempfile.mkstemp(
-                        dir=str(self._injector_dir), suffix=".jar.tmp"
-                    )
+                    fd, tmp_path = tempfile.mkstemp(dir=str(self._injector_dir), suffix=".jar.tmp")
                     with os.fdopen(fd, "wb") as f:
                         for chunk in resp.iter_content(chunk_size=8192):
                             f.write(chunk)
@@ -960,10 +951,7 @@ class GlobalAccountSystem:
         return True
 
     def microsoft_login(
-        self,
-        status_callback: Optional[Callable[[str], None]] = None,
-        *,
-        cancel_event: Optional[threading.Event] = None,
+        self, status_callback: Optional[Callable[[str], None]] = None, *, cancel_event: Optional[threading.Event] = None
     ) -> Optional[Account]:
         account = self._microsoft_login.login(status_callback=status_callback, cancel_event=cancel_event)
         if account:
@@ -972,10 +960,7 @@ class GlobalAccountSystem:
         return account
 
     def microsoft_device_code_login(
-        self,
-        status_callback: Optional[Callable[[str], None]] = None,
-        *,
-        cancel_event: Optional[threading.Event] = None,
+        self, status_callback: Optional[Callable[[str], None]] = None, *, cancel_event: Optional[threading.Event] = None
     ) -> Optional[Account]:
         account = self._microsoft_login.login_device_code(status_callback=status_callback, cancel_event=cancel_event)
         if account:
@@ -1006,9 +991,7 @@ class GlobalAccountSystem:
         self.set_current_account(account.id)
         return account
 
-    def refresh_account_token(
-        self, account: Account, *, cancel_event: Optional[threading.Event] = None
-    ) -> bool:
+    def refresh_account_token(self, account: Account, *, cancel_event: Optional[threading.Event] = None) -> bool:
         if account.account_type != AccountType.MICROSOFT:
             return True
         success = self._microsoft_login.refresh_token(account, cancel_event=cancel_event)

@@ -48,8 +48,9 @@ from services.account_service import (  # noqa: E402
 
 
 class FakeAccount:
-    def __init__(self, name: str = "Steve", kind: str = "offline", uuid: Optional[str] = None,
-                 expired: bool = False) -> None:
+    def __init__(
+        self, name: str = "Steve", kind: str = "offline", uuid: Optional[str] = None, expired: bool = False
+    ) -> None:
         self.id = f"id-{name}"
         self.name = name
         self.uuid = uuid or f"uuid-{name}"
@@ -66,8 +67,7 @@ class FakeAccount:
 class FakeSystem:
     """最小可用的账号系统：登录尊重 cancel_event，其余按真语义记账。"""
 
-    def __init__(self, accounts: Optional[List[FakeAccount]] = None,
-                 current: Optional[FakeAccount] = None) -> None:
+    def __init__(self, accounts: Optional[List[FakeAccount]] = None, current: Optional[FakeAccount] = None) -> None:
         self.accounts: List[FakeAccount] = list(accounts or [])
         self.current_account = current
         self.current_account_id = current.id if current else None
@@ -134,9 +134,15 @@ class FakeSystem:
         return self.offline_login_result
 
     def yggdrasil_login(self, server_url, username, password, status_callback=None, *, cancel_event=None):
-        self.login_calls.append({"kind": "yggdrasil", "server_url": server_url,
-                                 "username": username, "password": password,
-                                 "cancel_event": cancel_event})
+        self.login_calls.append(
+            {
+                "kind": "yggdrasil",
+                "server_url": server_url,
+                "username": username,
+                "password": password,
+                "cancel_event": cancel_event,
+            }
+        )
         if cancel_event is not None and cancel_event.is_set():
             return None
         if self.ygg_login_result is None:
@@ -161,8 +167,14 @@ class FakeSystem:
         if self.refresh_all_result is not None:
             return dict(self.refresh_all_result)
         targets = [a for a in self.accounts if a.account_type.value == "microsoft" and a.refresh_token]
-        result = {"ok": True, "total": len(targets), "success": 0, "failed": 0,
-                  "skipped": len(self.accounts) - len(targets), "cancelled": False}
+        result = {
+            "ok": True,
+            "total": len(targets),
+            "success": 0,
+            "failed": 0,
+            "skipped": len(self.accounts) - len(targets),
+            "cancelled": False,
+        }
         for index, acc in enumerate(targets, start=1):
             if cancel_event is not None and cancel_event.is_set():
                 result["cancelled"] = True
@@ -187,7 +199,7 @@ class FakeSystem:
         if not data.startswith(b"FMCL_ACCOUNTS_V1\n"):
             return -1
         try:
-            payload = data[len(b"FMCL_ACCOUNTS_V1\n"):].decode("utf-8")
+            payload = data[len(b"FMCL_ACCOUNTS_V1\n") :].decode("utf-8")
         except UnicodeDecodeError:
             return -1
         if payload != password:
@@ -254,11 +266,14 @@ class TestLoginValidation:
         wait_for(rec.records, PHASE_LOGIN_OK)
         assert system.login_calls[0]["name"] == "Alex"
 
-    @pytest.mark.parametrize("params", [
-        {"server_url": "", "username": "u", "password": "p"},
-        {"server_url": "https://x", "username": "", "password": "p"},
-        {"server_url": "https://x", "username": "u", "password": ""},
-    ])
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"server_url": "", "username": "u", "password": "p"},
+            {"server_url": "https://x", "username": "", "password": "p"},
+            {"server_url": "https://x", "username": "u", "password": ""},
+        ],
+    )
     def test_yggdrasil_missing_fields_are_rejected(self, params: Dict[str, str]) -> None:
         service = make_service(FakeSystem())
         assert service.start_login("yggdrasil", params) == "account_ygg_fields_required"
@@ -566,11 +581,9 @@ class TestSwitchAndRemove:
 
 class TestRefreshAll:
     def _system(self) -> FakeSystem:
-        return FakeSystem(accounts=[
-            FakeAccount("MS1", "microsoft"),
-            FakeAccount("Alex", "offline"),
-            FakeAccount("MS2", "microsoft"),
-        ])
+        return FakeSystem(
+            accounts=[FakeAccount("MS1", "microsoft"), FakeAccount("Alex", "offline"), FakeAccount("MS2", "microsoft")]
+        )
 
     def test_refresh_all_reports_per_account_progress(self) -> None:
         system = self._system()

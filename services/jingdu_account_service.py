@@ -83,10 +83,7 @@ class JingduAccountService(Service):
             raise JingduAccountError("empty")
         try:
             resp = self._post(
-                LOGIN_URL,
-                json={"username": name, "password": secret},
-                headers=self._headers(),
-                timeout=TIMEOUT_SECONDS,
+                LOGIN_URL, json={"username": name, "password": secret}, headers=self._headers(), timeout=TIMEOUT_SECONDS
             )
         except requests.RequestException as e:
             raise JingduAccountError("network", str(e)) from e
@@ -146,13 +143,7 @@ class JingduAccountService(Service):
                 }
             if status >= 400:
                 logger.warning("读取净读用户信息失败 HTTP %s", status)
-                return {
-                    "ok": False,
-                    "info": None,
-                    "expired": False,
-                    "status": status,
-                    "error": detail,
-                }
+                return {"ok": False, "info": None, "expired": False, "status": status, "error": detail}
             if isinstance(data, dict):
                 nested = data.get("data")
                 info = dict(nested) if isinstance(nested, dict) else dict(data)
@@ -217,9 +208,7 @@ class JingduAccountService(Service):
         except Exception as e:  # noqa: BLE001
             logger.warning("缓存净读用户信息失败: %s", e)
 
-    def save_session(
-        self, token: str, info: Optional[Dict[str, Any]] = None, username: str = ""
-    ) -> Tuple[bool, str]:
+    def save_session(self, token: str, info: Optional[Dict[str, Any]] = None, username: str = "") -> Tuple[bool, str]:
         """把 Token / 用户名 / 用户信息写回配置。返回 (是否落盘, 错误)。"""
         config = self._config()
         if config is None:
@@ -287,10 +276,4 @@ class JingduAccountService(Service):
         return str(error)
 
 
-__all__ = [
-    "BASE_URL",
-    "JingduAccountError",
-    "JingduAccountService",
-    "LOGIN_URL",
-    "USER_INFO_URL",
-]
+__all__ = ["BASE_URL", "JingduAccountError", "JingduAccountService", "LOGIN_URL", "USER_INFO_URL"]

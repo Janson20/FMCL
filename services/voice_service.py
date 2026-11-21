@@ -309,8 +309,7 @@ class VoiceService(Service):
         runner = self._session_runner
         if runner is None:
             self.log.warning(
-                "未注入会话调度器（set_session_runner），录音会话不会自动开始；"
-                "调用方需自行执行 run_session()"
+                "未注入会话调度器（set_session_runner），录音会话不会自动开始；" "调用方需自行执行 run_session()"
             )
             return
         runner(self.run_session)

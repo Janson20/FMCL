@@ -151,7 +151,11 @@ def test_repo_cli_exit_code_is_zero():
     """任务书里的验收命令就是这一条，直接按 CLI 跑。"""
     completed = subprocess.run(
         [sys.executable, "-X", "utf8", str(SCRIPT)],
-        cwd=str(REPO_ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace",
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "QML 规则检查通过" in completed.stdout
@@ -420,9 +424,9 @@ def test_r9_allows_wrappers_attached_names_and_exempt_files():
     assert "FatalError.qml" in r9.note, "豁免要在结果里说明，不能悄悄跳过"
     fatal = (REPO_ROOT / "qml" / "FatalError.qml").read_text(encoding="utf-8")
     for name in ("Theme", "Tr", "Runtime", "Nav", "Shell", "Dialogs", "Startup"):
-        assert not re.search(rf"(?<![\w?.]){name}\s*[.?]", fatal), (
-            f"豁免的前提是零依赖，但 FatalError.qml 引用了 {name} —— 豁免该取消了"
-        )
+        assert not re.search(
+            rf"(?<![\w?.]){name}\s*[.?]", fatal
+        ), f"豁免的前提是零依赖，但 FatalError.qml 引用了 {name} —— 豁免该取消了"
 
 
 def test_r9_boundary_pinned_by_mutation(tmp_path):
@@ -438,15 +442,13 @@ def test_r9_boundary_pinned_by_mutation(tmp_path):
     # 变异 1：页面里出现原生控件（正例的页面根节点是 FluPage，所以锚点用它）
     page = base / "qml" / "pages" / "Home" / "HomePage.qml"
     original = page.read_text(encoding="utf-8")
-    mutated = original.replace(
-        "FluPage {",
-        'FluPage {\n    Button {\n        text: "ok"\n    }',
-        1,
-    )
+    mutated = original.replace("FluPage {", 'FluPage {\n    Button {\n        text: "ok"\n    }', 1)
     assert mutated != original, "变异锚点没命中，测试本身失效了"
     page.write_text(mutated, encoding="utf-8")
     report = gate.run_gate(base, only=["R9"])
-    assert [v.path for v in report.violations] == ["qml/pages/Home/HomePage.qml"], [v.render() for v in report.violations]
+    assert [v.path for v in report.violations] == ["qml/pages/Home/HomePage.qml"], [
+        v.render() for v in report.violations
+    ]
     assert "FmButton" in report.violations[0].detail
     page.write_text(original, encoding="utf-8")
 
@@ -460,7 +462,7 @@ def test_r9_boundary_pinned_by_mutation(tmp_path):
         "import QtQuick.Controls\n"
         "Switch {\n"
         "    id: control\n"
-        "    text: Tr.map[\"settings_minimize\"] ?? \"settings_minimize\"\n"
+        '    text: Tr.map["settings_minimize"] ?? "settings_minimize"\n'
         "}\n",
         encoding="utf-8",
     )
@@ -473,14 +475,13 @@ def test_r9_boundary_pinned_by_mutation(tmp_path):
         "import QtQuick.Controls\n"
         "Item {\n"
         "    ToolButton {\n"
-        "        text: \"x\"\n"
+        '        text: "x"\n'
         "    }\n"
         "}\n",
         encoding="utf-8",
     )
     again = gate.run_gate(base, only=["R9"])
-    assert [v.path for v in again.violations] == ["qml/components/FmSwitch.qml"], \
-        [v.render() for v in again.violations]
+    assert [v.path for v in again.violations] == ["qml/components/FmSwitch.qml"], [v.render() for v in again.violations]
 
 
 def test_r9_repo_is_clean_and_rules_table_matches():

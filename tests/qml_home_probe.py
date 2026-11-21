@@ -335,8 +335,7 @@ def settle(timeout_ms: int = 2000) -> None:
     waited = 0
     while waited < timeout_ms:
         visible_pages = [
-            child for child in stack.childItems()
-            if child.objectName().endswith("Page") and child.property("visible")
+            child for child in stack.childItems() if child.objectName().endswith("Page") and child.property("visible")
         ]
         if len(visible_pages) <= 1:
             return
@@ -351,8 +350,7 @@ def click(target: Any) -> None:
     settle()
     centre = target.mapToScene(QPointF(target.width() / 2, target.height() / 2))
     global_pos = ROOT.mapToGlobal(centre)
-    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
-                                (QEvent.MouseButtonRelease, Qt.NoButton)):
+    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
         APP.sendEvent(ROOT, QMouseEvent(event_type, centre, global_pos, Qt.LeftButton, buttons, Qt.NoModifier))
         QTest.qWait(40)
 
@@ -376,11 +374,23 @@ def main() -> int:
     report["objectNames"] = {
         name: item(name) is not None
         for name in (
-            "homeAccountCard", "homeAccountName", "homeAccountManageButton",
-            "homeGameCard", "homeRecentVersion", "homeGameStateText",
-            "homeLaunchButton", "homeKillButton", "homeOpenVersionsButton",
-            "homeSkinCard", "homeSkinName", "homeSkinSelectButton", "homeSkinRemoveButton",
-            "homeProgressCard", "homeCheckinStreak", "homeAchievementBar", "homeNoticeButton",
+            "homeAccountCard",
+            "homeAccountName",
+            "homeAccountManageButton",
+            "homeGameCard",
+            "homeRecentVersion",
+            "homeGameStateText",
+            "homeLaunchButton",
+            "homeKillButton",
+            "homeOpenVersionsButton",
+            "homeSkinCard",
+            "homeSkinName",
+            "homeSkinSelectButton",
+            "homeSkinRemoveButton",
+            "homeProgressCard",
+            "homeCheckinStreak",
+            "homeAchievementBar",
+            "homeNoticeButton",
         )
     }
 

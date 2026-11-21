@@ -227,17 +227,13 @@ def check_file(path: Path, rule: Rule) -> FileReport:
     try:
         source = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        report.violations.append(
-            Violation(path, 0, 0, "<unreadable>", f"读取失败: {type(e).__name__}: {e}")
-        )
+        report.violations.append(Violation(path, 0, 0, "<unreadable>", f"读取失败: {type(e).__name__}: {e}"))
         return report
 
     try:
         tree = ast.parse(source, filename=str(path))
     except SyntaxError as e:
-        report.violations.append(
-            Violation(path, e.lineno or 0, e.offset or 0, "<syntax-error>", f"{e.msg}")
-        )
+        report.violations.append(Violation(path, e.lineno or 0, e.offset or 0, "<syntax-error>", f"{e.msg}"))
         return report
 
     visitor = _ImportVisitor()

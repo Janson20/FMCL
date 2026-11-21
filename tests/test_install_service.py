@@ -109,12 +109,7 @@ class FakeLauncher:
 
     # ── 安装 ──
     def install_version(
-        self,
-        version_id: str,
-        mod_loader: str,
-        *,
-        on_progress: Any = None,
-        cancel_check: Any = None,
+        self, version_id: str, mod_loader: str, *, on_progress: Any = None, cancel_check: Any = None
     ) -> Any:
         """核心的安装入口。签名与 `downloader.py` 的那份保持一致（关键字传参）。"""
         self.calls.append(("install_version", version_id, mod_loader))
@@ -213,9 +208,7 @@ class RecordingObserver:
     def on_status(self, key: str, level: str, params: Dict[str, Any]) -> None:
         self._record(("status", key, level, dict(params)))
 
-    def on_compat(
-        self, loader: str, version: str, state: str, source: str, supported: Optional[bool]
-    ) -> None:
+    def on_compat(self, loader: str, version: str, state: str, source: str, supported: Optional[bool]) -> None:
         self._record(("compat", loader, version, state, source, supported))
 
     # ── 断言助手 ──
@@ -377,22 +370,26 @@ class TestSplitAvailable:
     """只认 release/snapshot，且**保持上游顺序**（新 → 旧）。"""
 
     def test_splits_and_keeps_upstream_order(self) -> None:
-        release, snapshot = split_available([
-            {"id": "1.20.4", "type": "release"},
-            {"id": "24w14a", "type": "snapshot"},
-            {"id": "1.20.3", "type": "release"},
-            {"id": "1.20.5-pre1", "type": "snapshot"},
-        ])
+        release, snapshot = split_available(
+            [
+                {"id": "1.20.4", "type": "release"},
+                {"id": "24w14a", "type": "snapshot"},
+                {"id": "1.20.3", "type": "release"},
+                {"id": "1.20.5-pre1", "type": "snapshot"},
+            ]
+        )
         assert ids(release) == ["1.20.4", "1.20.3"]
         assert ids(snapshot) == ["24w14a", "1.20.5-pre1"]
 
     def test_old_alpha_and_old_beta_are_dropped(self) -> None:
         # 旧界面同样不显示它们：远古版的安装链路与正式版完全不同
-        release, snapshot = split_available([
-            {"id": "a1.2.6", "type": "old_alpha"},
-            {"id": "b1.7.3", "type": "old_beta"},
-            {"id": "1.20.4", "type": "release"},
-        ])
+        release, snapshot = split_available(
+            [
+                {"id": "a1.2.6", "type": "old_alpha"},
+                {"id": "b1.7.3", "type": "old_beta"},
+                {"id": "1.20.4", "type": "release"},
+            ]
+        )
         assert ids(release) == ["1.20.4"]
         assert snapshot == []
 
@@ -407,12 +404,14 @@ class TestSplitAvailable:
         assert release == []
 
     def test_entries_without_id_are_skipped(self) -> None:
-        release, snapshot = split_available([
-            {"type": "release"},
-            {"id": "", "type": "release"},
-            {"id": "   ", "type": "release"},
-            {"id": "1.20.4", "type": "release"},
-        ])
+        release, snapshot = split_available(
+            [
+                {"type": "release"},
+                {"id": "", "type": "release"},
+                {"id": "   ", "type": "release"},
+                {"id": "1.20.4", "type": "release"},
+            ]
+        )
         assert ids(release) == ["1.20.4"]
         assert snapshot == []
 
@@ -916,7 +915,10 @@ class TestCheckCompat:
         assert len(tasks.calls) == 1, "unknown 在有效期里也不该反复查"
 
         service._compat_cache[("forge", "1.20.1")] = (  # noqa: SLF001 - 网络抖出来的 unknown 不该钉死一整轮会话
-            COMPAT_UNKNOWN, "remote", None, time.time() - (UNKNOWN_TTL_SECONDS + 1),
+            COMPAT_UNKNOWN,
+            "remote",
+            None,
+            time.time() - (UNKNOWN_TTL_SECONDS + 1),
         )
         service.check_compat("1.20.1", "forge")
         assert len(tasks.calls) == 2, "过期的 unknown 必须重查（否则用户修好网络也刷不出来）"
@@ -929,7 +931,10 @@ class TestCheckCompat:
 
         service.check_compat("1.20.1", "forge")
         service._compat_cache[("forge", "1.20.1")] = (  # noqa: SLF001 - 明确的答案不会因为时间过去而变
-            COMPAT_OK, "remote", True, time.time() - 100 * UNKNOWN_TTL_SECONDS,
+            COMPAT_OK,
+            "remote",
+            True,
+            time.time() - 100 * UNKNOWN_TTL_SECONDS,
         )
         service.check_compat("1.20.1", "forge")
         assert len(tasks.calls) == 1
@@ -992,10 +997,7 @@ class TestInstallTask:
         service.install_task(FakeTaskCtx(), version_id="1.20.4", loader="forge")
 
         assert observer.status_keys() == ["version_installing_loader", "version_installed"]
-        assert observer.status_for("version_installing_loader") == (
-            "loading",
-            {"version": "1.20.4", "loader": "Forge"},
-        )
+        assert observer.status_for("version_installing_loader") == ("loading", {"version": "1.20.4", "loader": "Forge"})
 
     def test_installed_id_comes_from_the_core(self) -> None:
         # 装出来的目录名可能带加载器后缀（1.20.4-forge-49.0.26），要原样回填给界面
@@ -1207,9 +1209,7 @@ class TestVersionHandoff:
         assert service.load_available() is not None
 
     def test_observer_exception_does_not_break_the_install(self) -> None:
-        service, _launcher, _tasks, _observer = make_service(
-            FakeLauncher(), observer=RecordingObserver(boom=True)
-        )
+        service, _launcher, _tasks, _observer = make_service(FakeLauncher(), observer=RecordingObserver(boom=True))
         assert service.install_task(FakeTaskCtx(), version_id="1.20.4")["state"] == RESULT_DONE
 
 
@@ -1329,9 +1329,7 @@ class TestThroughTheRealTaskRunner:
         launcher = SlowLauncher()
         service, context, _observer = self._service(launcher)
         try:
-            handle = context.tasks.submit(
-                service.install_task, version_id="1.20.4", loader="forge", pass_context=True,
-            )
+            handle = context.tasks.submit(service.install_task, version_id="1.20.4", loader="forge", pass_context=True)
             assert entered.wait(5.0) is True, "任务没进到安装里，后面的取消断言就没有意义"
             handle.cancel()
             release.set()

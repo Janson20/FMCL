@@ -184,9 +184,7 @@ def collect_usages() -> Tuple[List[Usage], List[Usage]]:
                     )
                 )
             else:
-                dynamic.append(
-                    Usage(key=ast.unparse(first)[:60], file=path, line=node.lineno, column=node.col_offset)
-                )
+                dynamic.append(Usage(key=ast.unparse(first)[:60], file=path, line=node.lineno, column=node.col_offset))
     return static, dynamic
 
 
@@ -258,11 +256,7 @@ def _deferred_fill_kwargs(tree: ast.AST) -> Dict[Tuple[int, int], Set[str]]:
         ):
             target = node.func.value
             extra = {kw.arg for kw in node.keywords if kw.arg is not None}
-        elif (
-            isinstance(node, ast.BinOp)
-            and isinstance(node.op, ast.Mod)
-            and _is_translate_call(node.left)
-        ):
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and _is_translate_call(node.left):
             target = node.left  # 用 % 填充时参数是位置参数，由 positional 计数覆盖
         if target is None:
             continue
@@ -271,8 +265,7 @@ def _deferred_fill_kwargs(tree: ast.AST) -> Dict[Tuple[int, int], Set[str]]:
 
 
 def check_call_site_kwargs(
-    locales: Dict[str, Dict[str, str]],
-    usages: List[Usage],
+    locales: Dict[str, Dict[str, str]], usages: List[Usage]
 ) -> List[Tuple[str, List[str], Usage]]:
     """调用点必须覆盖该键需要的全部占位符（否则界面上出现字面量 ``{error}``）。
 
@@ -381,8 +374,7 @@ def strip_qml_comments(text: str) -> str:
                 index += 1
             continue
         if char == "/" and index + 1 < length and text[index + 1] == "*":
-            while index < length and not (text[index] == "*" and index + 1 < length
-                                          and text[index + 1] == "/"):
+            while index < length and not (text[index] == "*" and index + 1 < length and text[index + 1] == "/"):
                 out.append("\n" if text[index] == "\n" else " ")
                 index += 1
             out.append("  ")
@@ -436,10 +428,7 @@ def collect_qml_usages() -> Tuple[List[Usage], List[Usage]]:
     return static, dynamic
 
 
-def check_qml_keys(
-    locales: Dict[str, Dict[str, str]],
-    usages: List[Usage],
-) -> Dict[str, List[Usage]]:
+def check_qml_keys(locales: Dict[str, Dict[str, str]], usages: List[Usage]) -> Dict[str, List[Usage]]:
     """QML 引用、但**任何语言文件里都没有**的键。
 
     判据与检查 2 相同（缺键在界面上显示成键名），只是扫描面从 Python 换到 QML。
@@ -471,10 +460,7 @@ def check_qml_keys(
 
 #: 路由表的列：`(id, title_key, icon, parent, qml, description_key)`。
 ROUTE_TABLE_FILE = "app/bridges/nav_bridge.py"
-ROUTE_KEY_TABLES: Tuple[Tuple[str, Tuple[int, ...]], ...] = (
-    ("_ROUTE_TABLE", (1, 5)),
-    ("NAV_GROUPS", (1,)),
-)
+ROUTE_KEY_TABLES: Tuple[Tuple[str, Tuple[int, ...]], ...] = (("_ROUTE_TABLE", (1, 5)), ("NAV_GROUPS", (1,)))
 
 
 def route_table_keys() -> List[Usage]:
@@ -616,16 +602,17 @@ def report(f: Findings, show_missing: bool, show_unused: int, locales_count: int
     print()
 
     print("[检查 6] QML 引用了、但语言文件里没有的键")
-    print(f"  扫到 {f.qml_usages} 处静态取键（`Tr?.map[\"k\"]` / `Tr.t(\"k\")`）")
+    print(f'  扫到 {f.qml_usages} 处静态取键（`Tr?.map["k"]` / `Tr.t("k")`）')
     if not f.qml_absent:
         print("  通过（0 个）")
     else:
         problems += len(f.qml_absent)
-        print(f"  缺 {len(f.qml_absent)} 个 —— 这些键在界面上会显示成键名本身"
-              "（QML 普遍写着 `?? k` 的兜底，兜底只是把'找不到'变成'显示键名'）：")
+        print(
+            f"  缺 {len(f.qml_absent)} 个 —— 这些键在界面上会显示成键名本身"
+            "（QML 普遍写着 `?? k` 的兜底，兜底只是把'找不到'变成'显示键名'）："
+        )
         for key, usages in sorted(f.qml_absent.items()):
-            files = "、".join(sorted({
-                f"{u.file.relative_to(REPO_ROOT)}:{u.line}" for u in usages}))
+            files = "、".join(sorted({f"{u.file.relative_to(REPO_ROOT)}:{u.line}" for u in usages}))
             print(f"    {key!r}  {len(usages)} 处：{files}")
     if f.qml_dynamic_calls:
         print(f"  另有 {len(f.qml_dynamic_calls)} 处**动态键**（方括号里是变量）无法静态判定：")
@@ -641,8 +628,10 @@ def report(f: Findings, show_missing: bool, show_unused: int, locales_count: int
         print("  通过（0 个）")
     else:
         problems += len(f.route_absent)
-        print(f"  缺 {len(f.route_absent)} 个 —— 这些键会显示在**面包屑与页头**上"
-              "（QML 侧是 `Tr?.map[modelData.title_key]`，动态解析，前面两项检查都看不见）：")
+        print(
+            f"  缺 {len(f.route_absent)} 个 —— 这些键会显示在**面包屑与页头**上"
+            "（QML 侧是 `Tr?.map[modelData.title_key]`，动态解析，前面两项检查都看不见）："
+        )
         for key, usages in sorted(f.route_absent.items()):
             where = "、".join(f"{u.file.relative_to(REPO_ROOT)}:{u.line}" for u in usages)
             print(f"    {key!r}  {where}")
@@ -676,9 +665,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--show-missing", action="store_true", help="列出全部缺失键")
     parser.add_argument("--show-unused", type=int, default=0, metavar="N", help="列出前 N 个零引用键")
     parser.add_argument(
-        "--only",
-        choices=["parity", "missing", "placeholders", "unused", "qml", "route"],
-        help="只跑某一项检查",
+        "--only", choices=["parity", "missing", "placeholders", "unused", "qml", "route"], help="只跑某一项检查"
     )
     args = parser.parse_args(argv)
 

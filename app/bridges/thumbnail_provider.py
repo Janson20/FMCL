@@ -147,9 +147,7 @@ class ThumbnailImageProvider(QQuickImageProvider):
             return image
         # KeepAspectRatio：预览图不是正方形，硬拉伸会变形（界面给的是方框）
         return image.scaled(
-            QSize(width, height),
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
+            QSize(width, height), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
         )
 
     # ─── 诊断（测试也读）────────────────────────────────────

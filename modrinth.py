@@ -575,10 +575,7 @@ def _pick_version(versions: List[Dict], version_id: Optional[str] = None) -> Opt
 
 
 def _resolve_version(
-    project_id: str,
-    game_version: Optional[str],
-    mod_loader: Optional[str],
-    version_id: Optional[str],
+    project_id: str, game_version: Optional[str], mod_loader: Optional[str], version_id: Optional[str]
 ) -> Optional[Dict]:
     """取"要安装的那个版本"：先按筛选查，给的 ``version_id`` 不在其中时**退到不筛**再找。
 
@@ -751,11 +748,7 @@ def install_mod_with_deps(
 
 
 def install_resource_pack(
-    project_id: str,
-    game_version: str,
-    resourcepacks_dir: str,
-    status_callback=None,
-    version_id: Optional[str] = None,
+    project_id: str, game_version: str, resourcepacks_dir: str, status_callback=None, version_id: Optional[str] = None
 ) -> Tuple[bool, str]:
     """
     安装资源包（下载到 resourcepacks 目录）
@@ -814,11 +807,7 @@ def install_resource_pack(
 
 
 def install_shader(
-    project_id: str,
-    game_version: str,
-    shaderpacks_dir: str,
-    status_callback=None,
-    version_id: Optional[str] = None,
+    project_id: str, game_version: str, shaderpacks_dir: str, status_callback=None, version_id: Optional[str] = None
 ) -> Tuple[bool, str]:
     """
     安装光影（下载到 shaderpacks 目录）
@@ -1639,9 +1628,7 @@ def extract_mod_metadata(jar_path: Path) -> Optional[Dict]:
         return None
 
 
-def extract_all_mods_metadata(
-    mods_dir: Path, status_callback=None, cancel_event=None
-) -> List[Dict]:
+def extract_all_mods_metadata(mods_dir: Path, status_callback=None, cancel_event=None) -> List[Dict]:
     """
     批量提取模组目录中所有 jar 的元数据
 

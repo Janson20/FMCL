@@ -900,12 +900,7 @@ class ServerSession:
             self._progress_current = cur
             self._progress_total = tot
             self._progress_phase = name
-            snapshot = (
-                self._progress,
-                self._progress_current,
-                self._progress_total,
-                self._progress_determinate,
-            )
+            snapshot = (self._progress, self._progress_current, self._progress_total, self._progress_determinate)
         self._emit("on_progress", *snapshot)
 
     def _finish_install(self, ok: bool, detail: str, version: str) -> None:
@@ -1032,6 +1027,7 @@ class ServerSession:
 
     def _spawn_watcher(self, version: str, proc: Any) -> None:
         """读 stdout 并等退出；无论走哪条路径都恰好投递一次退出（D-84）。"""
+
         def run() -> None:
             try:
                 if getattr(proc, "stdout", None) is None:
@@ -1056,10 +1052,7 @@ class ServerSession:
         thread.start()
         if getattr(proc, "_fmcl_wrapper", False):
             threading.Thread(
-                target=self._monitor_wrapper,
-                args=(version, proc),
-                name=f"server-wrapper-watch-{version}",
-                daemon=True,
+                target=self._monitor_wrapper, args=(version, proc), name=f"server-wrapper-watch-{version}", daemon=True
             ).start()
 
     def _monitor_wrapper(self, version: str, proc: Any) -> None:
@@ -1308,12 +1301,7 @@ class ServerSession:
             port = self._port_for(target)
             if self._game is not None:
                 try:
-                    self._game.launch(
-                        target,
-                        minimize_after=True,
-                        server_ip="localhost",
-                        server_port=port,
-                    )
+                    self._game.launch(target, minimize_after=True, server_ip="localhost", server_port=port)
                     return True, ""
                 except Exception as e:  # noqa: BLE001
                     return False, str(e)
@@ -1411,12 +1399,7 @@ class ServerSession:
     # ─── 任务提交 ───────────────────────────────────────────
 
     def _submit(
-        self,
-        work: Callable[[], Any],
-        *,
-        name: str,
-        on_done: Callable[[Any], None],
-        on_error: Callable[[Any], None],
+        self, work: Callable[[], Any], *, name: str, on_done: Callable[[Any], None], on_error: Callable[[Any], None]
     ) -> Any:
         if self._tasks is None:
             # 独立使用的降级路径（测试/探针）：没有调度器就同步跑，语义仍是

@@ -50,7 +50,7 @@ def probe() -> Dict[str, Any]:
     payload = None
     for line in completed.stdout.splitlines():
         if line.startswith(PROBE_MARKER):
-            payload = json.loads(line[len(PROBE_MARKER):])
+            payload = json.loads(line[len(PROBE_MARKER) :])
     assert payload is not None, (
         f"探针没有输出结果（exit={completed.returncode}）：\n"
         f"stdout={completed.stdout[-2000:]!r}\nstderr={completed.stderr[-2000:]!r}"
@@ -180,9 +180,7 @@ def test_content_area_fills_the_page_card() -> None:
     与正文平分了 659 的可用高度），于是滚动视图只有 322px 可视区 —— 后两张卡被裁掉。
     """
     layout = probe()["layout"]
-    assert layout["bodyHeight"] > 500, (
-        f"正文区只有 {layout['bodyHeight']}px 高（页脚又把高度抢走了？）"
-    )
+    assert layout["bodyHeight"] > 500, f"正文区只有 {layout['bodyHeight']}px 高（页脚又把高度抢走了？）"
     assert layout["bodyHeight"] == layout["scrollerHeight"], "滚动视图没有跟着正文区"
 
 
@@ -196,9 +194,9 @@ def test_every_card_spans_the_available_width() -> None:
 def test_all_four_cards_are_inside_the_viewport() -> None:
     """四张卡必须都在可视区内 —— 这条就是"第二次进来少两张卡"的判据。"""
     layout = probe()["layout"]
-    assert layout["cardBottom"] <= layout["scrollerHeight"] + 1, (
-        f"最后一张卡到 {layout['cardBottom']}px，超出可视区 {layout['scrollerHeight']}px"
-    )
+    assert (
+        layout["cardBottom"] <= layout["scrollerHeight"] + 1
+    ), f"最后一张卡到 {layout['cardBottom']}px，超出可视区 {layout['scrollerHeight']}px"
 
 
 @pytest.mark.parametrize("name", ["homeLaunchButton", "homeKillButton"])

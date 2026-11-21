@@ -46,8 +46,7 @@ DEFAULT_FALLBACK_BYTES = 16 * 1024 * 1024
 DEFAULT_SLICE_SECONDS = 0.008
 
 
-def make_decoder(target: str, *, rate: int = ANALYSIS_RATE,
-                 channels: int = DECODE_CHANNELS) -> Optional[QAudioDecoder]:
+def make_decoder(target: str, *, rate: int = ANALYSIS_RATE, channels: int = DECODE_CHANNELS) -> Optional[QAudioDecoder]:
     """建一个配置好的 ``QAudioDecoder``；目标不可用时返回 ``None``。"""
     if not target:
         return None
@@ -70,8 +69,7 @@ def make_decoder(target: str, *, rate: int = ANALYSIS_RATE,
     return decoder
 
 
-def new_meter(*, rate: int = ANALYSIS_RATE,
-              channels: int = DECODE_CHANNELS) -> LoudnessMeter:
+def new_meter(*, rate: int = ANALYSIS_RATE, channels: int = DECODE_CHANNELS) -> LoudnessMeter:
     return LoudnessMeter(int(rate), channels=int(channels))
 
 
@@ -86,7 +84,7 @@ def feed_buffer(meter: LoudnessMeter, buf: QAudioBuffer) -> bool:
     except Exception as e:  # pragma: no cover - 后端异常不该打断整次分析
         logger.debug("读取解码缓冲区失败: %s", e)
         return False
-    usable = len(raw) - (len(raw) % 4)          # float32 边界
+    usable = len(raw) - (len(raw) % 4)  # float32 边界
     if usable <= 0:
         return False
     samples = memoryview(raw)[:usable].cast("f")
@@ -98,8 +96,9 @@ def feed_buffer(meter: LoudnessMeter, buf: QAudioBuffer) -> bool:
     return True
 
 
-def download_partial(url: str, source: str, *, max_bytes: int = DEFAULT_FALLBACK_BYTES,
-                     timeout: int = 30) -> Optional[str]:
+def download_partial(
+    url: str, source: str, *, max_bytes: int = DEFAULT_FALLBACK_BYTES, timeout: int = 30
+) -> Optional[str]:
     """带音源请求头下载 ``url`` 的前 ``max_bytes`` 字节到临时文件。
 
     这是**兜底路径**：部分音源的地址直接用解码器打不开（需要 Referer 之类的
@@ -120,8 +119,7 @@ def download_partial(url: str, source: str, *, max_bytes: int = DEFAULT_FALLBACK
     path = Path(tmp)
     try:
         size = 0
-        with cache.session().get(url, headers=headers, cookies=cookies,
-                                timeout=timeout, stream=True) as resp:
+        with cache.session().get(url, headers=headers, cookies=cookies, timeout=timeout, stream=True) as resp:
             resp.raise_for_status()
             with open(path, "wb") as f:
                 for chunk in resp.iter_content(65536):
@@ -174,8 +172,7 @@ def read_replaygain_tags(path: str) -> Optional[Tuple[float, float]]:
                     return str(value)
             return ""
 
-        raw_gain = pick("REPLAYGAIN_TRACK_GAIN", "replaygain_track_gain",
-                        "----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN")
+        raw_gain = pick("REPLAYGAIN_TRACK_GAIN", "replaygain_track_gain", "----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN")
         if not raw_gain:
             return None
         from .loudness_store import parse_replaygain_tag
@@ -183,8 +180,7 @@ def read_replaygain_tags(path: str) -> Optional[Tuple[float, float]]:
         gain = parse_replaygain_tag(raw_gain)
         if gain is None:
             return None
-        peak = parse_replaygain_tag(pick("REPLAYGAIN_TRACK_PEAK",
-                                         "replaygain_track_peak")) or 0.0
+        peak = parse_replaygain_tag(pick("REPLAYGAIN_TRACK_PEAK", "replaygain_track_peak")) or 0.0
         return (gain, peak)
     except Exception as e:
         logger.debug("读取 ReplayGain 标签失败 %s: %s", path, e)

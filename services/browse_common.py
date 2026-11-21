@@ -35,11 +35,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 #: 权限风险档的**单一真值来源**（M-Q8）：原先本模块、`ui/windows/plugin_browser.py`
 #: 与 `plugin_manager/permissions.py` 各有一份，三份迟早漂移。
-from plugin_manager.permissions import (
-    PermissionRiskLevel,
-    PluginPermission,
-    get_permission_risk,
-)
+from plugin_manager.permissions import PermissionRiskLevel, PluginPermission, get_permission_risk
 
 #: 四个浏览窗口的每页条数（各窗口原有的 ``PAGE_SIZE = 10``）。
 DEFAULT_PAGE_SIZE: int = 10
@@ -145,9 +141,7 @@ def sort_hits_by_downloads(hits: Sequence[Dict[str, Any]]) -> List[Dict[str, Any
     return ordered
 
 
-def dedupe_hits_by_project_id(
-    hits: Iterable[Dict[str, Any]], seen: Optional[set] = None
-) -> List[Dict[str, Any]]:
+def dedupe_hits_by_project_id(hits: Iterable[Dict[str, Any]], seen: Optional[set] = None) -> List[Dict[str, Any]]:
     """按 ``project_id`` 去重，保持首次出现的顺序（原服务端 AI 搜索的 ``seen_ids`` 循环）。
 
     ``project_id`` 为空串的条目**被丢弃**（原文的 ``if pid and pid not in seen_ids``），
@@ -297,9 +291,7 @@ def page_slice(items: Sequence[Any], offset: int, page_size: int) -> List[Any]:
 
 
 def browsable_count(
-    ai_cached_hits: Optional[Sequence[Any]],
-    cached_hits: Optional[Sequence[Any]],
-    total_hits: int,
+    ai_cached_hits: Optional[Sequence[Any]], cached_hits: Optional[Sequence[Any]], total_hits: int
 ) -> int:
     """**本地能翻到的**条目数。
 

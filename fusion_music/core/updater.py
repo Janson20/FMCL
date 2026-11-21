@@ -52,9 +52,9 @@ VERSION_RE = re.compile(r"^\s*v?(\d+)\.(\d+)\.(\d+)(?:[-+]([0-9A-Za-z.\-]+))?\s*
 DIGEST_RE = re.compile(r"^sha256:([0-9a-fA-F]{64})$")
 
 #: 发行形态
-KIND_ONEDIR = "onedir"      # 便携版（目录 + _internal）
-KIND_ONEFILE = "onefile"    # 单文件 exe
-KIND_SOURCE = "source"      # 源码运行（不做自动安装）
+KIND_ONEDIR = "onedir"  # 便携版（目录 + _internal）
+KIND_ONEFILE = "onefile"  # 单文件 exe
+KIND_SOURCE = "source"  # 源码运行（不做自动安装）
 
 
 class UpdaterError(Exception):
@@ -94,7 +94,7 @@ def compare_versions(a: str, b: str) -> Optional[int]:
     if left_pre == right_pre:
         return 0
     if not left_pre:
-        return 1        # 正式版 > 预发布
+        return 1  # 正式版 > 预发布
     if not right_pre:
         return -1
     return 1 if left_pre > right_pre else -1
@@ -130,8 +130,7 @@ class ReleaseAsset:
         return human_size(self.size)
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"name": self.name, "size": self.size, "digest": self.digest,
-                "url": self.url}
+        return {"name": self.name, "size": self.size, "digest": self.digest, "url": self.url}
 
 
 @dataclass(frozen=True)
@@ -214,8 +213,7 @@ def parse_release(payload: Dict[str, Any]) -> Optional[ReleaseInfo]:
             size = int(raw.get("size") or 0)
         except (TypeError, ValueError):
             size = 0
-        assets.append(ReleaseAsset(name=name, url=url, size=size,
-                                   digest=str(raw.get("digest") or "")))
+        assets.append(ReleaseAsset(name=name, url=url, size=size, digest=str(raw.get("digest") or "")))
     return ReleaseInfo(
         version=version,
         tag=tag,
@@ -250,7 +248,7 @@ def release_notes_excerpt(body: str, limit: int = 900) -> str:
     lines = []
     for raw in text.splitlines():
         line = raw.rstrip()
-        if line.startswith("|"):          # 下载表格在应用里没意义（按钮就够了）
+        if line.startswith("|"):  # 下载表格在应用里没意义（按钮就够了）
             continue
         if line.startswith(">"):
             continue
@@ -323,19 +321,22 @@ def digest_matches(path: Path, digest: str) -> bool:
 def build_session(proxy: str = "") -> requests.Session:
     """带 UA 的会话（GitHub API 要求 UA，缺失会直接 403）。"""
     session = requests.Session()
-    session.headers.update({
-        "User-Agent": USER_AGENT,
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-    })
+    session.headers.update(
+        {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    )
     if proxy:
         session.proxies.update({"http": proxy, "https": proxy})
     return session
 
 
-def fetch_latest(repo: str = DEFAULT_REPO, *, session: Optional[requests.Session] = None,
-                 proxy: str = "", timeout: int = 15,
-                 include_prerelease: bool = False) -> ReleaseInfo:
+def fetch_latest(
+    repo: str = DEFAULT_REPO,
+    *,
+    session: Optional[requests.Session] = None,
+    proxy: str = "",
+    timeout: int = 15,
+    include_prerelease: bool = False,
+) -> ReleaseInfo:
     """取最新发布。失败一律抛 :class:`UpdaterError`（消息可直接展示）。"""
     client = session or build_session(proxy)
     if include_prerelease:
@@ -400,8 +401,7 @@ def download(
     received = 0
     try:
         client = session or build_session(proxy)
-        with client.get(asset.url, timeout=timeout, stream=True,
-                        allow_redirects=True) as resp:
+        with client.get(asset.url, timeout=timeout, stream=True, allow_redirects=True) as resp:
             if resp.status_code >= 400:
                 raise UpdaterError(f"下载失败：HTTP {resp.status_code}")
             try:

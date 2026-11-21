@@ -204,13 +204,7 @@ class Lyrics:
                     text=text,
                     time=max(0, t),
                     words=[
-                        LyricWord(
-                            w.text,
-                            max(0, w.start + self.offset_ms),
-                            w.duration,
-                            w.char_start,
-                            w.char_end,
-                        )
+                        LyricWord(w.text, max(0, w.start + self.offset_ms), w.duration, w.char_start, w.char_end)
                         for w in words
                     ],
                     word_source="api" if words else "",
@@ -487,13 +481,7 @@ def _parse_words(text: str) -> List[LyricWord]:
     char_pos = 0
     for start, duration, seg in raw:
         words.append(
-            LyricWord(
-                text=seg,
-                start=start,
-                duration=duration,
-                char_start=char_pos,
-                char_end=char_pos + len(seg),
-            )
+            LyricWord(text=seg, start=start, duration=duration, char_start=char_pos, char_end=char_pos + len(seg))
         )
         char_pos += len(seg)
     return _finalize_words(words)
@@ -511,7 +499,7 @@ def _parse_yrc_line(line: str, offset_ms: int) -> Optional[List[LyricLine]]:
         return None
     line_start = int(head.group(1))
     line_duration = int(head.group(2))
-    rest = line[head.end():]
+    rest = line[head.end() :]
     tokens = list(_YRC_WORD_RE.finditer(rest))
     if not tokens:
         # 只有行头没有逐字标记：退化成一行普通歌词（制作人名单这类行就是这样）
@@ -525,7 +513,7 @@ def _parse_yrc_line(line: str, offset_ms: int) -> Optional[List[LyricLine]]:
     segments: List[Tuple[int, int, str]] = []
     for i, tok in enumerate(tokens):
         seg_end = tokens[i + 1].start() if i + 1 < len(tokens) else len(rest)
-        text = rest[tok.end():seg_end]
+        text = rest[tok.end() : seg_end]
         start = int(tok.group(1))
         duration = int(tok.group(2))
         nxt = int(tokens[i + 1].group(1)) if i + 1 < len(tokens) else None
@@ -546,8 +534,7 @@ def _parse_yrc_line(line: str, offset_ms: int) -> Optional[List[LyricLine]]:
     char_pos = 0
     if lead:
         # 行头与第一个字标记之间的残留文本（正常为空，防一手）
-        words.append(LyricWord(text=lead, start=line_start, duration=0,
-                               char_start=0, char_end=len(lead)))
+        words.append(LyricWord(text=lead, start=line_start, duration=0, char_start=0, char_end=len(lead)))
         char_pos = len(lead)
     for start, duration, text in segments:
         if not text:
@@ -572,8 +559,7 @@ def _parse_yrc_line(line: str, offset_ms: int) -> Optional[List[LyricLine]]:
     text, words = _trim_line_words(text, words)
     if not words:
         return []
-    return [LyricLine(text=text, time=max(0, line_start + offset_ms), words=words,
-                      word_source="api")]
+    return [LyricLine(text=text, time=max(0, line_start + offset_ms), words=words, word_source="api")]
 
 
 def _finalize_words(words: List[LyricWord]) -> List[LyricWord]:
@@ -640,18 +626,13 @@ def _adopt_words(source_text: str, words: List[LyricWord], target_text: str) -> 
     out: List[LyricWord] = []
     for w in words:
         idxs = [
-            mapping[i]
-            for i in range(max(0, w.char_start), min(w.char_end, len(mapping)))
-            if mapping[i] is not None
+            mapping[i] for i in range(max(0, w.char_start), min(w.char_end, len(mapping))) if mapping[i] is not None
         ]
         if not idxs:
             continue
         cs = min(idxs)
         ce = max(idxs) + 1
-        out.append(
-            LyricWord(text=target_text[cs:ce], start=w.start, duration=w.duration,
-                      char_start=cs, char_end=ce)
-        )
+        out.append(LyricWord(text=target_text[cs:ce], start=w.start, duration=w.duration, char_start=cs, char_end=ce))
     return out
 
 
@@ -689,8 +670,7 @@ def _char_weight(ch: str) -> float:
     return 0.4
 
 
-def parse_lyrics(raw: Optional[str], translation: Optional[str] = None,
-                 roma: Optional[str] = None) -> Lyrics:
+def parse_lyrics(raw: Optional[str], translation: Optional[str] = None, roma: Optional[str] = None) -> Lyrics:
     """便捷入口：一次性解析主歌词 + 翻译 + 罗马音。"""
     ly = Lyrics()
     ly.parse(raw)

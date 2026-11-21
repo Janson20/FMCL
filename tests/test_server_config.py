@@ -174,4 +174,3 @@ def test_per_server_memory_and_eula():
         assert sc.read_eula(server_dir) is True
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-

@@ -154,7 +154,9 @@ class TestLauncherState:
 
     def test_missing_event_is_false_not_crash(self) -> None:
         class NoEvent:
-            window_detected = __import__("launcher.core", fromlist=["MinecraftLauncher"]).MinecraftLauncher.window_detected
+            window_detected = __import__(
+                "launcher.core", fromlist=["MinecraftLauncher"]
+            ).MinecraftLauncher.window_detected
 
         assert NoEvent().window_detected() is False
 
@@ -271,7 +273,7 @@ class TestBothUisUseTheSameSource:
         start = source.find(start_marker)
         assert start >= 0, f"找不到 {start_marker}"
         end = source.find(end_marker, start)
-        body = source[start:end if end > 0 else len(source)]
+        body = source[start : end if end > 0 else len(source)]
         out: List[str] = []
         in_doc = False
         for line in body.split("\n"):
@@ -283,7 +285,9 @@ class TestBothUisUseTheSameSource:
         return "\n".join(out)
 
     def test_service_polls_the_launcher(self) -> None:
-        body = self._body(REPO_ROOT / "services" / "game_service.py", "def _watch_stdout(", "def _watch_stdout_directly")
+        body = self._body(
+            REPO_ROOT / "services" / "game_service.py", "def _watch_stdout(", "def _watch_stdout_directly"
+        )
         assert "launcher.window_detected()" in body
         assert "for raw_line in proc.stdout" not in body, "服务侧又回去抢管道了"
 

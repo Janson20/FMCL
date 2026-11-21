@@ -443,7 +443,7 @@ class DialogBridge(QObject):
 
     @Slot(int, result=bool)
     def cancelDialog(self, dialogId: int) -> bool:  # noqa: N802
-        """"答不上来"：用 ``payload['fallback']`` 收尾。
+        """ "答不上来"：用 ``payload['fallback']`` 收尾。
 
         调用它的两种情形：**宿主没有这个 kind 的组件**（绝不能因此让调用方等到超时）、
         以及 ``ask_text`` / ``choose`` 的取消 / Esc / 关闭按钮（两者的答案都是兜底值

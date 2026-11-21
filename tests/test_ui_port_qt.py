@@ -99,12 +99,7 @@ def pump(ms: int = 40) -> None:
 
 
 def answer_when_pending(
-    host: Any,
-    kind: str,
-    value: Any,
-    *,
-    deadline: Optional[float] = None,
-    replied_at: Optional[List[float]] = None,
+    host: Any, kind: str, value: Any, *, deadline: Optional[float] = None, replied_at: Optional[List[float]] = None
 ) -> None:
     """等宿主**真的收到**该 kind 的请求之后才作答（而不是赌一个固定毫秒数）。
 
@@ -126,10 +121,7 @@ def answer_when_pending(
         host.reply_kind(kind, value)
         return
     if time.monotonic() < deadline:
-        QTimer.singleShot(
-            5,
-            lambda: answer_when_pending(host, kind, value, deadline=deadline, replied_at=replied_at),
-        )
+        QTimer.singleShot(5, lambda: answer_when_pending(host, kind, value, deadline=deadline, replied_at=replied_at))
 
 
 def run_in_worker(fn: Callable[[], Any], *, budget_s: float = WORKER_BUDGET_S) -> Any:

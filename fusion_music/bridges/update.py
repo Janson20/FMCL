@@ -60,9 +60,9 @@ PROGRESS_MS = 200
 class _Emitter(QObject):
     """工作线程 → 主线程的结果投递（Qt 会自动排队到接收者线程）。"""
 
-    checked = Signal(object, str)          # ReleaseInfo | None, 错误文本
-    downloaded = Signal(str, str)          # 本地路径, 错误文本
-    staged = Signal(bool, str)             # 是否成功, 错误文本
+    checked = Signal(object, str)  # ReleaseInfo | None, 错误文本
+    downloaded = Signal(str, str)  # 本地路径, 错误文本
+    staged = Signal(bool, str)  # 是否成功, 错误文本
 
 
 class UpdateController(QObject):
@@ -286,8 +286,7 @@ class UpdateController(QObject):
             return
         self._error = ""
         self._set_state(STATE_CHECKING)
-        threading.Thread(target=self._check_worker, daemon=True,
-                         name="update-check").start()
+        threading.Thread(target=self._check_worker, daemon=True, name="update-check").start()
 
     def _check_worker(self) -> None:
         error = ""
@@ -351,8 +350,7 @@ class UpdateController(QObject):
         self._phase = "download"
         self._set_state(STATE_DOWNLOADING)
         self._progress_timer.start()
-        threading.Thread(target=self._download_worker, args=(asset,), daemon=True,
-                         name="update-download").start()
+        threading.Thread(target=self._download_worker, args=(asset,), daemon=True, name="update-download").start()
 
     def _download_worker(self, asset: ReleaseAsset) -> None:
         error = ""
@@ -401,8 +399,7 @@ class UpdateController(QObject):
         self._total = 0
         self._set_state(STATE_INSTALLING)
         # 进度轮询不停：解压同样要显示百分比（进度文本只在下下载阶段显示字节数）
-        threading.Thread(target=self._stage_worker, daemon=True,
-                         name="update-stage").start()
+        threading.Thread(target=self._stage_worker, daemon=True, name="update-stage").start()
 
     def _stage_worker(self) -> None:
         ok, error = True, ""
@@ -410,8 +407,7 @@ class UpdateController(QObject):
             version = self._release.version if self._release else "unknown"
             staging = paths.updates_dir() / f"{install_ops.STAGING_PREFIX}{version}"
             self._staging_dir = install_ops.stage_release(
-                self._asset_path, self._kind, staging,
-                progress=self._note_progress,
+                self._asset_path, self._kind, staging, progress=self._note_progress
             )
         except Exception as e:
             logger.exception("解压更新包失败")
@@ -460,15 +456,11 @@ class UpdateController(QObject):
         install_dir = paths.program_dir()
         try:
             exe_name = Path(sys.executable).name
-            backup_dir = (paths.updates_dir()
-                          / f"{install_ops.BACKUP_PREFIX}{self.latestVersion or 'old'}")
+            backup_dir = paths.updates_dir() / f"{install_ops.BACKUP_PREFIX}{self.latestVersion or 'old'}"
             script = install_ops.write_script(install_ops.build_script())
-            install_ops.write_pending({
-                "from": self.currentVersion,
-                "to": self.latestVersion,
-                "kind": self._kind,
-                "asset": self.assetName,
-            })
+            install_ops.write_pending(
+                {"from": self.currentVersion, "to": self.latestVersion, "kind": self._kind, "asset": self.assetName}
+            )
             self._set_state(STATE_INSTALLING)
             install_ops.launch_script(
                 script,
@@ -556,7 +548,4 @@ class UpdateController(QObject):
             return
         tail = install_ops.read_log_tail(3)
         logger.warning("上次自动更新未生效（期望 %s，当前 %s）", target, self.currentVersion)
-        self.errorOccurred.emit(
-            "上次自动更新没有生效，已回到当前版本"
-            + (f"；更新日志：{tail}" if tail else "")
-        )
+        self.errorOccurred.emit("上次自动更新没有生效，已回到当前版本" + (f"；更新日志：{tail}" if tail else ""))

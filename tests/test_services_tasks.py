@@ -57,10 +57,7 @@ class TestBasicExecution:
         runner, queue = manual
         main_ident = threading.get_ident()
         seen = []
-        runner.submit(
-            lambda: threading.get_ident(),
-            on_done=lambda value: seen.append((value, threading.get_ident())),
-        )
+        runner.submit(lambda: threading.get_ident(), on_done=lambda value: seen.append((value, threading.get_ident())))
         assert drain_until(lambda: seen, queue)
         worker_ident, callback_ident = seen[0]
         assert worker_ident != main_ident, "任务体应该跑在别的线程上"
@@ -125,6 +122,7 @@ class TestBasicExecution:
     def test_default_name_comes_from_function(self):
         runner = TaskRunner(max_workers=1)
         try:
+
             def my_task():
                 return 1
 
@@ -159,9 +157,7 @@ class TestProgress:
         runner, queue = manual
         records = []
         runner.submit(
-            lambda ctx: ctx.status("正在连接", "warning"),
-            pass_context=True,
-            on_status=lambda **kw: records.append(kw),
+            lambda ctx: ctx.status("正在连接", "warning"), pass_context=True, on_status=lambda **kw: records.append(kw)
         )
         assert drain_until(lambda: records, queue)
         assert records[0]["message"] == "正在连接"
@@ -181,9 +177,7 @@ class TestProgress:
         def bad_progress(**kw):
             raise RuntimeError("回调坏了")
 
-        first = runner.submit(
-            lambda ctx: ctx.progress(1, 2), pass_context=True, on_progress=bad_progress
-        )
+        first = runner.submit(lambda ctx: ctx.progress(1, 2), pass_context=True, on_progress=bad_progress)
         second = runner.submit(lambda: "still-alive", on_done=gate.append)
         assert drain_until(lambda: gate, queue)
         assert gate == ["still-alive"]
@@ -295,10 +289,7 @@ class TestDispatch:
     def test_context_dispatch_is_available_to_tasks(self, manual):
         runner, queue = manual
         seen = []
-        runner.submit(
-            lambda ctx: ctx.dispatch(lambda: seen.append("marshalled")),
-            pass_context=True,
-        )
+        runner.submit(lambda ctx: ctx.dispatch(lambda: seen.append("marshalled")), pass_context=True)
         assert drain_until(lambda: seen, queue)
         assert seen == ["marshalled"]
 

@@ -15,6 +15,7 @@ from logzero import logger
 
 from config import config
 from secure_storage import encrypt_token
+
 # 阶段 1 起 Agent 的业务实现住在 services/ 层（ui.agent.* 只是兼容别名）；
 # CLI 不是界面，直接依赖服务层，避免绕一层别名。
 from services.agent.providers.jingdu import JingduProvider
@@ -153,7 +154,7 @@ def _process_once(messages: List[Dict], provider: JingduProvider, callbacks: Dic
                 if result_text.startswith(DANGEROUS_MARKER):
                     import json as _json_danger
 
-                    payload_str = result_text[len(DANGEROUS_MARKER) + 1:]  # skip marker + "|"
+                    payload_str = result_text[len(DANGEROUS_MARKER) + 1 :]  # skip marker + "|"
                     try:
                         danger_payload = _json_danger.loads(payload_str)
                         exec_path = danger_payload.get("path", "")

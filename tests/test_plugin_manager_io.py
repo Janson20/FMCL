@@ -42,13 +42,7 @@ PLUGIN_BODY = (
 
 
 def _manifest_dict(pid: str = "com.demo.p", **kw) -> dict:
-    data = {
-        "id": pid,
-        "name": "Demo",
-        "version": "1.0.0",
-        "author": "tester",
-        "min_fmcl_version": "1.0.0",
-    }
+    data = {"id": pid, "name": "Demo", "version": "1.0.0", "author": "tester", "min_fmcl_version": "1.0.0"}
     data.update(kw)
     return data
 
@@ -420,9 +414,13 @@ def test_install_success_places_files_and_writes_fingerprint(env):
 
 
 def test_install_overwrites_previous_version_completely(env):
-    ok, _ = env.installer.install_from_fmpl(str(_good_fmpl(env.tmp / "v1.fmpl", version="1.0.0", extra={"old.txt": "1"})), "com.demo.p")
+    ok, _ = env.installer.install_from_fmpl(
+        str(_good_fmpl(env.tmp / "v1.fmpl", version="1.0.0", extra={"old.txt": "1"})), "com.demo.p"
+    )
     assert ok is True
-    ok, _ = env.installer.install_from_fmpl(str(_good_fmpl(env.tmp / "v2.fmpl", version="2.0.0", extra={"new.txt": "2"})), "com.demo.p")
+    ok, _ = env.installer.install_from_fmpl(
+        str(_good_fmpl(env.tmp / "v2.fmpl", version="2.0.0", extra={"new.txt": "2"})), "com.demo.p"
+    )
     assert ok is True
     target = env.installed / "com.demo.p"
     names = sorted(p.name for p in target.iterdir())

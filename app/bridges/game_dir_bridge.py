@@ -34,15 +34,7 @@ from services.game_dir_service import GameDirService
 logger = logging.getLogger("app.bridges.game_dir_bridge")
 
 #: 切换目录后需要重读数据的桥（名字与 `main_qml.CONTEXT_BRIDGES` 一致）。
-DEPENDENT_BRIDGES = (
-    "Home",
-    "Versions",
-    "Resources",
-    "Servers",
-    "Backups",
-    "Bedrock",
-    "ModBrowser",
-)
+DEPENDENT_BRIDGES = ("Home", "Versions", "Resources", "Servers", "Backups", "Bedrock", "ModBrowser")
 
 
 class GameDirBridge(QObject):

@@ -16,12 +16,8 @@ REFILL_SIZE = 6
 # 每批新推荐的理由最长留几个字（服务端偶尔会给出很长的文案）
 REASON_MAX = 16
 
-def needs_refill(
-    active: bool,
-    remaining: int,
-    loading: bool,
-    threshold: int = REFILL_THRESHOLD,
-) -> bool:
+
+def needs_refill(active: bool, remaining: int, loading: bool, threshold: int = REFILL_THRESHOLD) -> bool:
     """要不要再取一批推荐续上。
 
     Args:
@@ -33,12 +29,14 @@ def needs_refill(
         return False
     return remaining <= max(0, int(threshold))
 
+
 def clean_reason(raw: str) -> str:
     """把服务端给的推荐理由收拾成适合显示的一小截。"""
     text = " ".join(str(raw or "").split())
     if len(text) <= REASON_MAX:
         return text
     return text[: REASON_MAX - 1] + "…"
+
 
 def pick_playable(tracks: Optional[list]) -> list:
     """过滤掉明显放不了的条目（无歌名 / 无 id）。"""

@@ -88,11 +88,7 @@ def _make_factory(spec: str, name: str) -> Callable[[], Any]:
 
 
 def register_default_services(
-    ctx: AppContext,
-    *,
-    include: Optional[Iterable[str]] = None,
-    exclude: Sequence[str] = (),
-    replace: bool = False,
+    ctx: AppContext, *, include: Optional[Iterable[str]] = None, exclude: Sequence[str] = (), replace: bool = False
 ) -> List[str]:
     """把默认服务表注册进上下文（懒注册）。返回实际注册的名字。
 
@@ -160,10 +156,4 @@ def attach(ctx: AppContext, owner: Any) -> AppContext:
     return ctx
 
 
-__all__ = [
-    "SERVICE_FACTORIES",
-    "NOT_REGISTERED",
-    "register_default_services",
-    "build_context",
-    "attach",
-]
+__all__ = ["SERVICE_FACTORIES", "NOT_REGISTERED", "register_default_services", "build_context", "attach"]

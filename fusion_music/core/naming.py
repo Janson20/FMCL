@@ -23,9 +23,7 @@ _ILLEGAL_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _WHITESPACE = re.compile(r"\s+")
 #: Windows 保留设备名：这些名字（带扩展名也算）不能当文件名
 _RESERVED_STEMS = frozenset(
-    {"con", "prn", "aux", "nul"}
-    | {f"com{i}" for i in range(1, 10)}
-    | {f"lpt{i}" for i in range(1, 10)}
+    {"con", "prn", "aux", "nul"} | {f"com{i}" for i in range(1, 10)} | {f"lpt{i}" for i in range(1, 10)}
 )
 #: 文件名主干长度上限（加上后缀与序号也不会顶到文件系统的 255 字节）
 MAX_STEM_LENGTH = 120
@@ -108,13 +106,7 @@ def track_values(track: Any, index: int = 0) -> Dict[str, Any]:
     }
 
 
-def suggested_stem(
-    track: Any,
-    template: str = "{singer} - {name}",
-    index: int = 0,
-    *,
-    fallback: str = "",
-) -> str:
+def suggested_stem(track: Any, template: str = "{singer} - {name}", index: int = 0, *, fallback: str = "") -> str:
     """曲目 + 模板 → 文件名主干（缺歌名时退化成 ``fallback`` /「未命名」，不是空串）。
 
     ``fallback`` 给「调用方有更合适的缺省名」时用：存封面要叫「封面」，下载要叫

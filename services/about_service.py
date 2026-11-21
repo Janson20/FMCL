@@ -145,11 +145,7 @@ class AboutService(Service):
     label = "关于"
 
     def __init__(
-        self,
-        context: Any = None,
-        *,
-        opener: Optional[Callable[[str], Any]] = None,
-        terms_path: Optional[Path] = None,
+        self, context: Any = None, *, opener: Optional[Callable[[str], Any]] = None, terms_path: Optional[Path] = None
     ) -> None:
         """
         Args:

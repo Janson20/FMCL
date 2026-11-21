@@ -36,11 +36,7 @@ from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 from PySide6.QtQuick import QQuickItem  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
-from app.bridges.dialog_bridge import (  # noqa: E402
-    MAX_TOASTS,
-    MIN_TOAST_DURATION_MS,
-    DialogBridge,
-)
+from app.bridges.dialog_bridge import MAX_TOASTS, MIN_TOAST_DURATION_MS, DialogBridge  # noqa: E402
 from app.bridges.dialog_host import FALLBACK_KEY, RecordingDialogHost  # noqa: E402
 from app.bridges.runtime_bridge import RuntimeBridge  # noqa: E402
 from app.bridges.theme_bridge import ThemeBridge  # noqa: E402
@@ -220,8 +216,7 @@ class Harness:
         正在淡出的排在最后：它们保持旧槽号，不能参与"当前堆了几条"的判断。
         """
         return sorted(
-            self.visual_all("toastItem"),
-            key=lambda item: (bool(item.property("closing")), int(item.property("slot"))),
+            self.visual_all("toastItem"), key=lambda item: (bool(item.property("closing")), int(item.property("slot")))
         )
 
     # ─── 驱动 ───────────────────────────────────────────────
@@ -580,7 +575,9 @@ class TestProgressPanel:
         bar = harness.visual_one("progressBar")
         assert bool(bar.property("visible")) is True
         assert abs(float(bar.property("value")) - 0.25) < 1e-6
-        assert bool(harness.visual_one("progressCancelButton").property("visible")) is False, "没有 on_cancel 就不该有取消按钮"
+        assert (
+            bool(harness.visual_one("progressCancelButton").property("visible")) is False
+        ), "没有 on_cancel 就不该有取消按钮"
 
         # 第二次上报（同一个窗口，只更新数据）
         harness.bridge.show_progress(
@@ -680,8 +677,7 @@ class TestToastStack:
 
         assert harness.wait_until(lambda: not harness.bridge.activeToasts(), timeout_s=2.5), "桥到点没摘掉 Toast"
         assert harness.wait_until(
-            lambda: harness.toast_cards() and float(harness.toast_cards()[0].property("opacity")) < 0.9,
-            timeout_s=2.0,
+            lambda: harness.toast_cards() and float(harness.toast_cards()[0].property("opacity")) < 0.9, timeout_s=2.0
         ), "淡出没有开始（桥摘掉之后界面要渐隐，不能'啪'地消失）"
         cards = harness.toast_cards()
         assert cards, "淡出中途委托应当还在"
@@ -716,7 +712,9 @@ class TestToastStack:
         assert len(harness.visual_all("toastItem")) == 3
 
         harness.bridge.clearToasts()  # 退出链要调的那个槽
-        assert harness.wait_until(lambda: not harness.visual_all("toastItem"), timeout_s=2.0), "clearToasts 之后界面要清空"
+        assert harness.wait_until(
+            lambda: not harness.visual_all("toastItem"), timeout_s=2.0
+        ), "clearToasts 之后界面要清空"
 
     def test_dismiss_by_click(self, harness):
         harness.bridge.notify({"message": "点我", "duration_ms": 30000})
@@ -863,4 +861,3 @@ class TestNoQmlErrors:
 
         assert harness.answered == [True, "初值", "lite", None, 1]
         assert harness.errors() == [], f"QML 报了错：{harness.errors()}"
-

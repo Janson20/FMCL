@@ -78,9 +78,13 @@ def emit_from_worker(service: Any, **record: Any) -> None:
 
 def fake_account(name: str = "Steve", kind: str = "offline", uuid: Optional[str] = None) -> Any:
     """核心层 `Account` 的最小替身（只带服务与桥读得到的字段）。"""
-    return SimpleNamespace(id=f"id-{name}", name=name, uuid=uuid if uuid is not None else f"uuid-{name}",
-                           refresh_token="refresh" if kind == "microsoft" else None,
-                           account_type=SimpleNamespace(value=kind))
+    return SimpleNamespace(
+        id=f"id-{name}",
+        name=name,
+        uuid=uuid if uuid is not None else f"uuid-{name}",
+        refresh_token="refresh" if kind == "microsoft" else None,
+        account_type=SimpleNamespace(value=kind),
+    )
 
 
 class FakeSystem:
@@ -130,8 +134,9 @@ class FakeSystem:
         self.login_calls.append({"kind": "offline", "name": name})
         return self._born(name, "offline")
 
-    def yggdrasil_login(self, server_url: str, username: str, password: str, status_callback: Any = None,
-                        *, cancel_event: Any = None) -> Any:
+    def yggdrasil_login(
+        self, server_url: str, username: str, password: str, status_callback: Any = None, *, cancel_event: Any = None
+    ) -> Any:
         self.login_calls.append({"kind": "yggdrasil", "username": username})
         return self._born(username, "yggdrasil")
 
@@ -150,8 +155,14 @@ class FakeSystem:
             if on_account:
                 on_account(account.name, index, len(targets))
             self.refresh_all_report.append((account.name, index, len(targets)))
-        return {"ok": True, "total": len(targets), "success": len(targets), "failed": 0,
-                "skipped": len(self.accounts) - len(targets), "cancelled": False}
+        return {
+            "ok": True,
+            "total": len(targets),
+            "success": len(targets),
+            "failed": 0,
+            "skipped": len(self.accounts) - len(targets),
+            "cancelled": False,
+        }
 
     def export_accounts(self, password: str) -> Optional[bytes]:
         if self.export_expected and password != self.export_expected:
@@ -159,7 +170,7 @@ class FakeSystem:
         return self.MAGIC + password.encode("utf-8")
 
     def import_accounts(self, password: str, data: bytes, merge: bool = True) -> int:
-        if not data.startswith(self.MAGIC) or data[len(self.MAGIC):].decode("utf-8", "replace") != password:
+        if not data.startswith(self.MAGIC) or data[len(self.MAGIC) :].decode("utf-8", "replace") != password:
             return -1
         for index in range(self.import_count):
             self.accounts.append(fake_account(f"Imported{index}", "offline"))
@@ -213,10 +224,13 @@ class Harness:
         self.bridge.refreshTokenRequested.connect(lambda i, n: self.asked.append((i, n)))
         self.bridge.exported.connect(self.exported.append)
         self.bridge.passwordMismatch.connect(self.mismatches.append)
-        for name, attr in (("import_password", "importPasswordRequested"), ("import_file", "importFileRequested"),
-                           ("export_password", "exportPasswordRequested"),
-                           ("export_password_confirm", "exportPasswordConfirmRequested"),
-                           ("export_file", "exportFileRequested")):
+        for name, attr in (
+            ("import_password", "importPasswordRequested"),
+            ("import_file", "importFileRequested"),
+            ("export_password", "exportPasswordRequested"),
+            ("export_password_confirm", "exportPasswordConfirmRequested"),
+            ("export_file", "exportFileRequested"),
+        ):
             getattr(self.bridge, attr).connect(lambda name=name: self.dialogs.append(name))
         self.bridge.bind(self.context)
 
@@ -241,7 +255,11 @@ class TestDegradedMode:
         assert (bridge.progressCurrent, bridge.progressTotal) == (0, 0)
         assert bridge.fileFilter == ACCOUNT_FILE_FILTER and bridge.fileSuffix == ACCOUNT_FILE_SUFFIX
         assert (bridge.exportTitleKey, bridge.exportSuccessKey, bridge.exportFailedKey, bridge.openFolderKey) == (
-            "account_export_title", "account_export_success", "account_export_failed", "version_open_folder")
+            "account_export_title",
+            "account_export_success",
+            "account_export_failed",
+            "version_open_folder",
+        )
 
     def test_no_usable_context_still_gives_an_error_state(self) -> None:
         class BrokenContext:
@@ -255,19 +273,35 @@ class TestDegradedMode:
     def test_every_slot_without_the_service_only_fires_the_pure_requests(self) -> None:
         """没有服务时改动类槽全是空操作；只有"请页面弹框"这类纯请求信号照发。"""
         h = Harness(with_service=False)
-        for call in (h.bridge.refresh, lambda: h.bridge.setCurrent("id-1"), lambda: h.bridge.confirmDelete("id-1"),
-                     lambda: h.bridge.requestDelete("id-1"), lambda: h.bridge.confirmRefreshToken("id-1"),
-                     lambda: h.bridge.requestRefreshToken("id-1"), lambda: h.bridge.startLogin("microsoft", None),
-                     h.bridge.cancel, h.bridge.requestImport, lambda: h.bridge.setImportPassword("pw"),
-                     lambda: h.bridge.submitImport("nope"), h.bridge.requestExport,
-                     lambda: h.bridge.setExportPassword("pw"), lambda: h.bridge.confirmExportPassword("pw"),
-                     lambda: h.bridge.submitExportPath("nope"), h.bridge.openExportFolder):
+        for call in (
+            h.bridge.refresh,
+            lambda: h.bridge.setCurrent("id-1"),
+            lambda: h.bridge.confirmDelete("id-1"),
+            lambda: h.bridge.requestDelete("id-1"),
+            lambda: h.bridge.confirmRefreshToken("id-1"),
+            lambda: h.bridge.requestRefreshToken("id-1"),
+            lambda: h.bridge.startLogin("microsoft", None),
+            h.bridge.cancel,
+            h.bridge.requestImport,
+            lambda: h.bridge.setImportPassword("pw"),
+            lambda: h.bridge.submitImport("nope"),
+            h.bridge.requestExport,
+            lambda: h.bridge.setExportPassword("pw"),
+            lambda: h.bridge.confirmExportPassword("pw"),
+            lambda: h.bridge.submitExportPath("nope"),
+            h.bridge.openExportFolder,
+        ):
             call()
         assert h.bridge.refreshAll() is False and h.bridge.busy is False and h.bridge.count == 0
         assert (h.statuses, h.notices, h.exported, h.mismatches) == ([], [], [], [])
         assert h.deleted == [("id-1", "")], "requestDelete 不需要服务：它只是请页面弹确认框"
-        assert h.dialogs == ["import_password", "import_file", "export_password", "export_password_confirm",
-                             "export_file"]
+        assert h.dialogs == [
+            "import_password",
+            "import_file",
+            "export_password",
+            "export_password_confirm",
+            "export_file",
+        ]
 
 
 class TestAccountList:
@@ -283,7 +317,10 @@ class TestAccountList:
         assert other_row["current"] is False and other_row["uuid_short"] == "-"
         assert other_row["display_name"] == "Steve", "星标只给当前账号"
         assert (h.bridge.currentId, h.bridge.currentName, h.bridge.currentTypeKey) == (
-            "id-Alex", "Alex", "account_type_microsoft")
+            "id-Alex",
+            "Alex",
+            "account_type_microsoft",
+        )
         changes: List[int] = []
         h.bridge.accountsChanged.connect(lambda: changes.append(1))
         h.system.accounts.append(fake_account("Ghost"))
@@ -329,27 +366,33 @@ class TestAccountSlots:
 
 
 class TestLogin:
-    @pytest.mark.parametrize("kind,params,expected", [
-        ("offline", {"name": "   "}, "请输入角色名"),
-        ("yggdrasil", {"server_url": "https://x", "username": "", "password": "p"}, "请填写所有字段"),
-        # 未知方式走的是 `account_login_failed`：桥要把 `type=kind` 填进占位符
-        # （第一版漏了参数、状态栏会显示模板原文；桥测试报出来后已修）
-        ("netease", {}, "netease 登录失败，请重试"),
-    ])
-    def test_validation_failures_become_status_messages(self, kind: str, params: Dict[str, Any],
-                                                        expected: str) -> None:
+    @pytest.mark.parametrize(
+        "kind,params,expected",
+        [
+            ("offline", {"name": "   "}, "请输入角色名"),
+            ("yggdrasil", {"server_url": "https://x", "username": "", "password": "p"}, "请填写所有字段"),
+            # 未知方式走的是 `account_login_failed`：桥要把 `type=kind` 填进占位符
+            # （第一版漏了参数、状态栏会显示模板原文；桥测试报出来后已修）
+            ("netease", {}, "netease 登录失败，请重试"),
+        ],
+    )
+    def test_validation_failures_become_status_messages(self, kind: str, params: Dict[str, Any], expected: str) -> None:
         h = Harness(FakeSystem())
         h.bridge.startLogin(kind, params)
         assert h.last_status == (expected, "warning") and h.bridge.busy is False
         assert h.system.login_calls == [] and h.bridge.progress == {}, "校验是服务做的：一个登录方法都没调"
 
-    @pytest.mark.parametrize("kind,params,name", [
-        ("offline", {"name": "Alex"}, "Alex"),
-        ("microsoft", {}, "MSPlayer"),
-        ("yggdrasil", {"server_url": "https://x", "username": "Ygg", "password": "p"}, "Ygg"),
-    ])
-    def test_a_successful_start_flips_busy_then_reports_success(self, kind: str, params: Dict[str, Any],
-                                                                name: str) -> None:
+    @pytest.mark.parametrize(
+        "kind,params,name",
+        [
+            ("offline", {"name": "Alex"}, "Alex"),
+            ("microsoft", {}, "MSPlayer"),
+            ("yggdrasil", {"server_url": "https://x", "username": "Ygg", "password": "p"}, "Ygg"),
+        ],
+    )
+    def test_a_successful_start_flips_busy_then_reports_success(
+        self, kind: str, params: Dict[str, Any], name: str
+    ) -> None:
         h = Harness(FakeSystem())
         home = h.connect_home()
         h.bridge.startLogin(kind, params)
@@ -397,8 +440,9 @@ class TestProgressPipeline:
         home = h.connect_home()
         busy_changes: List[bool] = []
         h.bridge.busyChanged.connect(lambda: busy_changes.append(h.bridge.busy))
-        emit_from_worker(h.service, phase=PHASE_RUNNING, kind="microsoft", message="正在打开浏览器...",
-                         current=0, total=2)
+        emit_from_worker(
+            h.service, phase=PHASE_RUNNING, kind="microsoft", message="正在打开浏览器...", current=0, total=2
+        )
         emit_from_worker(h.service, phase=PHASE_RUNNING, kind="microsoft", message="第二条", current=1, total=2)
         assert h.bridge.busy is False and h.bridge.progress == {}, "worker 只排队：没转事件循环前不落属性"
         assert pump(lambda: h.bridge.progress.get("message") == "第二条"), "两条 running 记录没有按序投递"
@@ -422,24 +466,39 @@ class TestProgressPipeline:
         """
 
         h = Harness(FakeSystem([fake_account("Alex")]))
-        emit_from_worker(h.service, phase=PHASE_RUNNING, kind="microsoft", message="",
-                         message_key="account_ms_verifying", current=0, total=1)
+        emit_from_worker(
+            h.service,
+            phase=PHASE_RUNNING,
+            kind="microsoft",
+            message="",
+            message_key="account_ms_verifying",
+            current=0,
+            total=1,
+        )
         assert pump(lambda: bool(h.bridge.progress.get("message"))), "带 message_key 的记录没有投递"
         shown = str(h.bridge.progress.get("message"))
         assert shown != "account_ms_verifying", "键名被原样显示出来了"
         assert "_" not in shown and shown != "", shown
         assert "message_key" not in h.bridge.progress, "翻译完的键不该继续透给 QML"
 
-        emit_from_worker(h.service, phase=PHASE_RUNNING, kind="microsoft",
-                         message="正在打开浏览器...", message_key="", current=0, total=1)
+        emit_from_worker(
+            h.service,
+            phase=PHASE_RUNNING,
+            kind="microsoft",
+            message="正在打开浏览器...",
+            message_key="",
+            current=0,
+            total=1,
+        )
         assert pump(lambda: h.bridge.progress.get("message") == "正在打开浏览器..."), "中文状态串被改掉了"
 
         # 用一个只读翻译替身确认"翻的是那条键、填的是译文"
         original = bridge_module._
         bridge_module._ = lambda key, **params: f"<{key}>" if not params else f"<{key}:{params}>"
         try:
-            emit_from_worker(h.service, phase=PHASE_RUNNING, kind="offline", message="",
-                             message_key="logging_in", current=0, total=1)
+            emit_from_worker(
+                h.service, phase=PHASE_RUNNING, kind="offline", message="", message_key="logging_in", current=0, total=1
+            )
             assert pump(lambda: h.bridge.progress.get("message") == "<logging_in>"), h.bridge.progress
         finally:
             bridge_module._ = original

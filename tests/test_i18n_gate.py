@@ -121,7 +121,7 @@ Text { text: Tr?.map["after_string_slash"] ?? "after_string_slash" }
 def test_stripping_comments_keeps_line_numbers() -> None:
     """抹注释必须**保留换行**，否则报出来的行号全是错的。"""
     gate = _load_gate()
-    text = 'A\n// comment\nB\n/* multi\nline */\nC\n'
+    text = "A\n// comment\nB\n/* multi\nline */\nC\n"
     stripped = gate.strip_qml_comments(text)
     assert stripped.count("\n") == text.count("\n")
     assert stripped.splitlines()[0] == "A" and stripped.splitlines()[2] == "B"
@@ -134,10 +134,13 @@ def test_stripping_comments_keeps_line_numbers() -> None:
 def test_missing_qml_key_is_reported(tmp_path: Path) -> None:
     """给一段引用了不存在键的 QML，`check_qml_keys` 必须报出来（不是空断言）。"""
     gate = _load_gate()
-    static, _ = gate.qml_usages_in_text(tmp_path / "x.qml", """
+    static, _ = gate.qml_usages_in_text(
+        tmp_path / "x.qml",
+        """
 FmPage { emptyText: Tr?.map["definitely_missing_key"] ?? "definitely_missing_key" }
 FmPage { title: Tr?.map["app_title"] ?? "app_title" }
-""")
+""",
+    )
     locales = gate.load_locales()
     absent = gate.check_qml_keys(locales, static)
     assert "definitely_missing_key" in absent, f"缺键没被报出来：{absent}"
@@ -205,10 +208,7 @@ def test_repository_has_no_missing_qml_keys() -> None:
     gate = _load_gate()
     findings = gate.build_findings()
     missing = sorted(findings.qml_absent)
-    assert missing == [], (
-        f"QML 引用了但语言文件里没有这 {len(missing)} 个键"
-        f"（界面上会显示成键名）：{missing[:8]}"
-    )
+    assert missing == [], f"QML 引用了但语言文件里没有这 {len(missing)} 个键" f"（界面上会显示成键名）：{missing[:8]}"
     assert findings.ok is True, "闸门整体判据应当是绿的"
 
 

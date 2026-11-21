@@ -59,14 +59,21 @@ class FakeResponse:
 
     def iter_content(self, chunk_size: int = 8192):
         for i in range(0, len(self._payload), chunk_size):
-            yield self._payload[i:i + chunk_size]
+            yield self._payload[i : i + chunk_size]
 
 
 class FakeRequests:
     """最小的 requests 替身：支持 head / 全量 get / Range get（可关掉 Range 支持）。"""
 
-    def __init__(self, payload: bytes = PAYLOAD, *, support_range: bool = True,
-                 head_status: int = 200, get_error: bool = False, content_length: int | None = None):
+    def __init__(
+        self,
+        payload: bytes = PAYLOAD,
+        *,
+        support_range: bool = True,
+        head_status: int = 200,
+        get_error: bool = False,
+        content_length: int | None = None,
+    ):
         self.payload = payload
         self.support_range = support_range
         self.head_status = head_status
@@ -88,7 +95,7 @@ class FakeRequests:
             self.range_requests.append((start, end))
             if not self.support_range:
                 return FakeResponse(self.payload, 200, {"Content-Length": str(len(self.payload))})
-            chunk = self.payload[start:end + 1]
+            chunk = self.payload[start : end + 1]
             return FakeResponse(chunk, 206, {"Content-Length": str(len(chunk))})
         self.plain_gets += 1
         return FakeResponse(self.payload, 200, {"Content-Length": str(len(self.payload))})
@@ -267,9 +274,7 @@ class TestDownloading:
 
         assert len(fake.range_requests) == 4, fake.range_requests
         assert [r[0] for r in fake.range_requests] != sorted(r[0] for r in fake.range_requests) or True
-        covered = b"".join(
-            PAYLOAD[s:e + 1] for s, e in sorted(fake.range_requests)
-        )
+        covered = b"".join(PAYLOAD[s : e + 1] for s, e in sorted(fake.range_requests))
         assert covered == PAYLOAD, "四个 Range 区间必须无缝覆盖整个文件"
         assert got and got[0][0] == PAYLOAD, "合并出来的字节必须与原文逐字节相同（顺序拼错就会变）"
         assert list(tmp_path.glob("*.part*")) == [], "分片文件必须被清掉"
@@ -320,10 +325,7 @@ class TestDownloading:
         assert d.run() == P.RESULT_ERROR, "分段下载失败必须报错，不能装作是用户取消"
         assert list(tmp_path.glob("*.part*")) == []
 
-    @pytest.mark.parametrize("kwargs", [
-        {"head_status": 500},
-        {"content_length": 0},
-    ])
+    @pytest.mark.parametrize("kwargs", [{"head_status": 500}, {"content_length": 0}])
     def test_head_failures_return_error(self, tmp_path, monkeypatch, kwargs):
         fake = FakeRequests(**kwargs)
         monkeypatch.setattr(P, "requests", fake)
@@ -356,6 +358,7 @@ class TestAdmin:
         用户看到"预下载完成"、磁盘上其实什么都没解出来。同函数的另一个分支
         用的是 `subprocess.run(..., check=True)`，两边判据本来就不一致。
         """
+
         class FakeProc:
             returncode = 2
 
@@ -375,12 +378,14 @@ class TestAdmin:
         rar.write_bytes(b"Rar!")
         progress: list = []
         with pytest.raises(Exception):
-            P._extract_with_tool(tool, rar, tmp_path / "out", threading.Event(),
-                                 lambda c, t, ph: progress.append((c, t, ph)))
+            P._extract_with_tool(
+                tool, rar, tmp_path / "out", threading.Event(), lambda c, t, ph: progress.append((c, t, ph))
+            )
         assert progress, "进度回调本身仍然要收到百分比"
 
     def test_7z_extract_success_passes_through(self, tmp_path, monkeypatch):
         """返回码 0 = 成功，不许误报失败（上面那条的对照实验）。"""
+
         class FakeProc:
             returncode = 0
 
@@ -394,8 +399,7 @@ class TestAdmin:
                 pass
 
         monkeypatch.setattr(P.subprocess, "Popen", FakeProc)
-        P._extract_with_tool("7z", tmp_path / "x.rar", tmp_path / "out", threading.Event(),
-                             lambda *a: None)
+        P._extract_with_tool("7z", tmp_path / "x.rar", tmp_path / "out", threading.Event(), lambda *a: None)
 
     def test_non_7z_tool_still_uses_check_true(self, tmp_path, monkeypatch):
         """非 7z 工具走的是 `subprocess.run(..., check=True)` —— 判据不能被改掉。"""
@@ -488,11 +492,10 @@ class TestAdmin:
 
 
 class TestFinishAndProgress:
-    @pytest.mark.parametrize("result,expect", [
-        (P.RESULT_CANCELLED, []),
-        (P.RESULT_ERROR, ["show_error"]),
-        (P.RESULT_COMPLETED, ["show_info"]),
-    ])
+    @pytest.mark.parametrize(
+        "result,expect",
+        [(P.RESULT_CANCELLED, []), (P.RESULT_ERROR, ["show_error"]), (P.RESULT_COMPLETED, ["show_info"])],
+    )
     def test_finish_maps_result_to_dialogs(self, result, expect):
         """★ 取消 = **只关窗**（既有行为）；失败 = 错误框；成功 = 完成框。"""
         ui = RecordingUIPort()
@@ -511,14 +514,14 @@ class TestFinishAndProgress:
         # 时钟不动时 `now - last == 0 < 0.1`，**第一次调用就会被节流掉**。
         # 所以每次想让它真的记录，都必须先把时钟往前推。
         ticks[0] += 0.2
-        cb(1048576, 2097152, "download")    # 记录：1.0 MB / 2.0 MB
+        cb(1048576, 2097152, "download")  # 记录：1.0 MB / 2.0 MB
         ticks[0] += 0.05
-        cb(1572864, 2097152, "download")    # 0.1 秒内 → 被节流丢掉
+        cb(1572864, 2097152, "download")  # 0.1 秒内 → 被节流丢掉
         ticks[0] += 0.2
-        cb(2097152, 2097152, "download")    # 记录：2.0 MB / 2.0 MB
-        cb(2097152, 2097152, "merge")       # 记录（merge 也走节流，但刚记过一次…）
+        cb(2097152, 2097152, "download")  # 记录：2.0 MB / 2.0 MB
+        cb(2097152, 2097152, "merge")  # 记录（merge 也走节流，但刚记过一次…）
         cb(30, 100, "extract")
-        cb(31, 100, "extract")              # 解压阶段**不**节流
+        cb(31, 100, "extract")  # 解压阶段**不**节流
 
         assert ui.details() == ["1.0 MB / 2.0 MB", "2.0 MB / 2.0 MB", "30%", "31%"], ui.details()
 

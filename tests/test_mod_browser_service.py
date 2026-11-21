@@ -47,11 +47,7 @@ def fake_curseforge(monkeypatch):
     def _make(name):
         def _fake(**kwargs):
             calls.append((name, kwargs))
-            return {
-                "hits": _hits(name),
-                "total_hits": 1500,
-                "sources": {"modrinth": 100, "curseforge": 50},
-            }
+            return {"hits": _hits(name), "total_hits": 1500, "sources": {"modrinth": 100, "curseforge": 50}}
 
         return _fake
 
@@ -71,14 +67,17 @@ class TestClientTabSearch:
         assert outcome is not None
         name, kwargs = fake_curseforge[0]
         assert name == "unified_search_mods"
-        assert kwargs == {"query": "sodium", "game_version": "1.20.4", "mod_loader": "fabric", "offset": 0, "limit": 300}
+        assert kwargs == {
+            "query": "sodium",
+            "game_version": "1.20.4",
+            "mod_loader": "fabric",
+            "offset": 0,
+            "limit": 300,
+        }
 
     @pytest.mark.parametrize(
         "tab_key,expected_name",
-        [
-            (svc.TAB_RESOURCE_PACKS, "unified_search_resource_packs"),
-            (svc.TAB_SHADERS, "unified_search_shaders"),
-        ],
+        [(svc.TAB_RESOURCE_PACKS, "unified_search_resource_packs"), (svc.TAB_SHADERS, "unified_search_shaders")],
     )
     def test_non_mods_tabs_do_not_pass_loader(self, fake_curseforge, tab_key, expected_name) -> None:
         """资源包 / 光影两个标签页的调用**没有** ``mod_loader`` 参数（原文如此）。"""
@@ -100,7 +99,11 @@ class TestClientTabSearch:
 
     def test_result_is_normalized_with_sources(self, fake_curseforge) -> None:
         outcome = svc.search_client_tab(svc.TAB_MODS, "q", None, None)
-        assert [h["title"] for h in outcome.hits] == ["unified_search_mods-0", "unified_search_mods-1", "unified_search_mods-2"]
+        assert [h["title"] for h in outcome.hits] == [
+            "unified_search_mods-0",
+            "unified_search_mods-1",
+            "unified_search_mods-2",
+        ]
         assert outcome.total_hits == 1500
         assert outcome.sources == {"modrinth": 100, "curseforge": 50}
 
@@ -116,9 +119,7 @@ class TestClientTabSearch:
         """部分源失败：后端只回了 hits、没有 total_hits/sources 时按默认值走。"""
         import curseforge
 
-        monkeypatch.setattr(
-            curseforge, "unified_search_mods", lambda **kw: {"hits": _hits("only")}, raising=False
-        )
+        monkeypatch.setattr(curseforge, "unified_search_mods", lambda **kw: {"hits": _hits("only")}, raising=False)
         outcome = svc.search_client_tab(svc.TAB_MODS, "q", None, None)
         assert len(outcome.hits) == 3
         assert outcome.total_hits == 0
@@ -203,9 +204,7 @@ class TestServerAiSearch:
     def test_dedupes_sorts_and_aggregates_failures(self, monkeypatch) -> None:
         import modrinth
 
-        monkeypatch.setattr(
-            modrinth, "ai_expand_search_keywords", lambda q, t: ["kw1", "kw2", "kw3"], raising=False
-        )
+        monkeypatch.setattr(modrinth, "ai_expand_search_keywords", lambda q, t: ["kw1", "kw2", "kw3"], raising=False)
 
         def _fake(**kwargs):
             kw = kwargs["query"]
@@ -286,8 +285,7 @@ class TestResolveInstallDir:
         assert Path(out) == tmp_path / "versions" / "1.20.4-fabric" / "mods"
 
     @pytest.mark.parametrize(
-        "tab_key,sub",
-        [(svc.TAB_RESOURCE_PACKS, "resourcepacks"), (svc.TAB_SHADERS, "shaderpacks")],
+        "tab_key,sub", [(svc.TAB_RESOURCE_PACKS, "resourcepacks"), (svc.TAB_SHADERS, "shaderpacks")]
     )
     def test_other_tabs_use_their_subdir_and_ignore_loader(self, tmp_path, tab_key, sub) -> None:
         installed = [_Inst("1.20.4", "1.20.4", None, False)]
@@ -326,7 +324,9 @@ class TestResolveInstallDir:
 
 class TestMatchInstalledInstance:
     def _match(self, installed, game_version="1.20.4", loader=None, version_id="my-version"):
-        return svc.match_installed_instance({"get_installed_versions": lambda: installed}, version_id, game_version, loader)
+        return svc.match_installed_instance(
+            {"get_installed_versions": lambda: installed}, version_id, game_version, loader
+        )
 
     def test_no_game_version_returns_none_without_reading_installed(self) -> None:
         """``game_version`` 为空时**不读**已装列表（原文的第一个 ``if``）。"""

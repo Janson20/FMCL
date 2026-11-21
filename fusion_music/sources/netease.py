@@ -64,13 +64,7 @@ class NetEaseSource(NetEaseMusicSource):
     """
 
     # vipCode -> 会员名
-    VIP_CODE_LABELS = {
-        100: VIP_NAME_BLACK,
-        220: VIP_NAME_PACKAGE,
-        300: VIP_NAME_SVIP,
-        400: "专辑VIP",
-        500: "有声书VIP",
-    }
+    VIP_CODE_LABELS = {100: VIP_NAME_BLACK, 220: VIP_NAME_PACKAGE, 300: VIP_NAME_SVIP, 400: "专辑VIP", 500: "有声书VIP"}
 
     def fetch_login_profile(self) -> Optional[dict]:  # noqa: D102
         try:
@@ -80,10 +74,7 @@ class NetEaseSource(NetEaseMusicSource):
             return None
 
         if not isinstance(resp, dict) or resp.get("code") != 200:
-            logger.debug(
-                "网易获取登录用户信息失败: code=%s",
-                resp.get("code") if isinstance(resp, dict) else resp,
-            )
+            logger.debug("网易获取登录用户信息失败: code=%s", resp.get("code") if isinstance(resp, dict) else resp)
             return None
 
         account = resp.get("account") or {}
@@ -117,8 +108,13 @@ class NetEaseSource(NetEaseMusicSource):
 
         logger.debug(
             "网易账号信息: vipType(account=%s / profile=%s) source=%s svip=%s 黑胶=%s 音乐包=%s %s",
-            account.get("vipType"), profile.get("vipType"), source,
-            is_svip, has_black_vip, has_music_package, extra.get("vip_codes"),
+            account.get("vipType"),
+            profile.get("vipType"),
+            source,
+            is_svip,
+            has_black_vip,
+            has_music_package,
+            extra.get("vip_codes"),
         )
 
         result = {
@@ -137,9 +133,7 @@ class NetEaseSource(NetEaseMusicSource):
     def _fetch_vip_info(self) -> Optional[dict]:
         """查询会员权益（权威来源）。失败返回 None，由调用方退回 vipType。"""
         try:
-            resp = self._eapi_post(  # noqa: SLF001
-                "/api/music-vip-membership/client/vip/info", {}
-            )
+            resp = self._eapi_post("/api/music-vip-membership/client/vip/info", {})  # noqa: SLF001
         except Exception as e:
             logger.debug("获取网易云会员信息失败: %s", e)
             return None
@@ -219,6 +213,7 @@ def _wy():
 
     return wy_source()
 
+
 def _safe(fn, default):
     try:
         return fn()
@@ -226,12 +221,14 @@ def _safe(fn, default):
         logger.debug("网易云补充接口失败: %s", e)
         return default
 
+
 # ──────────────────────────────────────────────────────────────
 # 登录态校验与续期
 # ──────────────────────────────────────────────────────────────
 
 # 服务端给 MUSIC_U 的 Max-Age 是 180 天，续期后会重新计时
 COOKIE_TTL_SECONDS = 180 * 24 * 3600
+
 
 def should_renew(expires_at: int, now: int, days: int) -> bool:
     """凭据是否该续期了（剩余有效期不足 ``days`` 天）。
@@ -244,6 +241,7 @@ def should_renew(expires_at: int, now: int, days: int) -> bool:
     if expires_at <= 0:
         return True
     return expires_at - now <= days * 86400
+
 
 def cookie_expiry() -> int:
     """当前会话里 ``MUSIC_U`` 的过期时间（unix 秒；拿不到返回 0）。
@@ -262,6 +260,7 @@ def cookie_expiry() -> int:
     except Exception as e:
         logger.debug("读取网易云 cookie 有效期失败: %s", e)
     return 0
+
 
 def login_state() -> str:
     """服务端校验登录态，返回 ``"ok"`` / ``"expired"`` / ``"offline"``。
@@ -290,6 +289,7 @@ def login_state() -> str:
     # 其它错误码当作暂时性问题，不敢据此把用户登出
     return "offline"
 
+
 def refresh_login() -> str:
     """续期登录凭据，成功返回新的 cookie 串（失败返回空串）。
 
@@ -310,16 +310,14 @@ def refresh_login() -> str:
     before = _safe(lambda: src.get_cookie_str(), "") or ""
     resp = _safe(lambda: src._eapi_post("/api/login/token/refresh", {}), {}) or {}  # noqa: SLF001
     if not isinstance(resp, dict) or resp.get("code") != 200:
-        logger.debug(
-            "网易云登录续期失败: %s",
-            resp.get("code") if isinstance(resp, dict) else resp,
-        )
+        logger.debug("网易云登录续期失败: %s", resp.get("code") if isinstance(resp, dict) else resp)
         return ""
     after = _safe(lambda: src.get_cookie_str(), "") or ""
     if after == before:
         # 值没变也算成功（服务端可能只延长了 Max-Age），照样把有效期带回去
         logger.debug("网易云登录续期成功，但 cookie 值未变化")
     return after or before
+
 
 # ──────────────────────────────────────────────────────────────
 # 歌词（逐行 + 翻译 + 罗马音 + 逐字）
@@ -347,11 +345,7 @@ class LyricBundle:
 
 
 def fetch_lyric_bundle(
-    song_id: str,
-    *,
-    want_translation: bool = True,
-    want_roma: bool = False,
-    want_word: bool = True,
+    song_id: str, *, want_translation: bool = True, want_roma: bool = False, want_word: bool = True
 ) -> Optional[LyricBundle]:
     """一次请求取回逐行歌词 + 翻译 + 罗马音 + 逐字歌词。
 
@@ -378,8 +372,7 @@ def fetch_lyric_bundle(
         "kv": -1,
     }
     if want_word:
-        data.update({"yv": -1, "ytv": -1 if want_translation else 0,
-                     "yrv": -1 if want_roma else 0})
+        data.update({"yv": -1, "ytv": -1 if want_translation else 0, "yrv": -1 if want_roma else 0})
     try:
         resp = src._eapi_post("/api/song/lyric", data)  # noqa: SLF001
     except Exception as e:
@@ -407,9 +400,7 @@ def fetch_lyric_bundle(
     return bundle
 
 
-def fetch_translation(
-    song_id: str, *, want_translation: bool = True, want_roma: bool = False
-) -> Tuple[str, str]:
+def fetch_translation(song_id: str, *, want_translation: bool = True, want_roma: bool = False) -> Tuple[str, str]:
     """获取翻译歌词与罗马音歌词（逐音源兜底路径用）。
 
     FMCL 的 ``get_lyric`` 其实请求了 ``tv``/``rv`` 却只读 ``lrc.lyric``，
@@ -417,28 +408,31 @@ def fetch_translation(
     """
     if not song_id or not (want_translation or want_roma):
         return "", ""
-    bundle = fetch_lyric_bundle(
-        song_id, want_translation=want_translation, want_roma=want_roma, want_word=False
-    )
+    bundle = fetch_lyric_bundle(song_id, want_translation=want_translation, want_roma=want_roma, want_word=False)
     if bundle is None:
         return "", ""
     return bundle.translation, bundle.roma
 
+
 # ──────────────────────────────────────────────────────────────
 # 发现页
 # ──────────────────────────────────────────────────────────────
+
 
 def recommend_playlists(limit: int = 30) -> List[Dict]:
     """推荐歌单。"""
     src = _wy()
     if src is None:
         return []
-    resp = _safe(
-        lambda: src._eapi_post(  # noqa: SLF001
-            "/api/personalized/playlist", {"limit": int(limit), "total": True, "n": 1000}
-        ),
-        {},
-    ) or {}
+    resp = (
+        _safe(
+            lambda: src._eapi_post(  # noqa: SLF001
+                "/api/personalized/playlist", {"limit": int(limit), "total": True, "n": 1000}
+            ),
+            {},
+        )
+        or {}
+    )
     out: List[Dict] = []
     for item in resp.get("result") or []:
         try:
@@ -457,15 +451,13 @@ def recommend_playlists(limit: int = 30) -> List[Dict]:
             continue
     return out
 
+
 def new_songs(limit: int = 12) -> List[MusicInfo]:
     """最新音乐。"""
     src = _wy()
     if src is None:
         return []
-    resp = _safe(
-        lambda: src._eapi_post("/api/personalized/newsong", {"limit": int(limit)}),  # noqa: SLF001
-        {},
-    ) or {}
+    resp = _safe(lambda: src._eapi_post("/api/personalized/newsong", {"limit": int(limit)}), {}) or {}  # noqa: SLF001
     songs = []
     for item in resp.get("result") or []:
         song = item.get("song") if isinstance(item, dict) else None
@@ -475,15 +467,13 @@ def new_songs(limit: int = 12) -> List[MusicInfo]:
             songs.append(item)
     return _parse_songs(src, songs)
 
+
 def toplists() -> List[Dict]:
     """官方排行榜（飙升榜 / 新歌榜 / 热歌榜 …）。"""
     src = _wy()
     if src is None:
         return []
-    resp = _safe(
-        lambda: src._eapi_post("/api/toplist/detail", {}),  # noqa: SLF001
-        {},
-    ) or {}
+    resp = _safe(lambda: src._eapi_post("/api/toplist/detail", {}), {}) or {}  # noqa: SLF001
     out: List[Dict] = []
     for item in resp.get("list") or []:
         try:
@@ -503,6 +493,7 @@ def toplists() -> List[Dict]:
         except Exception:
             continue
     return [t for t in out if t["id"]]
+
 
 def hot_searches() -> List[Dict]:
     """热搜榜（接口不可用时返回空）。"""
@@ -529,17 +520,16 @@ def hot_searches() -> List[Dict]:
                 return out[:20]
     return []
 
+
 def daily_recommend() -> List[MusicInfo]:
     """每日推荐歌曲（需登录）。"""
     src = _wy()
     if src is None or not _safe(lambda: src.is_logged_in(), False):
         return []
-    resp = _safe(
-        lambda: src._eapi_post("/api/v1/discovery/recommend/songs", {"limit": 100}),  # noqa: SLF001
-        {},
-    ) or {}
+    resp = _safe(lambda: src._eapi_post("/api/v1/discovery/recommend/songs", {"limit": 100}), {}) or {}  # noqa: SLF001
     songs = ((resp.get("data") or {}).get("dailySongs")) or (resp.get("recommend") or [])
     return _parse_songs(src, songs)
+
 
 def playlist_tracks(playlist_id: str) -> List[MusicInfo]:
     """歌单歌曲（复用音源已有的多路由实现）。"""
@@ -548,17 +538,19 @@ def playlist_tracks(playlist_id: str) -> List[MusicInfo]:
         return []
     return _safe(lambda: src.get_playlist_tracks(str(playlist_id)), []) or []
 
+
 def playlist_meta(playlist_id: str) -> Dict:
     """歌单基本信息（名称 / 封面 / 简介 / 作者）。"""
     src = _wy()
     if src is None:
         return {}
-    resp = _safe(
-        lambda: src._eapi_post(  # noqa: SLF001
-            "/api/v6/playlist/detail", {"id": str(playlist_id), "n": 1, "s": 0}
-        ),
-        {},
-    ) or {}
+    resp = (
+        _safe(
+            lambda: src._eapi_post("/api/v6/playlist/detail", {"id": str(playlist_id), "n": 1, "s": 0}),  # noqa: SLF001
+            {},
+        )
+        or {}
+    )
     pl = resp.get("playlist") or {}
     if not pl:
         return {}
@@ -572,12 +564,14 @@ def playlist_meta(playlist_id: str) -> Dict:
         "creator": str((pl.get("creator") or {}).get("nickname") or ""),
     }
 
+
 # ──────────────────────────────────────────────────────────────
 # 漫游（个性化推荐流）
 # ──────────────────────────────────────────────────────────────
 
 # 私人 FM 每次只给 3 首，且不认 limit，要凑一批就得连打几次
 ROAM_FM_BATCH = 3
+
 
 def roam_batch(size: int = 15) -> List[Tuple[MusicInfo, str]]:
     """取一批个性化推荐，返回 ``[(MusicInfo, 推荐理由), …]``。
@@ -605,6 +599,7 @@ def roam_batch(size: int = 15) -> List[Tuple[MusicInfo, str]]:
             return batch
     return _roam_from_new_songs(src, size)
 
+
 def _roam_from_fm(src, size: int) -> List[Tuple[MusicInfo, str]]:
     out: List[Tuple[MusicInfo, str]] = []
     seen = set()
@@ -628,6 +623,7 @@ def _roam_from_fm(src, size: int) -> List[Tuple[MusicInfo, str]]:
                 return out
     return out
 
+
 def _roam_from_daily(src, size: int) -> List[Tuple[MusicInfo, str]]:
     songs = _safe(lambda: daily_recommend(), []) or []
     if not songs:
@@ -635,9 +631,11 @@ def _roam_from_daily(src, size: int) -> List[Tuple[MusicInfo, str]]:
     picked = random.sample(songs, min(size, len(songs))) if len(songs) > 1 else list(songs)
     return [(mi, "每日推荐") for mi in picked]
 
+
 def _roam_from_new_songs(src, size: int) -> List[Tuple[MusicInfo, str]]:
     songs = _safe(lambda: new_songs(max(size, 10)), []) or []
     return [(mi, "新歌推荐") for mi in songs[:size]]
+
 
 # ──────────────────────────────────────────────────────────────
 # 搜索联想
@@ -645,6 +643,7 @@ def _roam_from_new_songs(src, size: int) -> List[Tuple[MusicInfo, str]]:
 
 #: 联想词最多返回几条（接口自己给 6 条左右，这里只是兜住极端情况）
 SUGGEST_LIMIT = 8
+
 
 def parse_suggestions(payload: Any, limit: int = SUGGEST_LIMIT) -> List[str]:
     """从联想接口的响应里取出关键词列表（纯函数，方便离线回归）。
@@ -671,6 +670,7 @@ def parse_suggestions(payload: Any, limit: int = SUGGEST_LIMIT) -> List[str]:
             break
     return out
 
+
 def search_suggest(keyword: str, limit: int = SUGGEST_LIMIT) -> List[str]:
     """搜索联想词（网易云的「猜你想搜」）。
 
@@ -688,15 +688,14 @@ def search_suggest(keyword: str, limit: int = SUGGEST_LIMIT) -> List[str]:
     if src is None:
         return []
     try:
-        resp = src._eapi_post(  # noqa: SLF001 - 复用已实现的加密通道
-            "/api/search/suggest/keyword", {"s": keyword}
-        )
+        resp = src._eapi_post("/api/search/suggest/keyword", {"s": keyword})  # noqa: SLF001 - 复用已实现的加密通道
     except Exception as e:
         logger.debug("搜索联想失败 [%s]: %s", keyword, e)
         return []
     if not isinstance(resp, dict) or resp.get("code") != 200:
         return []
     return parse_suggestions(resp, limit=limit)
+
 
 # ──────────────────────────────────────────────────────────────
 # 歌手页 / 搜索结果置顶
@@ -706,6 +705,7 @@ def search_suggest(keyword: str, limit: int = SUGGEST_LIMIT) -> List[str]:
 _ARTIST_CACHE: Dict[str, Dict] = {}
 _ARTIST_CACHE_LOCK = threading.Lock()
 _ARTIST_CACHE_LIMIT = 40
+
 
 def search_artists(keyword: str, limit: int = 10) -> List[Dict]:
     """按名字搜索歌手（``/api/search/get`` type=100）。
@@ -717,15 +717,17 @@ def search_artists(keyword: str, limit: int = 10) -> List[Dict]:
     src = _wy()
     if not keyword or src is None:
         return []
-    resp = _safe(
-        lambda: src._eapi_post(  # noqa: SLF001
-            "/api/search/get",
-            {"s": keyword, "type": 100, "limit": int(limit), "offset": 0},
-        ),
-        {},
-    ) or {}
+    resp = (
+        _safe(
+            lambda: src._eapi_post(  # noqa: SLF001
+                "/api/search/get", {"s": keyword, "type": 100, "limit": int(limit), "offset": 0}
+            ),
+            {},
+        )
+        or {}
+    )
     out: List[Dict] = []
-    for item in ((resp.get("result") or {}).get("artists") or []):
+    for item in (resp.get("result") or {}).get("artists") or []:
         try:
             out.append(
                 {
@@ -743,21 +745,24 @@ def search_artists(keyword: str, limit: int = 10) -> List[Dict]:
             continue
     return [a for a in out if a["id"]]
 
+
 def search_playlists(keyword: str, limit: int = 6) -> List[Dict]:
     """按关键词搜索歌单（搜索结果置顶卡片用，type=1000）。"""
     keyword = (keyword or "").strip()
     src = _wy()
     if not keyword or src is None:
         return []
-    resp = _safe(
-        lambda: src._eapi_post(  # noqa: SLF001
-            "/api/search/get",
-            {"s": keyword, "type": 1000, "limit": int(limit), "offset": 0},
-        ),
-        {},
-    ) or {}
+    resp = (
+        _safe(
+            lambda: src._eapi_post(  # noqa: SLF001
+                "/api/search/get", {"s": keyword, "type": 1000, "limit": int(limit), "offset": 0}
+            ),
+            {},
+        )
+        or {}
+    )
     out: List[Dict] = []
-    for item in ((resp.get("result") or {}).get("playlists") or []):
+    for item in (resp.get("result") or {}).get("playlists") or []:
         try:
             out.append(
                 {
@@ -772,6 +777,7 @@ def search_playlists(keyword: str, limit: int = 6) -> List[Dict]:
         except Exception:
             continue
     return [p for p in out if p["id"]]
+
 
 def pick_artist(artists: List[Dict], name: str) -> Dict:
     """在搜索结果里挑最像的那个歌手。
@@ -791,14 +797,11 @@ def pick_artist(artists: List[Dict], name: str) -> Dict:
     exact = [a for a in artists if str(a.get("name", "")).lower() == name]
     if exact:
         return dict(max(exact, key=_fans))
-    loose = [
-        a
-        for a in artists
-        if name in str(a.get("name", "")).lower() or str(a.get("name", "")).lower() in name
-    ]
+    loose = [a for a in artists if name in str(a.get("name", "")).lower() or str(a.get("name", "")).lower() in name]
     if loose:
         return dict(max(loose, key=_fans))
     return dict(artists[0])
+
 
 def artist_page(artist_id: str = "", name: str = "") -> Dict:
     """歌手页所需的全部数据：歌手信息 + 热门歌曲。
@@ -824,6 +827,7 @@ def artist_page(artist_id: str = "", name: str = "") -> Dict:
                 _ARTIST_CACHE.clear()
             _ARTIST_CACHE[str(page["id"])] = dict(page)
     return page
+
 
 def _artist_page_uncached(artist_id: str, name: str) -> Dict:
     src = _wy()
@@ -857,6 +861,7 @@ def _artist_page_uncached(artist_id: str, name: str) -> Dict:
     }
     return page
 
+
 # ──────────────────────────────────────────────────────────────
 # 专辑页
 # ──────────────────────────────────────────────────────────────
@@ -865,13 +870,8 @@ _ALBUM_CACHE: Dict[str, Dict] = {}
 _ALBUM_CACHE_LOCK = threading.Lock()
 
 # 专辑类型 -> 中文标签
-ALBUM_TYPE_LABELS = {
-    "album": "专辑",
-    "single": "单曲",
-    "ep": "EP",
-    "compilation": "精选集",
-    "live": "现场",
-}
+ALBUM_TYPE_LABELS = {"album": "专辑", "single": "单曲", "ep": "EP", "compilation": "精选集", "live": "现场"}
+
 
 def same_title(left: str, right: str) -> bool:
     """两个名字是不是同一个（忽略空白与大小写，允许包含关系）。
@@ -885,21 +885,24 @@ def same_title(left: str, right: str) -> bool:
         return False
     return a == b or a in b or b in a
 
+
 def search_albums(keyword: str, limit: int = 10) -> List[Dict]:
     """按关键词搜索专辑（``/api/search/get`` type=10）。"""
     keyword = (keyword or "").strip()
     src = _wy()
     if not keyword or src is None:
         return []
-    resp = _safe(
-        lambda: src._eapi_post(  # noqa: SLF001
-            "/api/search/get",
-            {"s": keyword, "type": 10, "limit": int(limit), "offset": 0},
-        ),
-        {},
-    ) or {}
+    resp = (
+        _safe(
+            lambda: src._eapi_post(  # noqa: SLF001
+                "/api/search/get", {"s": keyword, "type": 10, "limit": int(limit), "offset": 0}
+            ),
+            {},
+        )
+        or {}
+    )
     out: List[Dict] = []
-    for item in ((resp.get("result") or {}).get("albums") or []):
+    for item in (resp.get("result") or {}).get("albums") or []:
         try:
             artist = item.get("artist") or {}
             out.append(
@@ -918,6 +921,7 @@ def search_albums(keyword: str, limit: int = 10) -> List[Dict]:
             continue
     return [a for a in out if a["id"]]
 
+
 def pick_album(albums: List[Dict], name: str) -> Dict:
     """在搜索结果里挑最像的那张专辑：同名 > 歌手也同名 > 名字互相包含 > 第一个。"""
     if not albums:
@@ -929,14 +933,11 @@ def pick_album(albums: List[Dict], name: str) -> Dict:
     if exact:
         # 同名的多张里挑曲目多的（通常才是「原版专辑」）
         return dict(max(exact, key=lambda a: to_int(a.get("size"))))
-    loose = [
-        a
-        for a in albums
-        if wanted in str(a.get("name", "")).lower() or str(a.get("name", "")).lower() in wanted
-    ]
+    loose = [a for a in albums if wanted in str(a.get("name", "")).lower() or str(a.get("name", "")).lower() in wanted]
     if loose:
         return dict(max(loose, key=lambda a: to_int(a.get("size"))))
     return dict(albums[0])
+
 
 def album_page(album_id: str = "", name: str = "", artist: str = "") -> Dict:
     """专辑页所需的全部数据：专辑信息 + 曲目列表。
@@ -963,6 +964,7 @@ def album_page(album_id: str = "", name: str = "", artist: str = "") -> Dict:
                 _ALBUM_CACHE.clear()
             _ALBUM_CACHE[str(page["id"])] = dict(page)
     return page
+
 
 def _album_page_uncached(album_id: str, name: str, artist: str) -> Dict:
     src = _wy()
@@ -1002,9 +1004,7 @@ def _album_page_uncached(album_id: str, name: str, artist: str) -> Dict:
         "publish_time": publish_ms,
         "publish_text": _format_date(publish_ms),
         "company": str(album.get("company") or ""),
-        "type_text": ALBUM_TYPE_LABELS.get(
-            str(album.get("type") or "").strip().lower(), str(album.get("type") or "")
-        ),
+        "type_text": ALBUM_TYPE_LABELS.get(str(album.get("type") or "").strip().lower(), str(album.get("type") or "")),
         # 「录音室版 / 现场版」这类发行版本；歌曲百科要用（见 song_release）
         "version": str(album.get("subType") or ""),
         "size": to_int(album.get("size")),
@@ -1012,6 +1012,7 @@ def _album_page_uncached(album_id: str, name: str, artist: str) -> Dict:
         "songs": _parse_songs(src, resp.get("songs") or []),
     }
     return page
+
 
 # ──────────────────────────────────────────────────────────────
 # 歌曲百科（展开播放页的「百科」标签页）
@@ -1064,6 +1065,7 @@ VALUE_JOIN = "、"
 _WIKI_CACHE: Dict[str, Dict] = {}
 _WIKI_CACHE_LOCK = threading.Lock()
 
+
 def _node_title(node) -> str:
     """取 ``{"mainTitle": {"title": …}}`` 里的标题（网易云 ``uiElement`` 的通用形状）。"""
     if not isinstance(node, dict):
@@ -1073,11 +1075,13 @@ def _node_title(node) -> str:
         return ""
     return str(main.get("title") or "").strip()
 
+
 def _node_text(node) -> str:
     """取 ``textLinks`` 里的一条文字。"""
     if not isinstance(node, dict):
         return ""
     return str(node.get("text") or "").strip()
+
 
 def _creative_values(creative: Dict) -> List[str]:
     """从一个 creative 里取出值（取值位置随字段类型而变，两处都扫一遍）。"""
@@ -1089,6 +1093,7 @@ def _creative_values(creative: Dict) -> List[str]:
         if isinstance(res, dict):
             out.append(_node_title(res.get("uiElement")))
     return [v for v in out if v]
+
 
 def parse_song_wiki(payload: Dict, release: Optional[Dict] = None) -> Dict:
     """把百科区块页响应解析成「音乐百科」面板要显示的行（**纯函数，不联网**）。
@@ -1139,9 +1144,8 @@ def parse_song_wiki(payload: Dict, release: Optional[Dict] = None) -> Dict:
 
     return {"rows": rows} if rows else {}
 
-def pick_wiki_song(
-    songs: List[MusicInfo], name: str, interval: int = 0
-) -> Optional[MusicInfo]:
+
+def pick_wiki_song(songs: List[MusicInfo], name: str, interval: int = 0) -> Optional[MusicInfo]:
     """在搜索结果里挑出「同一首歌」（核对不过返回 ``None``）。
 
     别的音源没有网易云的歌曲 id，只能按名字找。同名翻唱满天飞，所以**两道关**
@@ -1176,9 +1180,8 @@ def pick_wiki_song(
     picked = exact or loose
     return picked[0] if picked else None
 
-def search_song_match(
-    name: str, singer: str = "", interval: int = 0, limit: int = 10
-) -> Optional[MusicInfo]:
+
+def search_song_match(name: str, singer: str = "", interval: int = 0, limit: int = 10) -> Optional[MusicInfo]:
     """按「歌名 + 歌手」搜一首歌并核对，返回匹配到的曲目（没匹配到返回 ``None``）。
 
     本地音乐的封面 / 歌词靠它定位，所以**核对比搜索本身重要**：歌名对得上
@@ -1194,6 +1197,7 @@ def search_song_match(
     keyword = f"{name} {singer}".strip()
     songs = _safe(lambda: src.search(keyword, 1, int(limit)), []) or []
     return pick_wiki_song(list(songs), name, interval)
+
 
 def song_release(album_id: str = "", album_name: str = "", artist: str = "") -> Dict:
     """发行信息：发行时间与发行版本（供歌曲百科补「百科接口没有」的两行）。
@@ -1221,14 +1225,9 @@ def song_release(album_id: str = "", album_name: str = "", artist: str = "") -> 
         "version": str(page.get("version") or page.get("type_text") or ""),
     }
 
+
 def song_wiki(
-    song_id: str = "",
-    *,
-    name: str = "",
-    singer: str = "",
-    album_name: str = "",
-    album_id: str = "",
-    interval: int = 0,
+    song_id: str = "", *, name: str = "", singer: str = "", album_name: str = "", album_id: str = "", interval: int = 0
 ) -> Dict:
     """歌曲百科：「百科」标签页要显示的全部内容。
 
@@ -1273,10 +1272,7 @@ def song_wiki(
     src = _wy()
     if src is None:
         return {}
-    payload = _safe(
-        lambda: src._eapi_post(WIKI_ENDPOINT, {"songId": song_id}),  # noqa: SLF001
-        {},
-    ) or {}
+    payload = _safe(lambda: src._eapi_post(WIKI_ENDPOINT, {"songId": song_id}), {}) or {}  # noqa: SLF001
     if not isinstance(payload, dict):
         payload = {}
 
@@ -1288,6 +1284,7 @@ def song_wiki(
         _store(song_id, page)
     return page
 
+
 def _format_date(ms: int) -> str:
     """毫秒时间戳 -> ``2025-04-01``（0 或非法返回空串）。"""
     if ms <= 0:
@@ -1296,6 +1293,7 @@ def _format_date(ms: int) -> str:
         return time.strftime("%Y-%m-%d", time.localtime(ms / 1000))
     except (OverflowError, OSError, ValueError):
         return ""
+
 
 def _parse_songs(src, songs) -> List[MusicInfo]:
     """把网易云歌曲 JSON 转成 ``MusicInfo``（优先复用音源自身的解析器）。"""

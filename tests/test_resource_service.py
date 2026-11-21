@@ -53,9 +53,7 @@ def _forge_version(mc_dir: Path, version_id: str) -> None:
 def _vanilla_version(mc_dir: Path, version_id: str) -> None:
     vdir = mc_dir / "versions" / version_id
     vdir.mkdir(parents=True, exist_ok=True)
-    (vdir / f"{version_id}.json").write_text(
-        json.dumps({"id": version_id, "libraries": []}), encoding="utf-8"
-    )
+    (vdir / f"{version_id}.json").write_text(json.dumps({"id": version_id, "libraries": []}), encoding="utf-8")
 
 
 def _zip(path: Path, entries: dict) -> Path:
@@ -480,11 +478,7 @@ def test_update_targets(monkeypatch):
 
 
 def test_updatable_mods_filters_disabled_and_missing_modid():
-    mods = [
-        {"name": "a", "modid": "a"},
-        {"name": "b", "modid": "b", "disabled": True},
-        {"name": "c"},
-    ]
+    mods = [{"name": "a", "modid": "a"}, {"name": "b", "modid": "b", "disabled": True}, {"name": "c"}]
     assert [m["name"] for m in rs.updatable_mods(mods)] == ["a"]
 
 
@@ -737,5 +731,3 @@ def test_load_thumbnail_uses_modrinth(monkeypatch, tmp_path):
     z.write_bytes(b"P")
     assert rs.load_thumbnail(z, 28) == "BASE64"
     assert seen == {"path": str(z), "max_size": 28}
-
-

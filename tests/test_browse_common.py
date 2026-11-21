@@ -199,10 +199,7 @@ class TestResultHelpers:
         assert len(first) == 2 and [h["project_id"] for h in second] == ["c"]
 
     def test_merge_sources_adds_same_keys_and_skips_empty(self) -> None:
-        assert merge_sources({"modrinth": 3}, {"modrinth": 2, "curseforge": 1}) == {
-            "modrinth": 5,
-            "curseforge": 1,
-        }
+        assert merge_sources({"modrinth": 3}, {"modrinth": 2, "curseforge": 1}) == {"modrinth": 5, "curseforge": 1}
         assert merge_sources(None, {}, {"a": 1}) == {"a": 1}
         assert merge_sources() == {}
 
@@ -210,13 +207,7 @@ class TestResultHelpers:
 class TestLoaderAndTagHelpers:
     @pytest.mark.parametrize(
         "raw,expected",
-        [
-            (None, None),
-            ("fabric", "fabric"),
-            ("legacyfabric", "fabric"),
-            ("cleanroom", "forge"),
-            ("quilt", "quilt"),
-        ],
+        [(None, None), ("fabric", "fabric"), ("legacyfabric", "fabric"), ("cleanroom", "forge"), ("quilt", "quilt")],
     )
     def test_compat_loader(self, raw, expected) -> None:
         assert compat_loader(raw) == expected

@@ -112,20 +112,11 @@ class ServersBridge(QObject):
         callbacks = launcher_callbacks(launcher)
         if self._session is None:
             self._session = ServerSession(
-                launcher=launcher,
-                tasks=tasks,
-                game=game,
-                achievement=achievement,
-                callbacks=callbacks,
-                observer=self,
+                launcher=launcher, tasks=tasks, game=game, achievement=achievement, callbacks=callbacks, observer=self
             )
         elif launcher is not self._launcher or achievement is not self._achievement:
             self._session.rebind(
-                launcher=launcher,
-                tasks=tasks,
-                game=game,
-                achievement=achievement,
-                callbacks=callbacks,
+                launcher=launcher, tasks=tasks, game=game, achievement=achievement, callbacks=callbacks
             )
         self._launcher = launcher
         self._game = game
@@ -249,7 +240,11 @@ class ServersBridge(QObject):
 
     @Property("QVariantList", constant=True)
     def memoryOptions(self) -> List[str]:  # noqa: N802
-        return list(self._session.memory_options) if self._session is not None else ["1G", "2G", "4G", "6G", "8G", "12G", "16G"]
+        return (
+            list(self._session.memory_options)
+            if self._session is not None
+            else ["1G", "2G", "4G", "6G", "8G", "12G", "16G"]
+        )
 
     @Property(int, constant=True)
     def consoleMaxLines(self) -> int:  # noqa: N802
@@ -290,11 +285,15 @@ class ServersBridge(QObject):
 
     @Property(bool, notify=busyChanged)
     def canJoin(self) -> bool:  # noqa: N802
-        return bool(self._launcher is not None and self._session and self._session.has_selection and not self._session.busy)
+        return bool(
+            self._launcher is not None and self._session and self._session.has_selection and not self._session.busy
+        )
 
     @Property(bool, notify=busyChanged)
     def canRemove(self) -> bool:  # noqa: N802
-        return bool(self._launcher is not None and self._session and self._session.has_selection and not self._session.busy)
+        return bool(
+            self._launcher is not None and self._session and self._session.has_selection and not self._session.busy
+        )
 
     # ─── 安装输入 / 进度 ────────────────────────────────────
 
@@ -304,7 +303,12 @@ class ServersBridge(QObject):
 
     @Property(bool, notify=installChanged)
     def canInstall(self) -> bool:  # noqa: N802
-        return bool(self._launcher is not None and self._version_input.strip() and self._session is not None and not self._session.busy)
+        return bool(
+            self._launcher is not None
+            and self._version_input.strip()
+            and self._session is not None
+            and not self._session.busy
+        )
 
     @Property(str, notify=installChanged)
     def installState(self) -> str:  # noqa: N802
@@ -678,7 +682,9 @@ class ServersBridge(QObject):
         self._post({"kind": "progress"})
 
     def on_install_finished(self, success: bool, version: str, detail: str) -> None:
-        self._post({"kind": "install-finished", "success": bool(success), "version": str(version), "detail": str(detail)})
+        self._post(
+            {"kind": "install-finished", "success": bool(success), "version": str(version), "detail": str(detail)}
+        )
 
     def on_started(self, version: str) -> None:
         self._post({"kind": "started", "version": str(version)})
@@ -744,11 +750,7 @@ class ServersBridge(QObject):
             if not entries:
                 continue
             try:
-                self.consoleLines.emit(
-                    str(version),
-                    [str(entry[0]) for entry in entries],
-                    int(entries[-1][1]),
-                )
+                self.consoleLines.emit(str(version), [str(entry[0]) for entry in entries], int(entries[-1][1]))
             except Exception as e:  # noqa: BLE001 - 一条坏批不拖垮后面的投递
                 logger.error("投递服务器控制台日志失败 (%s): %s", version, e)
         for item in batch:
@@ -775,13 +777,11 @@ class ServersBridge(QObject):
                     self.installChanged.emit()
                 elif kind == "status":
                     self.statusMessage.emit(
-                        self._text(str(item.get("key", "")), item.get("params") or {}),
-                        str(item.get("level", "info")),
+                        self._text(str(item.get("key", "")), item.get("params") or {}), str(item.get("level", "info"))
                     )
                 elif kind == "notice":
                     self.noticeRequested.emit(
-                        self._text(str(item.get("key", "")), item.get("params") or {}),
-                        str(item.get("level", "info")),
+                        self._text(str(item.get("key", "")), item.get("params") or {}), str(item.get("level", "info"))
                     )
                 elif kind == "install-finished":
                     self.installChanged.emit()

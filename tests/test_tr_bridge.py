@@ -250,10 +250,7 @@ def test_qml_binding_reacts_to_language_switch(tmp_path):
     # 两个相同的值、无论绑定有没有重算都会"看不出差别"。
     zh_raw = json.loads((LOCALES / "zh_CN.json").read_text(encoding="utf-8"))
     en_raw = json.loads((LOCALES / "en_US.json").read_text(encoding="utf-8"))
-    probe_key = next(
-        (k for k in zh_raw if k in en_raw and zh_raw[k] != en_raw[k] and len(str(zh_raw[k])) > 1),
-        None,
-    )
+    probe_key = next((k for k in zh_raw if k in en_raw and zh_raw[k] != en_raw[k] and len(str(zh_raw[k])) > 1), None)
     assert probe_key, "找不到两种语言译文不同的键，这条测试失去意义"
 
     qml_file = tmp_path / "binding_probe.qml"

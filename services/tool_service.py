@@ -264,11 +264,7 @@ def group_junk_files(base: str, junk_files: Sequence[Tuple[str, int]]) -> List[J
         dirs_map.setdefault(os.path.dirname(fp), []).append((fp, size))
 
     groups: List[JunkGroup] = []
-    for d, files in sorted(
-        dirs_map.items(),
-        key=lambda item: sum(s for _f, s in item[1]),
-        reverse=True,
-    ):
+    for d, files in sorted(dirs_map.items(), key=lambda item: sum(s for _f, s in item[1]), reverse=True):
         rel_dir = relative_path_from(d, base)
         groups.append(JunkGroup(dir=d, display=junk_dir_display(rel_dir, base), files=files))
     return groups
@@ -377,11 +373,7 @@ def _default_socket_factory(*args: Any, **kwargs: Any):
 
 
 def probe_port(
-    host: str,
-    port: int,
-    *,
-    socket_factory: Optional[Callable[..., Any]] = None,
-    timeout: float = 5,
+    host: str, port: int, *, socket_factory: Optional[Callable[..., Any]] = None, timeout: float = 5
 ) -> PortProbeResult:
     """TCP 连一下目标端口（阻塞式，应在工作线程调用）。
 
@@ -413,9 +405,7 @@ def probe_port(
     elapsed = time.time() - start
 
     status = "open" if err is None else "closed"
-    return PortProbeResult(
-        host=host, port=port, status=status, latency_ms=round(elapsed * 1000, 1), error=err
-    )
+    return PortProbeResult(host=host, port=port, status=status, latency_ms=round(elapsed * 1000, 1), error=err)
 
 
 class PeekResult(NamedTuple):
@@ -429,11 +419,7 @@ class PeekResult(NamedTuple):
 
 
 def peek_server(
-    host: str,
-    port: int,
-    *,
-    socket_factory: Optional[Callable[..., Any]] = None,
-    timeout: float = 5,
+    host: str, port: int, *, socket_factory: Optional[Callable[..., Any]] = None, timeout: float = 5
 ) -> PeekResult:
     """发一次 Minecraft 1.20.1（协议 767）握手 + Status Request 并解析响应。
 
@@ -562,11 +548,7 @@ def summarize_server_info(info: Dict[str, Any]) -> ServerSummary:
                 sample_text += f" ... +{len(sample_list) - 8}"
 
     return ServerSummary(
-        desc_text=desc_text,
-        version_name=ver_name,
-        online=online,
-        max_players=max_p,
-        sample_text=sample_text,
+        desc_text=desc_text, version_name=ver_name, online=online, max_players=max_p, sample_text=sample_text
     )
 
 
@@ -800,10 +782,7 @@ Chat = Callable[[List[Dict[str, str]]], Any]
 
 def quiz_messages() -> List[Dict[str, str]]:
     """组装发给 AI 的消息列表（搬运自 ``_quiz_call_ai_generate``）。"""
-    return [
-        {"role": "system", "content": QUIZ_SYSTEM_PROMPT},
-        {"role": "user", "content": QUIZ_USER_PROMPT},
-    ]
+    return [{"role": "system", "content": QUIZ_SYSTEM_PROMPT}, {"role": "user", "content": QUIZ_USER_PROMPT}]
 
 
 def parse_quiz_response(content: str) -> List[Dict]:
@@ -1064,7 +1043,7 @@ def _iter_part_files(dest: str):
         return
     for child in children:
         if child.name.startswith(prefix):
-            suffix = child.name[len(prefix):]
+            suffix = child.name[len(prefix) :]
             if suffix.isdigit():
                 yield child
 
@@ -1238,12 +1217,7 @@ def download_multi(
         if status_code not in (405, 501):
             raise
         # 有些服务器不允许 HEAD（405），但允许 Range GET；用 0-0 探测总长度。
-        probe = http.get(
-            url,
-            headers={"User-Agent": user_agent, "Range": "bytes=0-0"},
-            stream=True,
-            timeout=30,
-        )
+        probe = http.get(url, headers={"User-Agent": user_agent, "Range": "bytes=0-0"}, stream=True, timeout=30)
         try:
             probe.raise_for_status()
             probe_status = int(getattr(probe, "status_code", 0) or 0)
@@ -1428,6 +1402,7 @@ def download_multi(
     emit(total_size, total_size, 0.0)
     return DownloadOutcome(status="success", path=dest, size=total_size)
 
+
 # ═══════════════════════════════════════════════════════════════════
 # 服务门面
 # ═══════════════════════════════════════════════════════════════════
@@ -1505,30 +1480,16 @@ class ToolService(Service):
         return parse_port(port_str, validate_range=validate_range)
 
     def probe_port(
-        self,
-        host: str,
-        port: int,
-        *,
-        socket_factory: Optional[Callable[..., Any]] = None,
-        timeout: float = 5,
+        self, host: str, port: int, *, socket_factory: Optional[Callable[..., Any]] = None, timeout: float = 5
     ) -> PortProbeResult:
         """转发 :func:`probe_port`（``socket_factory`` 缺省时用构造期注入的那个）。"""
-        return probe_port(
-            host, port, socket_factory=socket_factory or self._socket_factory, timeout=timeout
-        )
+        return probe_port(host, port, socket_factory=socket_factory or self._socket_factory, timeout=timeout)
 
     def peek_server(
-        self,
-        host: str,
-        port: int,
-        *,
-        socket_factory: Optional[Callable[..., Any]] = None,
-        timeout: float = 5,
+        self, host: str, port: int, *, socket_factory: Optional[Callable[..., Any]] = None, timeout: float = 5
     ) -> PeekResult:
         """转发 :func:`peek_server`（``socket_factory`` 缺省时用构造期注入的那个）。"""
-        return peek_server(
-            host, port, socket_factory=socket_factory or self._socket_factory, timeout=timeout
-        )
+        return peek_server(host, port, socket_factory=socket_factory or self._socket_factory, timeout=timeout)
 
     def decode_favicon_data(self, favicon: str) -> bytes:
         """转发 :func:`decode_favicon_data`。"""
@@ -1601,9 +1562,7 @@ class ToolService(Service):
         """转发 :func:`reindex_questions`。"""
         return reindex_questions(questions, start)
 
-    def merge_generated_questions(
-        self, existing: Sequence[Dict], new_questions: Sequence[Dict]
-    ) -> List[Dict]:
+    def merge_generated_questions(self, existing: Sequence[Dict], new_questions: Sequence[Dict]) -> List[Dict]:
         """转发 :func:`merge_generated_questions`。"""
         return merge_generated_questions(existing, new_questions)
 

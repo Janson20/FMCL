@@ -27,12 +27,7 @@ from PySide6.QtCore import QObject, Property, Signal, Slot
 from .. import paths
 from ..paths import APP_VERSION
 from ..security import vault
-from ..security.vault import (
-    MASTER_PASSWORD_ENV,
-    VaultError,
-    dpapi_available,
-    set_portable_preference,
-)
+from ..security.vault import MASTER_PASSWORD_ENV, VaultError, dpapi_available, set_portable_preference
 from ..sources import (
     wy_apply_cookie,
     wy_clear_cookie,
@@ -109,6 +104,7 @@ class _Emitter(QObject):
     playlistsDone = Signal(object)
     checkDone = Signal(object)
     renewDone = Signal(str)
+
 
 class AccountManager(QObject):
     """网易云账号状态、登录流程与凭据续期。"""
@@ -340,9 +336,7 @@ class AccountManager(QObject):
         elif source == "dpapi":
             self.message.emit("便携模式已关闭：主密钥改由当前设备 DPAPI 保护，换电脑需要重新登录")
         else:
-            self.errorOccurred.emit(
-                "当前平台没有 DPAPI，密钥只能以原始字节保存，关不掉便携模式"
-            )
+            self.errorOccurred.emit("当前平台没有 DPAPI，密钥只能以原始字节保存，关不掉便携模式")
 
     @Slot()
     def rebuildKey(self) -> None:  # noqa: N802
@@ -359,9 +353,7 @@ class AccountManager(QObject):
         self._reset_login_state()
         self._set_status("未登录")
         self.credentialsChanged.emit()
-        self.message.emit(
-            "已重建主密钥（旧密钥备份为 master.key.unreadable），请重新登录网易云"
-        )
+        self.message.emit("已重建主密钥（旧密钥备份为 master.key.unreadable），请重新登录网易云")
 
     def _sync_portable(self) -> None:
         """把配置里的便携模式落到密钥文件上（启动时调用一次）。
@@ -419,9 +411,7 @@ class AccountManager(QObject):
     @Property(bool, notify=credentialsChanged)
     def credentialExpiring(self) -> bool:  # noqa: N802
         """是否已进入自动续期的窗口（设置里那个 cookie_refresh_days）。"""
-        return self._logged_in and netease.should_renew(
-            self._expires_at, int(time.time()), self._renew_days()
-        )
+        return self._logged_in and netease.should_renew(self._expires_at, int(time.time()), self._renew_days())
 
     def _renew_days(self) -> int:
         try:
@@ -562,9 +552,7 @@ class AccountManager(QObject):
         self.qrChanged.emit()
         self._set_qr_state("waiting")
         self._set_status("请使用网易云音乐 App 扫描二维码")
-        threading.Thread(
-            target=self._qr_poll_worker, args=(seq, key), daemon=True, name="wy-qr-poll"
-        ).start()
+        threading.Thread(target=self._qr_poll_worker, args=(seq, key), daemon=True, name="wy-qr-poll").start()
 
     def _render_qr(self, key: str) -> Optional[str]:
         """本地把 ``https://music.163.com/login?codekey=<key>`` 渲染成 PNG。
@@ -574,12 +562,7 @@ class AccountManager(QObject):
         try:
             import qrcode
 
-            qr = qrcode.QRCode(
-                version=None,
-                error_correction=qrcode.constants.ERROR_CORRECT_M,
-                box_size=8,
-                border=2,
-            )
+            qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=2)
             qr.add_data(f"{QR_URL_PREFIX}{key}")
             qr.make(fit=True)
             img = qr.make_image(fill_color="#14121F", back_color="white").convert("RGB")
@@ -655,8 +638,7 @@ class AccountManager(QObject):
         self._set_busy(True)
         self._set_status("正在发送验证码…")
         threading.Thread(
-            target=self._captcha_worker, args=(phone, countryCode or "86"), daemon=True,
-            name="wy-sms",
+            target=self._captcha_worker, args=(phone, countryCode or "86"), daemon=True, name="wy-sms"
         ).start()
         return True
 
@@ -665,9 +647,10 @@ class AccountManager(QObject):
         resp: Dict[str, Any] = {}
         try:
             if src is not None:
-                resp = src._eapi_post(  # noqa: SLF001
-                    "/api/sms/captcha/sent", {"cellphone": phone, "ctcode": ctcode}
-                ) or {}
+                resp = (
+                    src._eapi_post("/api/sms/captcha/sent", {"cellphone": phone, "ctcode": ctcode})  # noqa: SLF001
+                    or {}
+                )
         except Exception as e:
             logger.warning("发送验证码失败: %s", e)
         self._emitter.loginDone.emit(("captcha", resp))
@@ -694,11 +677,7 @@ class AccountManager(QObject):
         resp: Dict[str, Any] = {}
         try:
             if src is not None:
-                payload: Dict[str, Any] = {
-                    "phone": phone,
-                    "countrycode": ctcode,
-                    "rememberLogin": True,
-                }
+                payload: Dict[str, Any] = {"phone": phone, "countrycode": ctcode, "rememberLogin": True}
                 if use_password:
                     payload["password"] = secret
                 else:
@@ -782,15 +761,11 @@ class AccountManager(QObject):
             "nickname": profile.get("nickname") or self._nickname or "",
             "avatar_url": profile.get("avatar_url") or self._avatar or "",
             "vip_type": int(profile.get("vip_type") or self._vip_type or 0),
-            "has_music_package": bool(
-                profile.get("has_music_package", self._has_music_package)
-            ),
+            "has_music_package": bool(profile.get("has_music_package", self._has_music_package)),
             "has_black_vip": bool(profile.get("has_black_vip", self._has_black_vip)),
             "is_svip": bool(profile.get("is_svip", self._is_svip)),
             "red_vip_level": int(profile.get("red_vip_level") or self._red_vip_level or 0),
-            "red_vip_annual_count": int(
-                profile.get("red_vip_annual_count") or self._red_vip_annual_count or 0
-            ),
+            "red_vip_annual_count": int(profile.get("red_vip_annual_count") or self._red_vip_annual_count or 0),
             "obtained_at": int(time.time()),
             "expires_at": self._resolve_expiry(),
             "app_version": APP_VERSION,
@@ -1086,6 +1061,7 @@ class AccountManager(QObject):
         if value != self._busy:
             self._busy = value
             self.busyChanged.emit()
+
 
 def _describe_error(resp: Any, fallback: str) -> str:
     if not isinstance(resp, dict):

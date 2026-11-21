@@ -28,8 +28,10 @@ logger = logging.getLogger(__name__)
 # 首次进页面取多少首
 INITIAL_SIZE = 15
 
+
 class _Emitter(QObject):
     loaded = Signal(int, object)
+
 
 class RoamController(QObject):
     """漫游流的取数与自动续歌。"""
@@ -109,9 +111,7 @@ class RoamController(QObject):
             self._active = False
             self._served.clear()
         self.changed.emit()
-        threading.Thread(
-            target=self._worker, args=(seq, int(size)), daemon=True, name="roam"
-        ).start()
+        threading.Thread(target=self._worker, args=(seq, int(size)), daemon=True, name="roam").start()
 
     def _worker(self, seq: int, size: int) -> None:
         try:

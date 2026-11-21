@@ -26,12 +26,7 @@ import pytest
 from PySide6.QtCore import QObject, QThread, Slot
 from PySide6.QtGui import QGuiApplication
 
-from app.bridges.hotkey_bridge import (
-    HotkeyBackendUnavailable,
-    HotkeyBridge,
-    KeyboardHotkeyBackend,
-    NullHotkeyBackend,
-)
+from app.bridges.hotkey_bridge import HotkeyBackendUnavailable, HotkeyBridge, KeyboardHotkeyBackend, NullHotkeyBackend
 
 
 def _qapp() -> QGuiApplication:
@@ -131,9 +126,7 @@ def test_注册把组合键与回调交给后端并记进_activeKeys(fake: _Fake
     assert len(fake.added) == 1
     assert fake.added[0][0] == "ctrl+shift+right"
     assert bridge.activeKeys == ["music_next"]
-    assert bridge.activeHotkeys() == [
-        {"name": "music_next", "combo": "ctrl+shift+right", "description": "下一首"}
-    ]
+    assert bridge.activeHotkeys() == [{"name": "music_next", "combo": "ctrl+shift+right", "description": "下一首"}]
 
 
 def test_activeKeys_按注册顺序且_变更时会发信号(fake: _FakeBackend, bridge: HotkeyBridge):
@@ -308,4 +301,3 @@ def test_NullHotkeyBackend_下桥能跑完整个链路不崩():
     assert bridge.unregister_all() == 1
     assert null_backend.calls[-1][0] == "remove"
     assert bridge.activeKeys == []
-

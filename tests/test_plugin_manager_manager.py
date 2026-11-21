@@ -44,13 +44,7 @@ PLUGIN_BODY = (
 
 
 def _manifest(pid: str = "com.demo.p", **kw) -> dict:
-    data = {
-        "id": pid,
-        "name": "Demo",
-        "version": "1.0.0",
-        "author": "tester",
-        "min_fmcl_version": "1.0.0",
-    }
+    data = {"id": pid, "name": "Demo", "version": "1.0.0", "author": "tester", "min_fmcl_version": "1.0.0"}
     data.update(kw)
     return data
 
@@ -199,15 +193,19 @@ def test_enable_plugin_re_enables_after_disable(pm_env):
 
 
 def test_on_enable_failure_sets_error_state_and_reason(pm_env):
-    _install_plugin(pm_env.root, pm_env.pid, body="from plugin_manager.base import PluginBase\n"
-                     "\n"
-                     "\n"
-                     "class Demo(PluginBase):\n"
-                     "    def on_enable(self):\n"
-                     "        raise RuntimeError('启用就炸')\n"
-                     "\n"
-                     "    def on_disable(self):\n"
-                     "        pass\n")
+    _install_plugin(
+        pm_env.root,
+        pm_env.pid,
+        body="from plugin_manager.base import PluginBase\n"
+        "\n"
+        "\n"
+        "class Demo(PluginBase):\n"
+        "    def on_enable(self):\n"
+        "        raise RuntimeError('启用就炸')\n"
+        "\n"
+        "    def on_disable(self):\n"
+        "        pass\n",
+    )
     pm_env.pm.scan()
     ok, msg = pm_env.pm.enable_plugin(pm_env.pid)
     assert ok is False and "启用失败" in msg and "启用就炸" in msg
@@ -793,10 +791,7 @@ def test_download_plugin_packs_fmpl_and_cleans_temp_dir(tmp_path, monkeypatch, f
         tmp_path,
         monkeypatch,
         api_payload=listing,
-        raw={
-            "https://raw/plugin.json": json.dumps(_manifest("com.a")).encode("utf-8"),
-            raw_url: b"VALUE = 1\n",
-        },
+        raw={"https://raw/plugin.json": json.dumps(_manifest("com.a")).encode("utf-8"), raw_url: b"VALUE = 1\n"},
     )
 
     stages: list[tuple] = []

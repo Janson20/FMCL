@@ -194,10 +194,7 @@ class AppContext:
         """取一个必须存在的服务；缺失时抛 ServiceNotAvailable。"""
         obj = self._resolve(name)
         if obj is None:
-            raise ServiceNotAvailable(
-                f"服务 {name!r} 未注册",
-                detail=f"当前已注册: {self.names()}",
-            )
+            raise ServiceNotAvailable(f"服务 {name!r} 未注册", detail=f"当前已注册: {self.names()}")
         return obj
 
     def names(self) -> List[str]:
@@ -232,10 +229,7 @@ class AppContext:
         while pending:
             ready = [n for n, deps in pending.items() if all(d in resolved or d not in pending for d in deps)]
             if not ready:
-                raise ServiceNotAvailable(
-                    "服务依赖存在循环",
-                    detail=f"无法解析: {sorted(pending)}",
-                )
+                raise ServiceNotAvailable("服务依赖存在循环", detail=f"无法解析: {sorted(pending)}")
             for name in sorted(ready):
                 order.append(name)
                 resolved.add(name)
@@ -323,8 +317,10 @@ class AppContext:
                 "has_scheduler": self.tasks.has_scheduler,
             },
             "events": self.events.events(),
-            "services": [s.describe() if hasattr(s, "describe") else {"name": name, "class": type(s).__name__}
-                         for name, s in sorted(self._services.items())],
+            "services": [
+                s.describe() if hasattr(s, "describe") else {"name": name, "class": type(s).__name__}
+                for name, s in sorted(self._services.items())
+            ],
             "lazy_services": sorted(self._factories),
         }
 

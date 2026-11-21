@@ -238,10 +238,7 @@ class ResourcesBridge(QObject):
         launcher = self._launcher
         callbacks: Dict[str, Any] = {}
         if launcher is not None:
-            getters = {
-                "get_minecraft_dir": "get_minecraft_dir",
-                "get_installed_versions": "get_installed_versions",
-            }
+            getters = {"get_minecraft_dir": "get_minecraft_dir", "get_installed_versions": "get_installed_versions"}
             for key, attr in getters.items():
                 fn = getattr(launcher, attr, None)
                 if callable(fn):
@@ -404,7 +401,7 @@ class ResourcesBridge(QObject):
 
     @Property(str, notify=itemsChanged)
     def emptyFolderKey(self) -> str:  # noqa: N802
-        """"这个版本的资源目录是空的"用的键（带 `{label}`，由页面补参数）。"""
+        """ "这个版本的资源目录是空的"用的键（带 `{label}`，由页面补参数）。"""
         return "rm_folder_empty"
 
     @Property(int, notify=busyChanged)
@@ -1177,9 +1174,7 @@ class ResourcesBridge(QObject):
         #: 两个字段是刻意分开的：`icon` 是"要让 QML **画出来的图**"（jar 内图标，
         #: 空串 = 没有），`iconName` 是"没有图时画哪个 `FmIcon`"。合成一个字段会
         #: 让 QML 分不清该画图还是画图标（会报 `Cannot open: …/resourcepack`）。
-        row["iconName"] = TAB_ICONS.get(self._tab, "file") if row["isMod"] else (
-            "folder" if row["isDir"] else "file"
-        )
+        row["iconName"] = TAB_ICONS.get(self._tab, "file") if row["isMod"] else ("folder" if row["isDir"] else "file")
         return row
 
     def _set_busy(self, busy: bool, *, cancellable: bool) -> None:
@@ -1340,8 +1335,7 @@ class ResourcesBridge(QObject):
 
     def _apply_check_progress(self, record: Dict[str, Any]) -> None:
         self._set_status(
-            "mod_checking_updates_progress",
-            {"current": record.get("current", 0), "total": record.get("total", 0)},
+            "mod_checking_updates_progress", {"current": record.get("current", 0), "total": record.get("total", 0)}
         )
 
     def _update_done(self, found: Any) -> None:
@@ -1409,10 +1403,7 @@ class ResourcesBridge(QObject):
         self._post({"kind": "batch_progress", "done": int(current or 0), "total": int(total or 0)})
 
     def _apply_batch_progress(self, record: Dict[str, Any]) -> None:
-        self._set_status(
-            "mod_update_batch_progress",
-            {"done": record.get("done", 0), "total": record.get("total", 0)},
-        )
+        self._set_status("mod_update_batch_progress", {"done": record.get("done", 0), "total": record.get("total", 0)})
 
     def _batch_done(self, result: Any) -> None:
         success, failed = (0, 0)
@@ -1668,4 +1659,3 @@ def install(engine: Any, name: str = QML_NAME) -> Any:
 
 
 __all__ = ["QML_NAME", "ResourcesBridge", "install"]
-

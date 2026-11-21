@@ -11,6 +11,7 @@ from ..sources.base import MusicInfo
 
 LOCAL_SOURCE = "local"
 
+
 def format_duration(seconds: int | float) -> str:
     """秒 → ``m:ss``。"""
     try:
@@ -25,6 +26,7 @@ def format_duration(seconds: int | float) -> str:
         return f"{h}:{m:02d}:{sec:02d}"
     m, sec = divmod(s, 60)
     return f"{m}:{sec:02d}"
+
 
 #: 音质档位的**短名**：列表角标、播放栏那一颗标签用。
 #: 下载对话框里的长名（"无损 FLAC" / "高品质 320K"）在 app/core/downloader.py ——
@@ -53,6 +55,7 @@ def source_display(source: str) -> str:
         return "本地"
     return SOURCE_NAMES.get(source, source)
 
+
 def normalize_singers(raw: str) -> str:
     """把歌手字段里的多个名字归一成「、」分隔（与在线音源保持一致）。
 
@@ -69,6 +72,7 @@ def normalize_singers(raw: str) -> str:
     from ..sources.utils import format_singer
 
     return format_singer(str(raw or ""))
+
 
 @dataclass
 class Track:
@@ -227,11 +231,8 @@ class Track:
 
     def same_song(self, other: "Track") -> bool:
         """同一音源下的同一首歌。"""
-        return (
-            self.source == other.source
-            and str(self.songmid) == str(other.songmid)
-            and bool(self.songmid)
-        )
+        return self.source == other.source and str(self.songmid) == str(other.songmid) and bool(self.songmid)
+
 
 def role_names() -> List[bytes]:
     return [
@@ -259,7 +260,9 @@ def role_names() -> List[bytes]:
         b"qualityShort",
     ]
 
+
 _ROLE_KEYS = [r.decode() for r in role_names()]
+
 
 class TrackListModel(QAbstractListModel):
     """供 QML ``ListView`` / ``Repeater`` 使用的曲目列表模型。"""

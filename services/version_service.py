@@ -228,28 +228,26 @@ class VersionService(Service):
             return []
         rows: List[Dict[str, Any]] = []
         for entry in entries:
-            rows.append({
-                "id": entry.name,
-                "display": entry.name,
-                "vanilla": "",
-                "loader": "",
-                "loaderVersion": "",
-                "hasLoader": False,
-                "state": "",
-                "reliable": False,
-                "javaMajor": 0,
-            })
+            rows.append(
+                {
+                    "id": entry.name,
+                    "display": entry.name,
+                    "vanilla": "",
+                    "loader": "",
+                    "loaderVersion": "",
+                    "hasLoader": False,
+                    "state": "",
+                    "reliable": False,
+                    "javaMajor": 0,
+                }
+            )
         return rows
 
     def _scan_done(self, rows: List[Dict[str, Any]], error: str, generation: Optional[int] = None) -> None:
         with self._lock:
             # None 是"直接调用"（测试/旧调用）的兼容档；只有显式代际才丢弃。
             if generation is not None and generation != self._scan_generation:
-                self.log.debug(
-                    "丢弃过期版本扫描结果 (gen=%s, current=%s)",
-                    generation,
-                    self._scan_generation,
-                )
+                self.log.debug("丢弃过期版本扫描结果 (gen=%s, current=%s)", generation, self._scan_generation)
                 return
             self._rows = list(rows)
         if error:
@@ -291,19 +289,13 @@ class VersionService(Service):
             frontier = False
             for row in rows:
                 text = " ".join(
-                    [
-                        str(row.get("vanilla", "") or ""),
-                        str(row.get("id", "") or ""),
-                        str(row.get("state", "") or ""),
-                    ]
+                    [str(row.get("vanilla", "") or ""), str(row.get("id", "") or ""), str(row.get("state", "") or "")]
                 ).lower()
                 if not retro:
                     match = re.search(r"(?:^|\D)1\.(\d{1,2})(?:\D|$)", text)
                     if match and int(match.group(1)) <= 12:
                         retro = True
-                if not frontier and (
-                    "snapshot" in text or "-pre" in text or "-rc" in text or "pre-release" in text
-                ):
+                if not frontier and ("snapshot" in text or "-pre" in text or "-rc" in text or "pre-release" in text):
                     frontier = True
                 if retro and frontier:
                     break
@@ -334,8 +326,7 @@ class VersionService(Service):
     def _haystack(row: Dict[str, Any]) -> str:
         """参与搜索的字段：文件夹名 / 显示文本 / 游戏版本 / 加载器（含版本号）。"""
         return " ".join(
-            str(row.get(field, "") or "").lower()
-            for field in ("id", "display", "vanilla", "loader", "loaderVersion")
+            str(row.get(field, "") or "").lower() for field in ("id", "display", "vanilla", "loader", "loaderVersion")
         )
 
     # ─── 详情（B-20）────────────────────────────────────────
@@ -357,17 +348,28 @@ class VersionService(Service):
         if info is not None:
             row = row_from_info(info)
         elif row is None:
-            row = {"id": vid, "display": vid, "vanilla": "", "loader": "", "loaderVersion": "",
-                   "hasLoader": False, "state": "", "reliable": False, "javaMajor": 0}
+            row = {
+                "id": vid,
+                "display": vid,
+                "vanilla": "",
+                "loader": "",
+                "loaderVersion": "",
+                "hasLoader": False,
+                "state": "",
+                "reliable": False,
+                "javaMajor": 0,
+            }
 
         mods_dir = self._mods_dir(vid)
-        row.update({
-            "exists": version_dir.is_dir(),
-            "path": str(version_dir),
-            "jsonPath": str(self._json_path(vid) or ""),
-            "modsDir": str(mods_dir) if mods_dir is not None else "",
-            "modsCount": self._count_files(mods_dir) if mods_dir is not None else 0,
-        })
+        row.update(
+            {
+                "exists": version_dir.is_dir(),
+                "path": str(version_dir),
+                "jsonPath": str(self._json_path(vid) or ""),
+                "modsDir": str(mods_dir) if mods_dir is not None else "",
+                "modsCount": self._count_files(mods_dir) if mods_dir is not None else 0,
+            }
+        )
         return row
 
     def _instance_info(self, version_id: str) -> Any:
@@ -440,18 +442,14 @@ class VersionService(Service):
         return self.tasks.submit(self._rename_sync, vid, name=f"version.rename.{vid}")
 
     def _rename_sync(self, version_id: str) -> Dict[str, Any]:
-        new_name = self.ui.ask_text(
-            _("rename_instance_title"), _("rename_instance_prompt"), version_id
-        )
+        new_name = self.ui.ask_text(_("rename_instance_title"), _("rename_instance_prompt"), version_id)
         new_name = str(new_name or "").strip()
         if not new_name or new_name == version_id:
             return self._result("rename", True, {"id": version_id, "cancelled": True})
 
         # 旧界面：askyesno(_("rename_instance"), _("rename_instance_confirm", …))
         if not self.ui.confirm(
-            _("rename_instance"),
-            _("rename_instance_confirm", old=version_id, new=new_name),
-            default=True,
+            _("rename_instance"), _("rename_instance_confirm", old=version_id, new=new_name), default=True
         ):
             return self._result("rename", True, {"id": version_id, "cancelled": True})
 
@@ -510,11 +508,7 @@ class VersionService(Service):
 
     def _remove_sync(self, version_id: str) -> Dict[str, Any]:
         # 旧界面：askyesno(_("confirm_delete"), _("confirm_delete_version", version=…))
-        if not self.ui.confirm(
-            _("confirm_delete"),
-            _("confirm_delete_version", version=version_id),
-            default=True,
-        ):
+        if not self.ui.confirm(_("confirm_delete"), _("confirm_delete_version", version=version_id), default=True):
             return self._result("remove", True, {"id": version_id, "cancelled": True})
 
         self._emit_status("deleting_version", "loading", {"version": version_id})
@@ -609,17 +603,19 @@ class VersionService(Service):
         elif not invalid:
             self._emit_status("version_verify_ok", "success", {"total": total})
         else:
-            self._emit_status(
-                "version_verify_bad", "warning", {"total": total, "invalid": len(invalid)}
-            )
+            self._emit_status("version_verify_bad", "warning", {"total": total, "invalid": len(invalid)})
 
-        return self._result("verify", total > 0 and not invalid, {
-            "id": version_id,
-            "total": total,
-            "valid": valid,
-            "invalid": [str(item) for item in invalid[:MAX_INVALID_REPORTED]],
-            "invalidCount": len(invalid),
-        })
+        return self._result(
+            "verify",
+            total > 0 and not invalid,
+            {
+                "id": version_id,
+                "total": total,
+                "valid": valid,
+                "invalid": [str(item) for item in invalid[:MAX_INVALID_REPORTED]],
+                "invalidCount": len(invalid),
+            },
+        )
 
     # ─── 修复 ───────────────────────────────────────────────
 
@@ -637,9 +633,7 @@ class VersionService(Service):
         if not vid:
             self._emit_status("version_select_first", "error", {})
             return None
-        handle = self.tasks.submit(
-            self._repair_sync, vid, name=f"version.repair.{vid}", pass_context=True
-        )
+        handle = self.tasks.submit(self._repair_sync, vid, name=f"version.repair.{vid}", pass_context=True)
         with self._lock:
             self._repair_handle = handle
         return handle
@@ -674,9 +668,7 @@ class VersionService(Service):
 
         try:
             data = launcher.repair_installed_version(
-                version_id,
-                on_progress=report_progress,
-                cancel_check=lambda: bool(getattr(ctx, "cancelled", False)),
+                version_id, on_progress=report_progress, cancel_check=lambda: bool(getattr(ctx, "cancelled", False))
             )
         except InstallCancelled:
             self._emit_status("version_repair_cancelled", "info", {"version": version_id})
@@ -708,14 +700,18 @@ class VersionService(Service):
         else:
             self._emit_status("version_repair_failed", "warning", {"remaining": len(remaining)})
 
-        return self._result("repair", ok, {
-            "id": version_id,
-            "repaired": repaired,
-            "remaining": remaining[:MAX_INVALID_REPORTED],
-            "remainingCount": len(remaining),
-            "failed": list(result.get("failed", []) or [])[:MAX_INVALID_REPORTED],
-            "reason": reason,
-        })
+        return self._result(
+            "repair",
+            ok,
+            {
+                "id": version_id,
+                "repaired": repaired,
+                "remaining": remaining[:MAX_INVALID_REPORTED],
+                "remainingCount": len(remaining),
+                "failed": list(result.get("failed", []) or [])[:MAX_INVALID_REPORTED],
+                "reason": reason,
+            },
+        )
 
     # ─── 打开目录（B-21，新增）──────────────────────────────
 

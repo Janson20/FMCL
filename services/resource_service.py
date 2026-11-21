@@ -413,12 +413,7 @@ def scan_resources(resource_dir: Path, resource_type: str) -> List[Dict]:
                     # 检查是否是有效的地图存档
                     level_dat = entry / "level.dat"
                     items.append(
-                        {
-                            "name": entry.name,
-                            "path": str(entry),
-                            "is_dir": True,
-                            "has_level_dat": level_dat.exists(),
-                        }
+                        {"name": entry.name, "path": str(entry), "is_dir": True, "has_level_dat": level_dat.exists()}
                     )
         else:
             # 模组/资源包/光影是文件
@@ -527,9 +522,7 @@ def clamp_page(page: int, pages: int) -> int:
     return max(1, min(page, pages))
 
 
-def paginate(
-    items: Sequence[Any], page: int, page_size: int
-) -> Tuple[List[Any], int, int]:
+def paginate(items: Sequence[Any], page: int, page_size: int) -> Tuple[List[Any], int, int]:
     """分页计算，返回 ``(当前页条目, 钳制后的页码, 总页数)``。
 
     与 ``services/server_service.py`` 的同名函数**同名同形同语义**
@@ -896,9 +889,7 @@ def client_mod_list_text(mods: Sequence[Dict], header: str) -> str:
     return "\n".join(lines)
 
 
-def server_mod_list_text(
-    mods: Sequence[Dict], header: str, enabled_label: str, disabled_label: str
-) -> str:
+def server_mod_list_text(mods: Sequence[Dict], header: str, enabled_label: str, disabled_label: str) -> str:
     """服务端「导出模组列表」的文本（原 ``_export_mod_list`` 的文本生成，逐字）。
 
     与客户端版**完全不同**（分隔符 ``" - "``、带 ``ID:``、带启用状态、
@@ -1370,9 +1361,7 @@ class ResourceService(Service):
         return resource_dir(version_id, minecraft_dir(callbacks), resource_type)
 
     @staticmethod
-    def resource_dir_in(
-        mc_dir: Path, version_id: str, resource_type: str, *, has_loader: bool
-    ) -> Path:
+    def resource_dir_in(mc_dir: Path, version_id: str, resource_type: str, *, has_loader: bool) -> Path:
         """由**已经解析好的** ``.minecraft`` 与加载器判定拼出资源目录。
 
         为什么要多这一个入口：:meth:`resource_dir_for` 会**自己**
@@ -1450,9 +1439,7 @@ class ResourceService(Service):
         """
         from modrinth import extract_all_mods_metadata
 
-        return extract_all_mods_metadata(
-            mods_dir, status_callback=status_callback, cancel_event=cancel_event
-        )
+        return extract_all_mods_metadata(mods_dir, status_callback=status_callback, cancel_event=cancel_event)
 
     @staticmethod
     def trigger_achievements(mod_count: int, mc_dir: Path) -> None:
@@ -1596,9 +1583,7 @@ class ResourceService(Service):
         return client_mod_list_text(mods, header)
 
     @staticmethod
-    def server_mod_list_text(
-        mods: Sequence[Dict], header: str, enabled_label: str, disabled_label: str
-    ) -> str:
+    def server_mod_list_text(mods: Sequence[Dict], header: str, enabled_label: str, disabled_label: str) -> str:
         """服务端模组列表文本（三个文案由界面用 i18n 拼好）。"""
         return server_mod_list_text(mods, header, enabled_label, disabled_label)
 

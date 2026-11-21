@@ -745,4 +745,3 @@ class TestCrashService:
         assert service.context is ctx
         assert ctx.try_get("crash") is service
         assert service.attached is True
-

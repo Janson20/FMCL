@@ -17,13 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from services.backup_manager import (
-    BackupEntry,
-    BackupIndex,
-    BackupManager,
-    _format_size,
-    _sanitize_filename,
-)
+from services.backup_manager import BackupEntry, BackupIndex, BackupManager, _format_size, _sanitize_filename
 
 
 class _FakeConfig:
@@ -87,8 +81,7 @@ class TestSanitizeFilename:
 
 class TestFormatSize:
     @pytest.mark.parametrize(
-        "value,expected",
-        [(0, "0 B"), (1023, "1023 B"), (1024, "1.0 KB"), (1024**2, "1.0 MB"), (1024**3, "1.0 GB")],
+        "value,expected", [(0, "0 B"), (1023, "1023 B"), (1024, "1.0 KB"), (1024**2, "1.0 MB"), (1024**3, "1.0 GB")]
     )
     def test_boundaries(self, value: int, expected: str) -> None:
         assert _format_size(value) == expected
@@ -115,10 +108,10 @@ class TestBackupEntry:
 class TestBackupIndex:
     def test_loads_missing_corrupt_and_valid(self, tmp_path: Path) -> None:
         p = tmp_path / "idx.json"
-        assert BackupIndex(p).entries == []          # 文件不存在
+        assert BackupIndex(p).entries == []  # 文件不存在
 
         p.write_text("{ 这不是 JSON", encoding="utf-8")
-        assert BackupIndex(p).entries == []          # 坏 JSON 不抛异常
+        assert BackupIndex(p).entries == []  # 坏 JSON 不抛异常
 
         p.write_text(json.dumps({"backups": [{"id": "a", "world_name": "w"}]}), encoding="utf-8")
         entries = BackupIndex(p).entries
@@ -251,9 +244,9 @@ class TestBackupRestore:
         assert ok is True and "恢复成功" in msg
         assert (world / "region" / "r.mca").read_bytes() == b"ORIGINAL", "必须恢复成备份里的内容"
         baks = list((env[1] / "saves").glob("w_bak_*"))
-        assert baks and (baks[0] / "region" / "r.mca").read_bytes() == b"CHANGED-LATER", (
-            "恢复前的存档必须被改名保留，而不是删掉"
-        )
+        assert (
+            baks and (baks[0] / "region" / "r.mca").read_bytes() == b"CHANGED-LATER"
+        ), "恢复前的存档必须被改名保留，而不是删掉"
 
     def test_restore_rolls_back_when_backup_lacks_level_dat(self, env) -> None:
         entry_id = self._backup(env)

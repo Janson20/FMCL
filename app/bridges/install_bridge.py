@@ -285,8 +285,7 @@ class InstallBridge(QObject):
     def loaderOptions(self) -> List[Dict[str, Any]]:  # noqa: N802
         """9 种加载器下拉的数据源；标签是 **i18n 键**，页面自己翻（语言切换能跟着走）。"""
         return [
-            {"value": loader_id, "labelKey": LOADER_LABEL_KEYS.get(loader_id, loader_id)}
-            for loader_id in LOADER_IDS
+            {"value": loader_id, "labelKey": LOADER_LABEL_KEYS.get(loader_id, loader_id)} for loader_id in LOADER_IDS
         ]
 
     @Property(str, notify=formChanged)
@@ -401,9 +400,7 @@ class InstallBridge(QObject):
         self._clear_result()
         task_id = 0
         try:
-            task_id = int(
-                self._tasks.submit(KIND_INSTALL, {"version_id": cleaned, "loader": self._loader})
-            )
+            task_id = int(self._tasks.submit(KIND_INSTALL, {"version_id": cleaned, "loader": self._loader}))
         except Exception as e:  # noqa: BLE001
             logger.warning("提交安装任务失败: %s", e)
         if task_id <= 0:
@@ -494,9 +491,7 @@ class InstallBridge(QObject):
         self._busy = False
         self._progress_fraction = 1.0 if data.get("ok") else self._progress_fraction
         self._result_state = state or (RESULT_DONE if data.get("ok") else RESULT_FAILED)
-        self._result_version = str(
-            data.get("installed") or data.get("requested") or clean_version_id(self._version_id)
-        )
+        self._result_version = str(data.get("installed") or data.get("requested") or clean_version_id(self._version_id))
         self._result_installed = str(data.get("installed") or "")
         self._result_remaining = int(data.get("remaining", 0) or 0)
         if self._result_state == RESULT_CANCELLED:
@@ -535,9 +530,7 @@ class InstallBridge(QObject):
     def on_status(self, key: str, level: str, params: Dict[str, Any]) -> None:
         self.statusMessage.emit(self._status_text(key, params), level)
 
-    def on_compat(
-        self, loader: str, version: str, state: str, source: str, supported: Optional[bool]
-    ) -> None:
+    def on_compat(self, loader: str, version: str, state: str, source: str, supported: Optional[bool]) -> None:
         """兼容查询结果 —— **只收当前表单的答案**（用户已经改过输入就丢掉）。"""
         if str(loader or "") != self._loader or str(version or "") != clean_version_id(self._version_id):
             return

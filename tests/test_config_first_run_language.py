@@ -28,8 +28,7 @@ pytestmark = pytest.mark.skipif(
 
 def make_config(tmp_path: Path, payload: dict) -> Config:
     tmp_path.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "config.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2),
-                                          encoding="utf-8")
+    (tmp_path / "config.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return Config(base_dir=str(tmp_path))
 
 

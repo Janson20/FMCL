@@ -52,7 +52,7 @@ def probe() -> Dict[str, Any]:
     payload = None
     for line in completed.stdout.splitlines():
         if PROBE_MARKER in line:
-            payload = json.loads(line[line.index(PROBE_MARKER) + len(PROBE_MARKER):])
+            payload = json.loads(line[line.index(PROBE_MARKER) + len(PROBE_MARKER) :])
     assert payload is not None, (
         f"探针没有输出结果（exit={completed.returncode}）：\n"
         f"stdout={completed.stdout[-2000:]!r}\nstderr={completed.stderr[-2000:]!r}"
@@ -162,9 +162,7 @@ def test_draft_is_not_created_at_assembly() -> None:
     start = bridge.find("def bind(self")
     end = bridge.find("def use_engine", start)
     assert start > 0 and end > start, "找不到 bind()/use_engine()（桥的结构变了）"
-    bind_body = "\n".join(
-        line for line in bridge[start:end].split("\n") if not line.strip().startswith("#")
-    )
+    bind_body = "\n".join(line for line in bridge[start:end].split("\n") if not line.strip().startswith("#"))
     assert "begin_draft()" not in bind_body, "装配期又建草稿了（过期基线的根因）"
     assert "def beginDraft(" in bridge, "页面调用的那个槽被删了"
     assert "Settings.beginDraft()" in page, "页面进入时没有建草稿"
@@ -347,11 +345,17 @@ def test_account_section_is_a_real_page_now() -> None:
     assert failures() == [], f"探针有失败项：{failures()}"
     assert report["placeholder_titles"] == [], report["placeholder_titles"]
     names = {row["name"]: row for row in report["checks"]}
-    for name in ("账户分区不再是占位（3.5 已交付）", "账户分区的标题在树里",
-                 "账户分区的动作条在树里", "账户分区的账号列表在树里",
-                 "AI 分区不再是占位（3.21 已交付）", "AI 分区显示净读登录区块",
-                 "净读用户名输入框在树里", "净读密码输入框在树里",
-                 "净读登录按钮在树里"):
+    for name in (
+        "账户分区不再是占位（3.5 已交付）",
+        "账户分区的标题在树里",
+        "账户分区的动作条在树里",
+        "账户分区的账号列表在树里",
+        "AI 分区不再是占位（3.21 已交付）",
+        "AI 分区显示净读登录区块",
+        "净读用户名输入框在树里",
+        "净读密码输入框在树里",
+        "净读登录按钮在树里",
+    ):
         assert name in names and names[name]["ok"] is True, f"{name}: {names.get(name)}"
 
 
@@ -364,9 +368,14 @@ def test_plugin_section_is_a_real_page_now() -> None:
     assert report["placeholder_titles"] == [], f"还有占位分区：{report['placeholder_titles']}"
     assert report["placeholder_hints"] == [], f"还有占位说明：{report['placeholder_hints']}"
     checks = {row["name"]: row for row in report["checks"]}
-    for name in ("插件分区不再是占位（3.27 已交付）", "插件分区在树里",
-                 "插件分区标题在树里", "插件分区说明在树里",
-                 "插件概况卡在树里", "打开管理器按钮在树里"):
+    for name in (
+        "插件分区不再是占位（3.27 已交付）",
+        "插件分区在树里",
+        "插件分区标题在树里",
+        "插件分区说明在树里",
+        "插件概况卡在树里",
+        "打开管理器按钮在树里",
+    ):
         assert name in checks and checks[name]["ok"] is True, f"{name}: {checks.get(name)}"
 
 

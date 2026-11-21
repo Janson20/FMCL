@@ -16,11 +16,7 @@ from ..units import human_size
 
 logger = logging.getLogger(__name__)
 
-THEME_OPTIONS = [
-    {"id": "auto", "name": "跟随系统"},
-    {"id": "light", "name": "浅色"},
-    {"id": "dark", "name": "深色"},
-]
+THEME_OPTIONS = [{"id": "auto", "name": "跟随系统"}, {"id": "light", "name": "浅色"}, {"id": "dark", "name": "深色"}]
 
 ACCENT_PRESETS = [
     {"id": "#6C4DF6", "name": "星云紫"},
@@ -49,10 +45,11 @@ TARGET_LUFS_OPTIONS = [
     {"id": -10.0, "name": "-10 LUFS（很响）"},
 ]
 
+
 class _CacheEmitter(QObject):
     """把缓存整理的耗时结果投递回主线程（Qt 会自动排队到接收者线程）。"""
 
-    deduped = Signal(int, int)   # (删除文件数, 释放字节数)；-1 表示失败
+    deduped = Signal(int, int)  # (删除文件数, 释放字节数)；-1 表示失败
 
 
 class SettingsController(QObject):
@@ -230,8 +227,7 @@ class SettingsController(QObject):
 
     @Property(str, notify=changed)
     def filenameTemplate(self) -> str:  # noqa: N802
-        return str(self._config.get("download.filename_template", "{singer} - {name}")
-                   or "{singer} - {name}")
+        return str(self._config.get("download.filename_template", "{singer} - {name}") or "{singer} - {name}")
 
     @Property(bool, notify=changed)
     def downloadWriteTags(self) -> bool:  # noqa: N802
@@ -297,10 +293,7 @@ class SettingsController(QObject):
         from ..sources import SOURCE_META
 
         enabled = set(self._config.get("sources.enabled", []) or [])
-        return [
-            {"id": m["id"], "name": m["name"], "enabled": m["id"] in enabled}
-            for m in SOURCE_META
-        ]
+        return [{"id": m["id"], "name": m["name"], "enabled": m["id"] in enabled} for m in SOURCE_META]
 
     # ── 背景图 ──────────────────────────────────────────────
     #
@@ -565,9 +558,7 @@ class SettingsController(QObject):
             return
         self._dedupe_busy = True
         self.message.emit("正在比对重复的缓存文件…")
-        threading.Thread(
-            target=self._dedupe_worker, daemon=True, name="dedupe-cache"
-        ).start()
+        threading.Thread(target=self._dedupe_worker, daemon=True, name="dedupe-cache").start()
 
     def _dedupe_worker(self) -> None:
         """（工作线程）只做比对与删除，结果用信号投回主线程。"""
@@ -617,8 +608,15 @@ class SettingsController(QObject):
     @Property("QVariant", notify=loudnessChanged)
     def loudnessStats(self):  # noqa: N802
         """响度分析的进度与缓存占用（设置页显示用）。"""
-        fallback = {"measured": 0, "failed": 0, "pending": 0, "total": 0, "size": "0 B",
-                    "avgLoudness": "", "enabled": self.equalize}
+        fallback = {
+            "measured": 0,
+            "failed": 0,
+            "pending": 0,
+            "total": 0,
+            "size": "0 B",
+            "avgLoudness": "",
+            "enabled": self.equalize,
+        }
         if self._loudness is None:
             return fallback
         try:

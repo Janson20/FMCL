@@ -195,11 +195,7 @@ def get_process_memory(pid: int) -> Optional[int]:
         elif system == "Darwin":
             # macOS：/proc 不存在，用 ps 的 RSS 列（单位 KB）
             result = subprocess.run(
-                ["ps", "-o", "rss=", "-p", str(pid)],
-                capture_output=True,
-                text=True,
-                errors="replace",
-                timeout=5,
+                ["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True, errors="replace", timeout=5
             )
             text = result.stdout.strip()
             if text:
@@ -308,7 +304,7 @@ class ServerConsoleWatcher:
         """
         self.log_lines.append(text)
         if len(self.log_lines) > self.max_lines:
-            del self.log_lines[:-self.max_lines]
+            del self.log_lines[: -self.max_lines]
 
     def watch(
         self,

@@ -31,12 +31,14 @@ MATCH_WORKERS = 4
 PHASE_SCAN = "扫描文件"
 PHASE_MATCH = "匹配封面与歌词"
 
+
 def key_for_path(path: str) -> str:
     """按路径取键（Windows 下大小写与分隔符不敏感，统一 normcase）。"""
     try:
         return os.path.normcase(os.path.abspath(str(path or "")))
     except Exception:
         return str(path or "")
+
 
 def has_sidecar_lyric(path: str) -> bool:
     """同目录下有没有同名 ``.lrc``（有的话就不必为歌词去联网了）。"""
@@ -47,6 +49,7 @@ def has_sidecar_lyric(path: str) -> bool:
         return any(p.with_suffix(suffix).exists() for suffix in (".lrc", ".LRC"))
     except OSError:
         return False
+
 
 def needs_match(track: Optional[Track], has_lyric: Optional[bool] = None) -> bool:
     """这首歌还需要联网匹配吗：缺封面，或者缺歌词。
@@ -65,6 +68,7 @@ def needs_match(track: Optional[Track], has_lyric: Optional[bool] = None) -> boo
     # 没有 .lrc：只要还没记下在线身份，就值得去匹配一次（歌词要用它）
     return not track.match_songmid
 
+
 def apply_match(track: Optional[Track], info) -> bool:
     """把匹配到的在线曲目写回本地曲目（记身份 + 补封面）。
 
@@ -82,6 +86,7 @@ def apply_match(track: Optional[Track], info) -> bool:
         track.cover = str(info.img)
     return True
 
+
 def reuse_matches(previous: Optional[Iterable[Track]]) -> Dict[str, Track]:
     """上次扫描结果里「匹配过」的曲目，按路径收成一张表（重扫时不必再搜一遍）。"""
     out: Dict[str, Track] = {}
@@ -90,6 +95,7 @@ def reuse_matches(previous: Optional[Iterable[Track]]) -> Dict[str, Track]:
             continue
         out[key_for_path(track.path)] = track
     return out
+
 
 def adopt_match(track: Optional[Track], previous: Optional[Track]) -> bool:
     """沿用上次的匹配结果。
@@ -108,9 +114,11 @@ def adopt_match(track: Optional[Track], previous: Optional[Track]) -> bool:
         track.cover = previous.cover
     return True
 
+
 def matched_count(tracks: Optional[Iterable[Track]]) -> int:
     """有多少首匹配到了在线信息（扫描完成后的提示里用）。"""
     return sum(1 for t in (tracks or []) if t is not None and t.match_songmid)
+
 
 def pending_matches(tracks: Optional[Iterable[Track]]) -> List[Track]:
     """挑出需要联网匹配的曲目（保持原顺序）。"""

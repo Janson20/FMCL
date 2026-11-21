@@ -29,13 +29,7 @@ if str(REPO_ROOT) not in sys.path:
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 
 from app.bridges.version_bridge import VersionsBridge  # noqa: E402
-from services.game_service import (  # noqa: E402
-    STATE_CRASHED,
-    STATE_IDLE,
-    STATE_LAUNCHING,
-    STATE_RUNNING,
-    STATE_WAITING,
-)
+from services.game_service import STATE_CRASHED, STATE_IDLE, STATE_LAUNCHING, STATE_RUNNING, STATE_WAITING  # noqa: E402
 
 
 def _app() -> Any:
@@ -187,9 +181,7 @@ def row(version_id: str, **kwargs: Any) -> Dict[str, Any]:
 
 
 def make(
-    rows: Optional[List[Dict[str, Any]]] = None,
-    with_nav: bool = False,
-    with_game: bool = True,
+    rows: Optional[List[Dict[str, Any]]] = None, with_nav: bool = False, with_game: bool = True
 ) -> Tuple[VersionsBridge, FakeVersionService, FakeGame, FakeNav]:
     service = FakeVersionService(rows if rows is not None else [row("1.20.4"), row("1.19.2")])
     game = FakeGame()
@@ -204,8 +196,7 @@ def make(
     return bridge, service, game, nav
 
 
-def feed(bridge: VersionsBridge, service: FakeVersionService, rows: List[Dict[str, Any]],
-         error: str = "") -> None:
+def feed(bridge: VersionsBridge, service: FakeVersionService, rows: List[Dict[str, Any]], error: str = "") -> None:
     """模拟一次真实扫描：假服务的行数据与桥收到的通知**必须一致**。"""
     service.rows = list(rows)
     bridge.on_versions(list(rows), error)

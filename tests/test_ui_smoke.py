@@ -55,15 +55,28 @@ SMOKE_TIMEOUT = 300
 
 #: JSON 里必须有的顶层键（结构合法性的判据）
 REQUIRED_KEYS = (
-    "schema", "kind", "ok", "child", "environment", "summary", "failures", "ignored",
-    "ignoredPatterns", "routes", "pages", "themes", "languages", "shots",
+    "schema",
+    "kind",
+    "ok",
+    "child",
+    "environment",
+    "summary",
+    "failures",
+    "ignored",
+    "ignoredPatterns",
+    "routes",
+    "pages",
+    "themes",
+    "languages",
+    "shots",
 )
 
 
 def expected_domains() -> List[str]:
     """内置的一级领域 id（从路由表算，当前平台不支持的自动排除，如非 Windows 的基岩版）。"""
     return [
-        route.id for route in nb.build_default_routes()
+        route.id
+        for route in nb.build_default_routes()
         if route.level == 0 and (not route.platform or route.platform == nb.host_platform())
     ]
 
@@ -74,8 +87,12 @@ def smoke_json(tmp_path_factory: pytest.TempPathFactory) -> Dict[str, Any]:
     out_dir = tmp_path_factory.mktemp("ui_smoke")
     completed = subprocess.run(
         [sys.executable, "-X", "utf8", str(SMOKE_SCRIPT), "--json", "--out", str(out_dir)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(REPO_ROOT), timeout=SMOKE_TIMEOUT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(REPO_ROOT),
+        timeout=SMOKE_TIMEOUT,
     )
     if completed.returncode != 0:
         #: 失败时先把**完整 JSON**与 stdout/stderr 落到测试目录，再断言。
@@ -98,9 +115,7 @@ def smoke_json(tmp_path_factory: pytest.TempPathFactory) -> Dict[str, Any]:
     try:
         data = json.loads(completed.stdout)
     except ValueError as exc:  # noqa: BLE001
-        raise AssertionError(
-            f"--json 的输出不是合法 JSON（{exc}）：\n{completed.stdout[:2000]}"
-        ) from exc
+        raise AssertionError(f"--json 的输出不是合法 JSON（{exc}）：\n{completed.stdout[:2000]}") from exc
     data["_outDir"] = str(out_dir)
     data["_stderr"] = completed.stderr
     return data
@@ -160,8 +175,12 @@ def test_cli_helpers_exit_zero() -> None:
     """`--list-ignored` 走一遍 CLI（便宜的一次真子进程），确认入口本身没坏。"""
     completed = subprocess.run(
         [sys.executable, "-X", "utf8", str(SMOKE_SCRIPT), "--list-ignored"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(REPO_ROOT), timeout=60,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(REPO_ROOT),
+        timeout=60,
     )
     assert completed.returncode == 0, completed.stderr[-1000:]
     assert "登记在案的平台噪声" in completed.stdout
@@ -192,9 +211,7 @@ def test_every_page_has_route_object_and_three_states(smoke_json: Dict[str, Any]
         assert row["routeIdOnPage"] == route, f"{route} 页面拿到的帧不对"
         assert row["stackError"] == "", f"{route} 的 PageStack 报了 {row['stackError']!r}"
         states = row["states"]
-        assert [entry["state"] for entry in states] == list(STATES), (
-            f"{route} 的三态没跑全：{states}"
-        )
+        assert [entry["state"] for entry in states] == list(STATES), f"{route} 的三态没跑全：{states}"
         expected_icons = {"loading": "loading", "empty": "folder-open", "error": "error"}
         for entry in states:
             assert entry["got"] == entry["state"], f"{route} 的 {entry['state']} 没生效"
@@ -203,18 +220,16 @@ def test_every_page_has_route_object_and_three_states(smoke_json: Dict[str, Any]
             # `FmEmptyState` / `FmErrorState`），所以证据是"**哪个状态件在屏上**" +
             # "它的图标名与标题文案"，而不是原来那个页面内 `Image` 的 source URL。
             # 判据仍然是**渲染结果**（不是页面的入参），并且逐态对上图标名。
-            assert entry["shown"] == entry["state"], (
-                f"{route} 的 {entry['state']} 显示的不是对应的状态件：{entry['shown']!r}"
-            )
-            assert entry["icon"] == expected_icons[entry["state"]], (
-                f"{route} 的 {entry['state']} 图标不对：{entry['icon']!r}"
-            )
+            assert (
+                entry["shown"] == entry["state"]
+            ), f"{route} 的 {entry['state']} 显示的不是对应的状态件：{entry['shown']!r}"
+            assert (
+                entry["icon"] == expected_icons[entry["state"]]
+            ), f"{route} 的 {entry['state']} 图标不对：{entry['icon']!r}"
         # 页头图标仍要"经 provider 上色"（D-141 的端到端证据，随 C 组的 FmIcon 页头继续保留）
         assert row["pageIconName"], f"{route} 的页头图标没有名字"
         icon_source = row["pageIconSource"]
-        assert icon_source.startswith("image://fmcl-icon/"), (
-            f"{route} 的页头图标没走 provider：{icon_source!r}"
-        )
+        assert icon_source.startswith("image://fmcl-icon/"), f"{route} 的页头图标没走 provider：{icon_source!r}"
         assert "color=%23" in icon_source, f"{route} 的页头图标没带上色参数：{icon_source!r}"
         assert "color=%23000000" not in icon_source, f"{route} 的页头图标又退回默认黑了：{icon_source!r}"
 
@@ -250,8 +265,7 @@ def test_page_screenshots_are_all_different(smoke_json: Dict[str, Any]) -> None:
     hashes: Dict[str, str] = {}
     for row in smoke_json["pages"]:
         shot = row["screenshot"]
-        digest = next(entry["sha256"] for entry in smoke_json["shots"]
-                      if entry["file"] == shot["file"])
+        digest = next(entry["sha256"] for entry in smoke_json["shots"] if entry["file"] == shot["file"])
         assert digest not in hashes, f"{row['route']} 与 {hashes[digest]} 的截图完全相同"
         hashes[digest] = row["route"]
     assert len(hashes) == len(smoke_json["pages"])
@@ -323,12 +337,14 @@ def test_self_test_catches_all_three_negative_cases(tmp_path: Path) -> None:
     """`--self-test` 自己会断言三条负例都被抓住；它绿 = 冒烟测试不是空断言。"""
     completed = subprocess.run(
         [sys.executable, "-X", "utf8", str(SMOKE_SCRIPT), "--self-test", "--out", str(tmp_path)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(REPO_ROOT), timeout=SMOKE_TIMEOUT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(REPO_ROOT),
+        timeout=SMOKE_TIMEOUT,
     )
-    assert completed.returncode == 0, (
-        f"负例自检没全绿（exit={completed.returncode}）：\n{completed.stdout[-3000:]}"
-    )
+    assert completed.returncode == 0, f"负例自检没全绿（exit={completed.returncode}）：\n{completed.stdout[-3000:]}"
     assert "[OK] ①" in completed.stdout and "[OK] ②" in completed.stdout and "[OK] ③" in completed.stdout
     assert "FAIL" not in completed.stdout
 

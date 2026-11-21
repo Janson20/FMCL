@@ -157,9 +157,7 @@ class TestNotification:
         assert len(calls) == 1, f"一个回合内应当只排一次通知，实际排了 {len(calls)} 次"
         assert service.line_count() == 1000
 
-    def test_listener_runs_immediately_without_a_context(
-        self, service: LogService, logger: logging.Logger
-    ) -> None:
+    def test_listener_runs_immediately_without_a_context(self, service: LogService, logger: logging.Logger) -> None:
         """没有 AppContext（单测/独立进程）时也必须通知，否则界面永远不刷新。"""
         seen: List[str] = []
         service.set_listener(lambda: seen.append("tick"))
@@ -240,9 +238,7 @@ class TestExport:
         result = service.export(str(service.log_dir() / "no" / "such" / "\0bad.log"))
         assert result["ok"] is False and result["error"]
 
-    def test_export_writes_utf8_without_newline_translation(
-        self, service: LogService, logger: logging.Logger
-    ) -> None:
+    def test_export_writes_utf8_without_newline_translation(self, service: LogService, logger: logging.Logger) -> None:
         logger.info("中文日志")
         target = service.log_dir() / "utf8.log"
         service.export(str(target))

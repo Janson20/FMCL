@@ -73,12 +73,7 @@ if "--shots" in sys.argv:
         SHOT_DIR.mkdir(parents=True, exist_ok=True)
 
 QML_ERROR_MARKERS = ("is not defined", "TypeError", "Unable to assign", "Cannot assign", "ReferenceError")
-BENIGN_MARKERS = (
-    "This plugin does not support",
-    "QFont::setPointSize",
-    "propagateSizeHints",
-    "Failed to create",
-)
+BENIGN_MARKERS = ("This plugin does not support", "QFont::setPointSize", "propagateSizeHints", "Failed to create")
 
 TMP_DIR = Path(tempfile.mkdtemp(prefix="fmcl-settings-probe-"))
 THEMES_DIR = TMP_DIR / "themes"
@@ -284,10 +279,7 @@ def fake_spawn(argv: Any, **_kwargs: Any) -> None:
 
 
 SETTINGS_SERVICE = SettingsService(
-    launcher=FAKE_LAUNCHER,
-    theme_engine=THEME_ENGINE,
-    config=FAKE_CONFIG,
-    spawn=fake_spawn,
+    launcher=FAKE_LAUNCHER, theme_engine=THEME_ENGINE, config=FAKE_CONFIG, spawn=fake_spawn
 )
 LOG_SERVICE = LogService(config=FAKE_CONFIG, opener=lambda path: OPENED.append(str(path)))
 ABOUT_SERVICE = AboutService(opener=lambda url: URLS.append(str(url)))
@@ -415,8 +407,7 @@ def settle(timeout_ms: int = 2000) -> None:
     waited = 0
     while waited < timeout_ms:
         pages = [
-            child for child in stack.childItems()
-            if child.objectName().endswith("Page") and child.property("visible")
+            child for child in stack.childItems() if child.objectName().endswith("Page") and child.property("visible")
         ]
         if len(pages) <= 1:
             return
@@ -430,8 +421,7 @@ def click(target: Any) -> None:
     settle()
     centre = target.mapToScene(QPointF(target.width() / 2, target.height() / 2))
     global_pos = ROOT.mapToGlobal(centre)
-    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
-                                (QEvent.MouseButtonRelease, Qt.NoButton)):
+    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
         APP.sendEvent(ROOT, QMouseEvent(event_type, centre, global_pos, Qt.LeftButton, buttons, Qt.NoModifier))
         QTest.qWait(40)
 
@@ -534,8 +524,9 @@ check("左侧分区导航在工作", item("settingsSectionNav") is not None)
 sections = items_named("settingsSectionItem")
 REPORT["section_count"] = len(sections)
 check("分区数为 10（路由表里 parent=settings 的全部）", len(sections) == 10, str(len(sections)))
-check("默认落在启动器分区", item("settingsLauncherSection") is not None,
-      str([node.property("text") for node in sections]))
+check(
+    "默认落在启动器分区", item("settingsLauncherSection") is not None, str([node.property("text") for node in sections])
+)
 check("底部动作条存在", item("settingsActionBar") is not None)
 check("初始没有未保存标记", not visible("settingsUnsavedTag"))
 check("初始「保存」不可用", not enabled("settingsSaveButton"))
@@ -546,12 +537,27 @@ check("当前分区有强调色指示条", len(_indicators) == 1, str(len(_indic
 if _indicators:
     _height = float(_indicators[0].height())
     check("指示条高度与列表项相称（没被布局拉长）", 0 < _height <= 48, str(_height))
-record_names(["settingsPage", "settingsLayout", "settingsSectionNav", "settingsSectionList",
-              "settingsNavTitle", "settingsActionBar", "settingsUnsavedTag",
-              "settingsCancelButton", "settingsSaveButton", "settingsSaveRestartButton",
-              "settingsSectionLoader", "settingsLauncherSection", "settingsLauncherScroll",
-              "settingsMinimizeSwitch", "settingsMirrorSwitch", "settingsThreadsSlider",
-              "settingsLanguageCombo"])
+record_names(
+    [
+        "settingsPage",
+        "settingsLayout",
+        "settingsSectionNav",
+        "settingsSectionList",
+        "settingsNavTitle",
+        "settingsActionBar",
+        "settingsUnsavedTag",
+        "settingsCancelButton",
+        "settingsSaveButton",
+        "settingsSaveRestartButton",
+        "settingsSectionLoader",
+        "settingsLauncherSection",
+        "settingsLauncherScroll",
+        "settingsMinimizeSwitch",
+        "settingsMirrorSwitch",
+        "settingsThreadsSlider",
+        "settingsLanguageCombo",
+    ]
+)
 #: 三个 `FileDialog` **不在**这里登记：Qt6 的 `FileDialog` 不是可视项（`QQuickAbstractDialog`），
 #: 按 objectName 走视觉树永远找不到它 —— 登记进去只会得到一条假失败。
 #: 它们的接线由"点导入/导出按钮会打开对话框"来验（人工比对清单里有这一条）。
@@ -567,8 +573,7 @@ check("最小化开关存在", minimize is not None)
 before_minimize = bool(FAKE_CONFIG.minimize_on_game_launch)
 click(minimize)
 REPORT["minimize_after_click"] = bool(minimize.property("checked"))
-check("点开关在草稿里生效", REPORT["minimize_after_click"] is not before_minimize,
-      str(REPORT["minimize_after_click"]))
+check("点开关在草稿里生效", REPORT["minimize_after_click"] is not before_minimize, str(REPORT["minimize_after_click"]))
 check("**没有**写盘（核心层 setter 一次没调）", FAKE_LAUNCHER.writes == [], str(FAKE_LAUNCHER.writes))
 check("**没有**存配置", FAKE_CONFIG.saves == saves_before, str(FAKE_CONFIG.saves))
 check("草稿变脏", bool(SETTINGS.property("dirty")))
@@ -592,9 +597,18 @@ check("计数为 2", int(SETTINGS.property("changeCount")) == 2, str(SETTINGS.pr
 
 goto("settings/theme")
 check("主题分区加载出来了", item("settingsThemeSection") is not None, "objectName=settingsThemeSection")
-record_names(["settingsThemeSection", "settingsThemeScroll", "settingsThemeCombo",
-              "settingsThemeImportButton", "settingsAccentField", "settingsAccentApplyButton",
-              "settingsAccentRandomButton", "settingsDynamicSwitch"])
+record_names(
+    [
+        "settingsThemeSection",
+        "settingsThemeScroll",
+        "settingsThemeCombo",
+        "settingsThemeImportButton",
+        "settingsAccentField",
+        "settingsAccentApplyButton",
+        "settingsAccentRandomButton",
+        "settingsDynamicSwitch",
+    ]
+)
 shot("settings_theme")
 accent_before = accent_color()
 theme_combo = item("settingsThemeCombo")
@@ -610,8 +624,11 @@ REPORT["accent_preview"] = accent_preview
 check("预览改了内存里的强调色", accent_preview != accent_before, f"{accent_before} → {accent_preview}")
 check("预览**没有**写进配置", FAKE_CONFIG.theme_name == "default", FAKE_CONFIG.theme_name)
 check("预览也没调核心层", FAKE_LAUNCHER.writes == [], str(FAKE_LAUNCHER.writes))
-check("主题变更进了草稿", SETTINGS.property("fields").get("theme_name") == "ocean",
-      str(SETTINGS.property("fields").get("theme_name")))
+check(
+    "主题变更进了草稿",
+    SETTINGS.property("fields").get("theme_name") == "ocean",
+    str(SETTINGS.property("fields").get("theme_name")),
+)
 
 # 强调色输入 + 应用（预览）
 accent_field = item("settingsAccentField")
@@ -623,16 +640,21 @@ click_named("settingsAccentApplyButton")
 QTest.qWait(80)
 REPORT["accent_manual"] = accent_color()
 check("自定义强调色当场预览", REPORT["accent_manual"].lower() == "#123456", REPORT["accent_manual"])
-check("非法输入会被拦下（校验函数返回非空）",
-      SETTINGS.validateAccent("#12") != "" and SETTINGS.validateAccent("#123456") == "",
-      SETTINGS.validateAccent("#12"))
+check(
+    "非法输入会被拦下（校验函数返回非空）",
+    SETTINGS.validateAccent("#12") != "" and SETTINGS.validateAccent("#123456") == "",
+    SETTINGS.validateAccent("#12"),
+)
 
 # 取消：丢弃草稿 + 还原预览
 click_named("settingsCancelButton")
 QTest.qWait(120)
 REPORT["accent_after_cancel"] = accent_color()
-check("取消后强调色还原成已保存值", REPORT["accent_after_cancel"] == accent_before,
-      f"{REPORT['accent_after_cancel']} vs {accent_before}")
+check(
+    "取消后强调色还原成已保存值",
+    REPORT["accent_after_cancel"] == accent_before,
+    f"{REPORT['accent_after_cancel']} vs {accent_before}",
+)
 check("取消后草稿清空", not bool(SETTINGS.property("dirty")))
 check("取消后仍未写盘", FAKE_LAUNCHER.writes == [], str(FAKE_LAUNCHER.writes))
 check("取消后未保存标记消失", not visible("settingsUnsavedTag"))
@@ -647,15 +669,20 @@ if theme_combo is not None:
     theme_combo.setProperty("currentIndex", 2)
     theme_combo.activated.emit(2)
 QTest.qWait(80)
-check("切分区回来改动还在（B1 整窗一份草稿）",
-      SETTINGS.property("fields").get("minimize_on_game_launch") is not before_minimize
-      and SETTINGS.property("fields").get("theme_name") == "forest",
-      json.dumps({k: SETTINGS.property("fields").get(k) for k in ("minimize_on_game_launch", "theme_name")},
-                 ensure_ascii=False))
+check(
+    "切分区回来改动还在（B1 整窗一份草稿）",
+    SETTINGS.property("fields").get("minimize_on_game_launch") is not before_minimize
+    and SETTINGS.property("fields").get("theme_name") == "forest",
+    json.dumps(
+        {k: SETTINGS.property("fields").get(k) for k in ("minimize_on_game_launch", "theme_name")}, ensure_ascii=False
+    ),
+)
 REPORT["changes_before_save"] = list(SETTINGS.property("changes"))
-check("改动清单是这两项",
-      sorted(SETTINGS.property("changes")) == ["minimize_on_game_launch", "theme_name"],
-      str(sorted(SETTINGS.property("changes"))))
+check(
+    "改动清单是这两项",
+    sorted(SETTINGS.property("changes")) == ["minimize_on_game_launch", "theme_name"],
+    str(sorted(SETTINGS.property("changes"))),
+)
 
 click_named("settingsSaveButton")
 QTest.qWait(150)
@@ -665,17 +692,22 @@ check("保存把改动写进核心层", sorted(write_keys) == ["minimize_on_game
 check("保存后草稿不再脏", not bool(SETTINGS.property("dirty")))
 check("保存时配置真的落盘了", FAKE_CONFIG.saves >= 2, str(FAKE_CONFIG.saves))
 REPORT["achievements"] = sorted(SETTINGS_SERVICE.fired_achievements())
-check("保存触发了主题成就（最小化那项没有成就）",
-      REPORT["achievements"] == ["personalize_theme_master"], str(REPORT["achievements"]))
+check(
+    "保存触发了主题成就（最小化那项没有成就）",
+    REPORT["achievements"] == ["personalize_theme_master"],
+    str(REPORT["achievements"]),
+)
 shot("settings_theme_saved")
 
 # 再点一次保存（没有改动）：不该重复触发成就
 achievements_before = sorted(SETTINGS_SERVICE.fired_achievements())
 SETTINGS.commitDraft()
 QTest.qWait(60)
-check("没改动时保存不会重复触发成就",
-      sorted(SETTINGS_SERVICE.fired_achievements()) == achievements_before,
-      str(sorted(SETTINGS_SERVICE.fired_achievements())))
+check(
+    "没改动时保存不会重复触发成就",
+    sorted(SETTINGS_SERVICE.fired_achievements()) == achievements_before,
+    str(sorted(SETTINGS_SERVICE.fired_achievements())),
+)
 
 # ══ 5. 语言热切换（M-Q2 的行为变更）═══════════════════════════
 
@@ -689,11 +721,13 @@ if language_combo is not None:
     language_combo.activated.emit(0)
 QTest.qWait(120)
 REPORT["language_preview"] = str(TR.property("language"))
-check("语言当场热切换（预览）", REPORT["language_preview"] != language_before,
-      f"{language_before} → {REPORT['language_preview']}")
+check(
+    "语言当场热切换（预览）",
+    REPORT["language_preview"] != language_before,
+    f"{language_before} → {REPORT['language_preview']}",
+)
 check("预览时配置没变", FAKE_CONFIG.language == "zh_CN", FAKE_CONFIG.language)
-check("切换后是 en_US（下拉按 code 排序的第一项）",
-      REPORT["language_preview"] == "en_US", REPORT["language_preview"])
+check("切换后是 en_US（下拉按 code 排序的第一项）", REPORT["language_preview"] == "en_US", REPORT["language_preview"])
 REPORT["section_title_en"] = text_of("settingsNavTitle")
 shot("settings_english")
 
@@ -713,17 +747,18 @@ check("有改动时登记守卫", NAV.guardedDomains() == ["settings"], str(NAV.
 route_before_leave = NAV.currentRoute
 NAV.push("home")
 QTest.qWait(120)
-check("跨域导航被挡下",
-      NAV.currentRoute == route_before_leave and NAV.property("pendingLeaveRoute") == "home",
-      f"{NAV.currentRoute} / {NAV.property('pendingLeaveRoute')}")
+check(
+    "跨域导航被挡下",
+    NAV.currentRoute == route_before_leave and NAV.property("pendingLeaveRoute") == "home",
+    f"{NAV.currentRoute} / {NAV.property('pendingLeaveRoute')}",
+)
 dialog = item("promptConfirmDialog")
 check("弹出了确认框", dialog is not None and dialog.objectName() == "promptConfirmDialog")
 shot("settings_unsaved_confirm")
 invoke(dialog, "cancel")
 QTest.qWait(120)
 check("选「取消」留在设置页", NAV.currentRoute == route_before_leave, NAV.currentRoute)
-check("选「取消」后没有任何待裁决导航",
-      NAV.property("pendingLeaveRoute") == "", NAV.property("pendingLeaveRoute"))
+check("选「取消」后没有任何待裁决导航", NAV.property("pendingLeaveRoute") == "", NAV.property("pendingLeaveRoute"))
 check("草稿还在（没有丢弃）", bool(SETTINGS.property("dirty")))
 NAV.push("home")
 QTest.qWait(150)
@@ -741,9 +776,19 @@ check("丢弃没有写盘", FAKE_LAUNCHER.writes == [], str(FAKE_LAUNCHER.writes
 
 goto("settings/java")
 check("Java 分区加载出来了", item("settingsJavaSection") is not None)
-record_names(["settingsJavaSection", "settingsJavaScroll", "settingsJavaModeCombo",
-              "settingsJavaCustomRow", "settingsJavaCustomField", "settingsJavaBrowseButton",
-              "settingsJavaScanRow", "settingsJavaScanRefresh", "settingsJavaScanState"])
+record_names(
+    [
+        "settingsJavaSection",
+        "settingsJavaScroll",
+        "settingsJavaModeCombo",
+        "settingsJavaCustomRow",
+        "settingsJavaCustomField",
+        "settingsJavaBrowseButton",
+        "settingsJavaScanRow",
+        "settingsJavaScanRefresh",
+        "settingsJavaScanState",
+    ]
+)
 java_combo = item("settingsJavaModeCombo")
 REPORT["java_modes"] = combo_labels(java_combo)
 check("Java 模式下拉 3 项", len(REPORT["java_modes"]) == 3, str(REPORT["java_modes"]))
@@ -761,11 +806,10 @@ check("选「从扫描列表中选择」显示扫描区", visible("settingsJavaS
 check("扫描区有状态文案", text_of("settingsJavaScanState") != "", text_of("settingsJavaScanState"))
 click_named("settingsJavaScanRefresh")
 QTest.qWait(200)
-debug("java_state_after_scan", {
-    "bridge": SETTINGS.describe(),
-    "tasks": TASKS.describe(),
-    "scanCalls": FAKE_LAUNCHER.scan_calls,
-})
+debug(
+    "java_state_after_scan",
+    {"bridge": SETTINGS.describe(), "tasks": TASKS.describe(), "scanCalls": FAKE_LAUNCHER.scan_calls},
+)
 found = wait_until(lambda: len(items_named("settingsJavaScanItem")) >= 2, timeout_ms=5000)
 REPORT["java_rows"] = len(items_named("settingsJavaScanItem"))
 check("扫描任务跑出两行（走真任务桥）", found and REPORT["java_rows"] == 2, str(REPORT["java_rows"]))
@@ -783,9 +827,18 @@ shot("settings_java")
 goto("settings/log")
 check("日志分区加载出来了", item("settingsLogSection") is not None)
 check("LogView 在位", item("settingsLogView") is not None)
-record_names(["settingsLogSection", "settingsLogLayout", "settingsLogStats",
-              "settingsLogClearButton", "settingsLogExportButton", "settingsLogFolderButton",
-              "settingsLogPath", "settingsLogView"])
+record_names(
+    [
+        "settingsLogSection",
+        "settingsLogLayout",
+        "settingsLogStats",
+        "settingsLogClearButton",
+        "settingsLogExportButton",
+        "settingsLogFolderButton",
+        "settingsLogPath",
+        "settingsLogView",
+    ]
+)
 before_lines = log_lines_in_view()
 marker = "[FMCL] settings-probe-log-line"
 logging.getLogger("logzero_default").info(marker)
@@ -793,8 +846,11 @@ QTest.qWait(200)
 after_lines = log_lines_in_view()
 REPORT["log_lines"] = [before_lines, after_lines]
 check("新日志行进到 LogView", after_lines > before_lines, f"{before_lines} → {after_lines}")
-check("日志行数有上限（5000）", int(item("settingsLogView").property("maxLines")) == 5000,
-      str(item("settingsLogView").property("maxLines")))
+check(
+    "日志行数有上限（5000）",
+    int(item("settingsLogView").property("maxLines")) == 5000,
+    str(item("settingsLogView").property("maxLines")),
+)
 shot("settings_log")
 
 export_target = str(TMP_DIR / "exported.log")
@@ -813,15 +869,19 @@ QTest.qWait(150)
 REPORT["log_lines_after_clear"] = log_lines_in_view()
 #: 清空之后**可能马上又有一行**：服务自己会记一条"日志缓冲已清空（N 行）"
 #: （旧界面的清空按钮同理 —— 那次操作本身也是一条日志）。所以判据是"掉到 1 行以内"。
-check("清空后行数归零（最多剩清空动作自己那一行）",
-      REPORT["log_lines_after_clear"] <= 1, str(REPORT["log_lines_after_clear"]))
+check(
+    "清空后行数归零（最多剩清空动作自己那一行）",
+    REPORT["log_lines_after_clear"] <= 1,
+    str(REPORT["log_lines_after_clear"]),
+)
 
 # ══ 9. 关于分区（A-08 / J-01 ~ J-03）══════════════════════════
 
 goto("settings/about")
 check("关于分区加载出来了", item("settingsAboutSection") is not None)
-record_names(["settingsAboutSection", "settingsAboutScroll", "settingsAboutInfo",
-              "settingsAboutDonate", "settingsAboutTerms"])
+record_names(
+    ["settingsAboutSection", "settingsAboutScroll", "settingsAboutInfo", "settingsAboutDonate", "settingsAboutTerms"]
+)
 REPORT["about_info_rows"] = len(items_named("settingsAboutInfoRow"))
 check("版本信息 4 行（QML 侧真的画了 4 行）", REPORT["about_info_rows"] == 4, str(REPORT["about_info_rows"]))
 acks = items_named("settingsAboutAck")
@@ -837,15 +897,13 @@ shot("settings_about")
 # 点第一个鸣谢项目的「地址」：打开外链的实现要收到那一行的 url
 # （用信号而不是鼠标：这一行在滚动视图的可视区之外，点不到 —— 那不是缺陷）
 URLS.clear()
-address_buttons = [node for node in _matches("fmButton")
-                   if str(node.property("text")) == "地址"]
+address_buttons = [node for node in _matches("fmButton") if str(node.property("text")) == "地址"]
 check("鸣谢行有「地址」按钮", bool(address_buttons), str(len(address_buttons)))
 if address_buttons:
     address_buttons[0].clicked.emit()
 QTest.qWait(80)
 REPORT["opened_urls"] = list(URLS)
-check("外链打开了第一条鸣谢的 url",
-      URLS[:1] == ["https://github.com/PCL-community/PCL-CE"], str(URLS))
+check("外链打开了第一条鸣谢的 url", URLS[:1] == ["https://github.com/PCL-community/PCL-CE"], str(URLS))
 
 # ══ 10. 分区六~八（3.5 账户、3.21 净读登录、3.27 插件）══
 #
@@ -854,45 +912,45 @@ check("外链打开了第一条鸣谢的 url",
 
 goto("settings/account")
 _account_placeholder = item("settingsPlaceholder")
-check("账户分区不再是占位（3.5 已交付）", _account_placeholder is None,
-      "settingsPlaceholder 还在 —— 分区可能没接上")
+check("账户分区不再是占位（3.5 已交付）", _account_placeholder is None, "settingsPlaceholder 还在 —— 分区可能没接上")
 check("账户分区的标题在树里", item("accountTitle") is not None, "accountTitle")
 check("账户分区的动作条在树里", item("accountActionRow") is not None, "accountActionRow")
 check("账户分区的账号列表在树里", item("accountListView") is not None, "accountListView")
 
 goto("settings/ai")
-check("AI 分区不再是占位（3.21 已交付）", item("settingsPlaceholder") is None,
-      "settingsPlaceholder 还在 —— AI 分区可能没接上")
-check("AI 分区显示净读登录区块", item("settingsJingduSection") is not None,
-      "settingsJingduSection")
+check(
+    "AI 分区不再是占位（3.21 已交付）",
+    item("settingsPlaceholder") is None,
+    "settingsPlaceholder 还在 —— AI 分区可能没接上",
+)
+check("AI 分区显示净读登录区块", item("settingsJingduSection") is not None, "settingsJingduSection")
 click(item("fmTabBarItem-account"))
 QTest.qWait(120)
-check("净读用户名输入框在树里", item("jingduUsernameField") is not None,
-      "jingduUsernameField")
-check("净读密码输入框在树里", item("jingduPasswordField") is not None,
-      "jingduPasswordField")
-check("净读登录按钮在树里", item("jingduLoginButton") is not None,
-      "jingduLoginButton")
+check("净读用户名输入框在树里", item("jingduUsernameField") is not None, "jingduUsernameField")
+check("净读密码输入框在树里", item("jingduPasswordField") is not None, "jingduPasswordField")
+check("净读登录按钮在树里", item("jingduLoginButton") is not None, "jingduLoginButton")
 shot("settings_ai_jingdu")
 
 goto("settings/plugin")
 _placeholder = item("settingsPlaceholder")
 REPORT["placeholder_titles"] = []
 REPORT["placeholder_hints"] = []
-check("插件分区不再是占位（3.27 已交付）", _placeholder is None,
-      "settingsPlaceholder 还在 —— 插件分区可能没接上")
+check("插件分区不再是占位（3.27 已交付）", _placeholder is None, "settingsPlaceholder 还在 —— 插件分区可能没接上")
 check("插件分区在树里", item("settingsPluginSection") is not None, "settingsPluginSection")
 _section_title = item("pluginSectionTitle")
-check("插件分区标题在树里",
-      _section_title is not None and bool(str(_section_title.property("text"))),
-      "" if _section_title is None else str(_section_title.property("text")))
+check(
+    "插件分区标题在树里",
+    _section_title is not None and bool(str(_section_title.property("text"))),
+    "" if _section_title is None else str(_section_title.property("text")),
+)
 _section_desc = item("pluginSectionDesc")
-check("插件分区说明在树里",
-      _section_desc is not None and bool(str(_section_desc.property("text"))),
-      "" if _section_desc is None else str(_section_desc.property("text")))
+check(
+    "插件分区说明在树里",
+    _section_desc is not None and bool(str(_section_desc.property("text"))),
+    "" if _section_desc is None else str(_section_desc.property("text")),
+)
 check("插件概况卡在树里", item("pluginSummaryCard") is not None, "pluginSummaryCard")
-check("打开管理器按钮在树里", item("pluginOpenManagerButton") is not None,
-      "pluginOpenManagerButton")
+check("打开管理器按钮在树里", item("pluginOpenManagerButton") is not None, "pluginOpenManagerButton")
 shot("settings_plugin")
 
 # ══ 11. 保存并重启（M-24 / B5）════════════════════════════════
@@ -905,19 +963,28 @@ click(item("settingsMinimizeSwitch"))  # 造一个待保存的改动（启动器
 QTest.qWait(80)
 check("待保存改动已就位", bool(SETTINGS.property("dirty")))
 _save_restart = item("settingsSaveRestartButton")
-debug("save_restart_button", None if _save_restart is None else {
-    "visible": bool(_save_restart.property("visible")),
-    "enabled": bool(_save_restart.property("enabled")),
-    "text": str(_save_restart.property("text")),
-})
+debug(
+    "save_restart_button",
+    (
+        None
+        if _save_restart is None
+        else {
+            "visible": bool(_save_restart.property("visible")),
+            "enabled": bool(_save_restart.property("enabled")),
+            "text": str(_save_restart.property("text")),
+        }
+    ),
+)
 click_named("settingsSaveRestartButton")
 QTest.qWait(250)
 debug("writes_after_restart", [list(row) for row in FAKE_LAUNCHER.writes])
 REPORT["spawned"] = [list(row) for row in SPAWNED]
 _restart_keys = sorted(row[0] for row in FAKE_LAUNCHER.writes)
-check("保存并重启：先落盘（整窗草稿一次提交）",
-      _restart_keys == ["java_custom_path", "java_mode", "minimize_on_game_launch"],
-      str(_restart_keys))
+check(
+    "保存并重启：先落盘（整窗草稿一次提交）",
+    _restart_keys == ["java_custom_path", "java_mode", "minimize_on_game_launch"],
+    str(_restart_keys),
+)
 check("保存并重启：拉起了新进程", len(SPAWNED) == 1, str(SPAWNED))
 check("新进程命令行非空", bool(SPAWNED and SPAWNED[0]), str(SPAWNED))
 check("保存并重启后草稿清空", not bool(SETTINGS.property("dirty")))
@@ -926,9 +993,9 @@ check("保存并重启后草稿清空", not bool(SETTINGS.property("dirty")))
 
 messages = [str(text) for text in getattr(SINK, "messages", [])]
 errors = [
-    text for text in messages
-    if any(marker in text for marker in QML_ERROR_MARKERS)
-    and not any(benign in text for benign in BENIGN_MARKERS)
+    text
+    for text in messages
+    if any(marker in text for marker in QML_ERROR_MARKERS) and not any(benign in text for benign in BENIGN_MARKERS)
 ]
 REPORT["qml_message_count"] = len(messages)
 REPORT["qml_errors"] = errors[:10]
@@ -944,6 +1011,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-

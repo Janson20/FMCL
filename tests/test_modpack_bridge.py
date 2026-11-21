@@ -24,13 +24,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 
-from app.bridges.modpack_bridge import (  # noqa: E402
-    PAGE_SIZE,
-    STATE_READY,
-    VIEW_RESULTS,
-    VIEW_VERSIONS,
-    ModpackBridge,
-)
+from app.bridges.modpack_bridge import PAGE_SIZE, STATE_READY, VIEW_RESULTS, VIEW_VERSIONS, ModpackBridge  # noqa: E402
 from app.tasks import TaskRunner  # noqa: E402
 from services import i18n_service
 from services import modpack_service as svc  # noqa: E402
@@ -49,6 +43,7 @@ def _chinese_locale() -> Any:
     i18n_service._translations.clear()
     i18n_service._translations.update(saved)
     i18n_service._current_language = saved_lang
+
 
 PACK_INFO = {
     "format": "mrpack",
@@ -131,24 +126,13 @@ class FakeService:
 
     def call_install_entry(self, callbacks, path, optional_files, pack_format="mrpack", instance_name=None):
         self.install_calls.append(
-            {
-                "path": path,
-                "optional": list(optional_files),
-                "format": pack_format,
-                "instance": instance_name,
-            }
+            {"path": path, "optional": list(optional_files), "format": pack_format, "instance": instance_name}
         )
-        return callbacks["install_modpack"](
-            path, optional_file_ids=optional_files or None, instance_name=instance_name
-        )
+        return callbacks["install_modpack"](path, optional_file_ids=optional_files or None, instance_name=instance_name)
 
     def call_server_install_entry(self, callbacks, path, optional_files, server_name):
-        self.server_calls.append(
-            {"path": path, "optional": list(optional_files), "server_name": server_name}
-        )
-        return callbacks["install_mrpack_server"](
-            path, optional_files=optional_files, server_name=server_name
-        )
+        self.server_calls.append({"path": path, "optional": list(optional_files), "server_name": server_name})
+        return callbacks["install_mrpack_server"](path, optional_files=optional_files, server_name=server_name)
 
     def download_modpack_version(self, project_id, version_data, status_callback=None):
         self.download_calls.append((project_id, version_data.get("id")))
@@ -301,12 +285,7 @@ def test_client_install_passes_optional_files_and_name(harness: Any) -> None:
     assert bridge.busy is True
     assert pump(lambda: bridge.installState == "done", 8.0)
     assert harness.service.install_calls == [
-        {
-            "path": str(harness.pack),
-            "optional": ["config/a.zip"],
-            "format": "mrpack",
-            "instance": "My Pack",
-        }
+        {"path": str(harness.pack), "optional": ["config/a.zip"], "format": "mrpack", "instance": "My Pack"}
     ]
     assert harness.launcher.client_calls == [(str(harness.pack), ["config/a.zip"], "My Pack")]
     assert bridge.resultLevel == "success"
@@ -364,9 +343,7 @@ def test_server_install_uses_server_entry_and_name(harness: Any) -> None:
     bridge.setServerName("my-server")
     bridge.install()
     assert pump(lambda: bridge.installState == "done", 8.0)
-    assert harness.service.server_calls == [
-        {"path": str(harness.pack), "optional": [], "server_name": "my-server"}
-    ]
+    assert harness.service.server_calls == [{"path": str(harness.pack), "optional": [], "server_name": "my-server"}]
     assert harness.finished == [("server", True, "my-server")]
     assert "server_modpack_server" in harness.service.achievements
 

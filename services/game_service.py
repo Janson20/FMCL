@@ -89,14 +89,7 @@ STATE_RUNNING = "running"  # 窗口已出现
 STATE_EXITED = "exited"
 STATE_CRASHED = "crashed"
 
-ALL_STATES: Tuple[str, ...] = (
-    STATE_IDLE,
-    STATE_LAUNCHING,
-    STATE_WAITING,
-    STATE_RUNNING,
-    STATE_EXITED,
-    STATE_CRASHED,
-)
+ALL_STATES: Tuple[str, ...] = (STATE_IDLE, STATE_LAUNCHING, STATE_WAITING, STATE_RUNNING, STATE_EXITED, STATE_CRASHED)
 
 
 class GameService(Service):
@@ -106,11 +99,7 @@ class GameService(Service):
     label = "游戏进程与启动"
 
     def __init__(
-        self,
-        context: Any = None,
-        *,
-        launcher: Any = None,
-        clock: Optional[Callable[[], float]] = None,
+        self, context: Any = None, *, launcher: Any = None, clock: Optional[Callable[[], float]] = None
     ) -> None:
         """
         Args:
@@ -300,9 +289,7 @@ class GameService(Service):
 
     def _spawn_watchers(self) -> None:
         """B-06 + B-07：两个后台监控线程（窗口出现、进程退出）。"""
-        self._stdout_thread = threading.Thread(
-            target=self._watch_stdout, name="game-watch-stdout", daemon=True
-        )
+        self._stdout_thread = threading.Thread(target=self._watch_stdout, name="game-watch-stdout", daemon=True)
         self._exit_thread = threading.Thread(target=self._watch_exit, name="game-watch-exit", daemon=True)
         self._stdout_thread.start()
         self._exit_thread.start()
@@ -350,9 +337,7 @@ class GameService(Service):
         # 传 since 只会保留本次启动后新写的报告 / hs_err；旧报告不会被误认。
         crash_files = {} if killed else self.collect_crash_info(since=started_at)
         has_artifact = any(crash_files.get(key) for key in CRASH_ARTIFACT_KEYS)
-        crashed = (not killed) and (
-            exit_code != 0 or (started_at is not None and has_artifact)
-        )
+        crashed = (not killed) and (exit_code != 0 or (started_at is not None and has_artifact))
         if not crashed:
             crash_files = {}
         self._set_state(STATE_CRASHED if crashed else STATE_EXITED)
@@ -497,6 +482,7 @@ class GameService(Service):
                 return path.stat().st_mtime >= float(since) - tolerance
             except OSError:
                 return False
+
         try:
             launcher = self._resolve_launcher()
             mc_dir = Path(launcher.get_minecraft_dir()) if launcher is not None else None
@@ -529,9 +515,7 @@ class GameService(Service):
                 if crash_dir.exists():
                     reports = [
                         item
-                        for item in sorted(
-                            crash_dir.glob("crash-*.txt"), key=lambda f: f.stat().st_mtime, reverse=True
-                        )
+                        for item in sorted(crash_dir.glob("crash-*.txt"), key=lambda f: f.stat().st_mtime, reverse=True)
                         if _fresh(item)
                     ]
                     if reports:
@@ -539,9 +523,7 @@ class GameService(Service):
                         files.setdefault("crash_report_list", [str(f) for f in reports[:CRASH_REPORT_LIMIT]])
                 hs_err = [
                     item
-                    for item in sorted(
-                        game_dir.glob("hs_err_pid*.log"), key=lambda f: f.stat().st_mtime, reverse=True
-                    )
+                    for item in sorted(game_dir.glob("hs_err_pid*.log"), key=lambda f: f.stat().st_mtime, reverse=True)
                     if _fresh(item)
                 ]
                 if hs_err:
@@ -560,8 +542,12 @@ class GameService(Service):
                 return
         except Exception:  # noqa: BLE001 - 读配置失败按"不备份"处理（旧实现同）
             return
-        self.tasks.submit(self.auto_backup_sync, trigger, name=f"game.autobackup.{trigger}",
-                          on_error=lambda e: self.log.warning("自动备份任务失败: %s", e))
+        self.tasks.submit(
+            self.auto_backup_sync,
+            trigger,
+            name=f"game.autobackup.{trigger}",
+            on_error=lambda e: self.log.warning("自动备份任务失败: %s", e),
+        )
 
     def auto_backup_sync(self, trigger: str) -> Optional[Tuple[str, str]]:
         """真正做自动备份（工作线程）。返回 ``(世界名, 消息)``；无事可做返回 None。"""

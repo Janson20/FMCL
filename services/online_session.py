@@ -33,14 +33,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from services.online_service import (
-    EASYTIER_VERSION,
-    LOOPBACK,
-    EasyTierManager,
-    LobbyInfo,
-    LobbyState,
-    OnlineService,
-)
+from services.online_service import EASYTIER_VERSION, LOOPBACK, EasyTierManager, LobbyInfo, LobbyState, OnlineService
 
 logger = logging.getLogger(__name__)
 
@@ -295,12 +288,7 @@ class OnlineSession:
     @property
     def can_create(self) -> bool:
         with self._lock:
-            return (
-                self._platform_supported
-                and not self._closing
-                and not self._busy
-                and self._lobby is None
-            )
+            return self._platform_supported and not self._closing and not self._busy and self._lobby is None
 
     @property
     def can_join(self) -> bool:
@@ -366,11 +354,7 @@ class OnlineSession:
             return False
 
     def _spawn(
-        self,
-        name: str,
-        work: Callable[[], Any],
-        on_done: Callable[[Any], None],
-        on_error: Callable[[Any], None],
+        self, name: str, work: Callable[[], Any], on_done: Callable[[Any], None], on_error: Callable[[Any], None]
     ) -> None:
         def run() -> None:
             try:
@@ -526,11 +510,7 @@ class OnlineSession:
         self._log_key("online_env_setup_start")
 
         def work() -> bool:
-            return bool(
-                manager.download(
-                    on_progress=lambda message: self._log(f"[FMCL] {message}")
-                )
-            )
+            return bool(manager.download(on_progress=lambda message: self._log(f"[FMCL] {message}")))
 
         def done(ok: bool) -> None:
             self._finish_install(generation, ok, "")
@@ -645,7 +625,6 @@ class OnlineSession:
                 logger.debug("停止局域网监听器失败: %s", e)
         self._changed("worlds")
 
-
     # ─── 大厅：创建 / 加入 ──────────────────────────────────
 
     def _set_lobby_state(self, new_state: LobbyState) -> None:
@@ -716,12 +695,7 @@ class OnlineSession:
             self._finish_create(generation, lobby, port, launched)
 
         def error(exc: Any) -> None:
-            self._fail_lobby(
-                generation,
-                "online_create_failed",
-                exc,
-                notice_key="notify_room_create_failed",
-            )
+            self._fail_lobby(generation, "online_create_failed", exc, notice_key="notify_room_create_failed")
 
         self._spawn("create", work, done, error)
 
@@ -771,9 +745,7 @@ class OnlineSession:
         self._changed("lobby")
         self._start_member_poll(generation)
         with self._lock:
-            self._ready_timer = self._schedule(
-                5.0, lambda: self._host_network_ready(generation), generation
-            )
+            self._ready_timer = self._schedule(5.0, lambda: self._host_network_ready(generation), generation)
 
     def join_lobby(self, code_text: str) -> None:
         if self._closing or not self._platform_supported:
@@ -827,12 +799,7 @@ class OnlineSession:
             self._finish_join(generation, joined, launched)
 
         def error(exc: Any) -> None:
-            self._fail_lobby(
-                generation,
-                "online_join_failed",
-                exc,
-                notice_key="notify_room_join_failed",
-            )
+            self._fail_lobby(generation, "online_join_failed", exc, notice_key="notify_room_join_failed")
 
         self._spawn("join", work, done, error)
 
@@ -868,9 +835,7 @@ class OnlineSession:
         self._notice("notify_room_joined", "success", lobby.full_code)
         self._changed("lobby")
         with self._lock:
-            self._guest_timer = self._schedule(
-                3.0, lambda: self._setup_guest(generation), generation
-            )
+            self._guest_timer = self._schedule(3.0, lambda: self._setup_guest(generation), generation)
 
     def _fail_lobby(self, generation: int, key: str, exc: Any, *, notice_key: str) -> None:
         if not self._guard(generation):
@@ -880,7 +845,6 @@ class OnlineSession:
         self._status(key, "error", error=detail)
         self._notice(notice_key, "error", detail[:50])
         self._reset_lobby()
-
 
     # ─── 客机建连 ───────────────────────────────────────────
 
@@ -910,17 +874,11 @@ class OnlineSession:
             if scf_local is None:
                 return None
             client = self._service.create_scaffolding_client(
-                "127.0.0.1",
-                scf_local,
-                self._display_name(),
-                self._service.machine_id(),
-                self._service.vendor(),
+                "127.0.0.1", scf_local, self._display_name(), self._service.machine_id(), self._service.vendor()
             )
             if not client.connect():
                 return None
-            client.on_player_list_changed = lambda profiles: self._on_members_changed(
-                generation, profiles
-            )
+            client.on_player_list_changed = lambda profiles: self._on_members_changed(generation, profiles)
             client.on_server_shutdown = lambda: self._on_server_shutdown(generation)
             mc_port = client.get_server_port()
             if mc_port is None or mc_port <= 0:
@@ -952,9 +910,7 @@ class OnlineSession:
                 return
             detail = str(exc)
             self._log_key("online_forward_failed_detail", error=detail)
-            self._set_lobby_status(
-                "online_forward_failed_detail", "error", error=detail
-            )
+            self._set_lobby_status("online_forward_failed_detail", "error", error=detail)
 
         self._spawn("guest", work, done, error)
 
@@ -1074,9 +1030,7 @@ class OnlineSession:
         self._stop_member_poll()
         self._refresh_members()
         with self._lock:
-            self._member_timer = self._schedule(
-                5.0, lambda: self._poll_members(generation), generation
-            )
+            self._member_timer = self._schedule(5.0, lambda: self._poll_members(generation), generation)
 
     def _poll_members(self, generation: int) -> None:
         if not self._guard(generation):
@@ -1100,9 +1054,7 @@ class OnlineSession:
                 return
         self._refresh_members()
         with self._lock:
-            self._member_timer = self._schedule(
-                5.0, lambda: self._poll_members(generation), generation
-            )
+            self._member_timer = self._schedule(5.0, lambda: self._poll_members(generation), generation)
 
     def _stop_member_poll(self) -> None:
         with self._lock:
@@ -1199,12 +1151,8 @@ class OnlineSession:
             self._lobby_status_key = ""
             self._lobby_status_params = {}
             self._lobby_status_level = "info"
-            self._lobby_state = self._service.lobby_state_transition(
-                self._lobby_state, LobbyState.LEAVING
-            )
-            self._lobby_state = self._service.lobby_state_transition(
-                self._lobby_state, LobbyState.IDLE
-            )
+            self._lobby_state = self._service.lobby_state_transition(self._lobby_state, LobbyState.LEAVING)
+            self._lobby_state = self._service.lobby_state_transition(self._lobby_state, LobbyState.IDLE)
         self._changed("lobby")
         self._changed("members")
 
@@ -1253,10 +1201,7 @@ class OnlineSession:
                 manager.remove_stale_versions(targets)
             except Exception as e:  # noqa: BLE001 - 清理失败只影响这几个目录
                 logger.warning("删除 EasyTier 旧版本目录失败: %s", e)
-            failures = {
-                str(path): reason
-                for path, reason in (getattr(manager, "last_remove_failures", []) or [])
-            }
+            failures = {str(path): reason for path, reason in (getattr(manager, "last_remove_failures", []) or [])}
             for item in paths:
                 path = Path(item)
                 reason = failures.get(str(path))

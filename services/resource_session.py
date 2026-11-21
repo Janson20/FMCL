@@ -130,11 +130,7 @@ def installed_version_ids(launcher: Any = None, config: Any = None) -> List[str]
         return []
 
 
-def resolve_version_id(
-    requested: str,
-    available: Sequence[str],
-    last_launched: str = "",
-) -> str:
+def resolve_version_id(requested: str, available: Sequence[str], last_launched: str = "") -> str:
     """决定"这一屏看哪个版本"（纯函数，便于单测）。
 
     顺序：**路由参数（若在已安装列表里）→ 最近使用版本（若在列表里）→ 列表第一个**。
@@ -381,9 +377,7 @@ class ResourceSession:
             if candidate is not None:
                 if candidate.is_dir():
                     return candidate
-                _log().warning(
-                    "回调给的 .minecraft 不存在（%s），改用配置里的目录", candidate
-                )
+                _log().warning("回调给的 .minecraft 不存在（%s），改用配置里的目录", candidate)
         if self._config is not None:
             try:
                 return Path(os.path.abspath(str(self._config.minecraft_dir)))
@@ -556,9 +550,7 @@ class ResourceSession:
 
     def _load_mods_sync(self, ctx: Any, mods_dir: Path) -> List[Dict[str, Any]]:
         results = self._service.extract_mods_metadata(
-            mods_dir,
-            status_callback=lambda done, total: ctx.progress(done, total, ""),
-            cancel_event=ctx.cancel_event,
+            mods_dir, status_callback=lambda done, total: ctx.progress(done, total, ""), cancel_event=ctx.cancel_event
         )
         return list(results or [])
 
@@ -611,7 +603,7 @@ class ResourceSession:
         return thumbnail_candidates(self._items, self._tab)
 
     def bump_thumbnail_generation(self) -> int:
-        """"重新加载"一次就换代（D-92）：晚到的回调不再抬高新一轮的计数。"""
+        """ "重新加载"一次就换代（D-92）：晚到的回调不再抬高新一轮的计数。"""
         self._thumb_generation += 1
         return self._thumb_generation
 
@@ -779,14 +771,16 @@ class ResourceSession:
             "state": self._state,
             "error": self._error,
             "status_key": status_key,
-            "status_params": {
-                "count": self._total,
-                "page": self._page,
-                "total_pages": self._pages,
-                "label_key": resource_label_key(self._tab),
-            }
-            if status_key
-            else {},
+            "status_params": (
+                {
+                    "count": self._total,
+                    "page": self._page,
+                    "total_pages": self._pages,
+                    "label_key": resource_label_key(self._tab),
+                }
+                if status_key
+                else {}
+            ),
         }
 
     def _empty(self, status_key: str, params: Dict[str, Any]) -> dict:

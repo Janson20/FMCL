@@ -44,8 +44,7 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from . import loudness_decode as decode_ops
 from .loudness import db_to_ratio, describe_gain
-from .loudness_store import (METHOD_DECODE, METHOD_OFFSET, METHOD_TAG, LoudnessStore,
-                            Measurement, gain_db_for)
+from .loudness_store import METHOD_DECODE, METHOD_OFFSET, METHOD_TAG, LoudnessStore, Measurement, gain_db_for
 from ..config import Config
 
 logger = logging.getLogger(__name__)
@@ -61,8 +60,8 @@ class _Job:
     """一条待分析的任务。"""
 
     uid: str
-    track: Any                      # app.core.models.Track
-    target: str = ""                # 已解析的播放地址（本地曲目就是文件路径）
+    track: Any  # app.core.models.Track
+    target: str = ""  # 已解析的播放地址（本地曲目就是文件路径）
     is_local: bool = False
     source: str = ""
     focus: bool = False
@@ -83,8 +82,7 @@ class LoudnessService(QObject):
     #: 缓存统计变化（设置页刷新用）
     changed = Signal()
 
-    def __init__(self, config: Config, store: Optional[LoudnessStore] = None,
-                 parent=None) -> None:
+    def __init__(self, config: Config, store: Optional[LoudnessStore] = None, parent=None) -> None:
         super().__init__(parent)
         self._config = config
         self._store = store if store is not None else LoudnessStore()
@@ -97,10 +95,10 @@ class LoudnessService(QObject):
         # 当前解码
         self._decoder = None
         self._meter = None
-        self._complete = False          # 是否解到了文件末尾（区分「前一段」）
+        self._complete = False  # 是否解到了文件末尾（区分「前一段」）
         self._limit_hit = False
         self._decode_error = ""
-        self._drained = True            # 是否已经把当前可读缓冲区抽干
+        self._drained = True  # 是否已经把当前可读缓冲区抽干
         self._fallback_tried = False
         self._temp_file = ""
 
@@ -202,11 +200,14 @@ class LoudnessService(QObject):
         uid = str(getattr(track, "uid", "") or "")
         item = self._store.get(uid, retry_failed=False)
         if item is not None and item.ok:
-            method = {METHOD_DECODE: "实测", METHOD_TAG: "标签",
-                      METHOD_OFFSET: "音源估计"}.get(item.method, item.method)
+            method = {METHOD_DECODE: "实测", METHOD_TAG: "标签", METHOD_OFFSET: "音源估计"}.get(
+                item.method, item.method
+            )
             span = "全曲" if not item.partial else f"前 {item.seconds:.0f} 秒"
-            return (f"{describe_gain(gain_db_for(item, **self.gain_options()))}"
-                    f"（{method} · 响度 {item.loudness_lufs:.1f} LUFS · {span}）")
+            return (
+                f"{describe_gain(gain_db_for(item, **self.gain_options()))}"
+                f"（{method} · 响度 {item.loudness_lufs:.1f} LUFS · {span}）"
+            )
         if item is not None and bool(self._opt("source_offset", True)):
             offset = self._store.source_offset_db(str(getattr(track, "source", "") or ""))
             if offset:
@@ -222,8 +223,7 @@ class LoudnessService(QObject):
 
     # ── 排队 ────────────────────────────────────────────────
 
-    def request(self, track: Any, *, target: str = "", is_local: bool = False,
-                focus: bool = False) -> bool:
+    def request(self, track: Any, *, target: str = "", is_local: bool = False, focus: bool = False) -> bool:
         """排入一次分析；返回是否真的排上了（已测过 / 关掉功能时返回 False）。"""
         if track is None or not self.enabled:
             return False
@@ -231,7 +231,7 @@ class LoudnessService(QObject):
         if not uid:
             return False
         if self._store.get(uid) is not None:
-            return False                     # 已有有效测量值（含未过期的失败）
+            return False  # 已有有效测量值（含未过期的失败）
 
         job = _Job(
             uid=uid,
@@ -280,7 +280,7 @@ class LoudnessService(QObject):
         active = self._active
         if active is not None and active.uid != uid:
             active.aborted = True
-            self._stop_decoder()             # 立刻放手，接着排新任务
+            self._stop_decoder()  # 立刻放手，接着排新任务
             self._active = None
             self._pump()
 
@@ -316,17 +316,19 @@ class LoudnessService(QObject):
             tags = decode_ops.read_replaygain_tags(path)
             if tags is not None:
                 gain, peak = tags
-                self._finish_job(Measurement(
-                    uid=job.uid,
-                    loudness_lufs=REPLAYGAIN_REFERENCE_LUFS - float(gain),
-                    peak=float(peak),
-                    seconds=0.0,
-                    partial=False,
-                    source=job.source or "local",
-                    method=METHOD_TAG,
-                    ok=True,
-                    at=time.time(),
-                ))
+                self._finish_job(
+                    Measurement(
+                        uid=job.uid,
+                        loudness_lufs=REPLAYGAIN_REFERENCE_LUFS - float(gain),
+                        peak=float(peak),
+                        seconds=0.0,
+                        partial=False,
+                        source=job.source or "local",
+                        method=METHOD_TAG,
+                        ok=True,
+                        at=time.time(),
+                    )
+                )
                 return
 
         # ② 定目标：本地文件直接用文件，在线曲目用播放引擎给过来的地址
@@ -363,7 +365,7 @@ class LoudnessService(QObject):
     @Slot()
     def _on_buffer_ready(self) -> None:
         if not self._drained:
-            return                       # 已经排了让出，等那一轮把队列抽干
+            return  # 已经排了让出，等那一轮把队列抽干
         self._drain()
 
     def _drain(self) -> None:
@@ -382,8 +384,7 @@ class LoudnessService(QObject):
 
         limit = max(0.0, float(self._opt("analysis_seconds", 0) or 0))
         budget_end = time.perf_counter() + float(
-            self._opt("slice_seconds", decode_ops.DEFAULT_SLICE_SECONDS) or
-            decode_ops.DEFAULT_SLICE_SECONDS
+            self._opt("slice_seconds", decode_ops.DEFAULT_SLICE_SECONDS) or decode_ops.DEFAULT_SLICE_SECONDS
         )
         while True:
             try:
@@ -461,18 +462,20 @@ class LoudnessService(QObject):
             self._finish_job(Measurement.failure(job.uid, source=job.source))
             return
 
-        self._finish_job(Measurement.from_result(
-            job.uid, result,
-            source=job.source,
-            # 配了时长上限、或没解到末尾（截断的下载）都算「只分析了前一段」
-            partial=bool(self._limit_hit or not self._complete),
-            method=METHOD_DECODE,
-        ))
+        self._finish_job(
+            Measurement.from_result(
+                job.uid,
+                result,
+                source=job.source,
+                # 配了时长上限、或没解到末尾（截断的下载）都算「只分析了前一段」
+                partial=bool(self._limit_hit or not self._complete),
+                method=METHOD_DECODE,
+            )
+        )
 
     def _start_fallback_download(self, job: _Job) -> None:
         """在线地址直连解不开 → 带音源请求头下一段再分析（普通线程，只跑 requests）。"""
-        logger.info("直连解码失败（%s），改用下载后分析: %s",
-                    self._decode_error or "未知原因", job.uid)
+        logger.info("直连解码失败（%s），改用下载后分析: %s", self._decode_error or "未知原因", job.uid)
         target = job.target
         source = job.source
 

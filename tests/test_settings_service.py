@@ -231,10 +231,18 @@ def engine(tmp_path: Path) -> ThemeEngine:
     from services.palette import COLORS
 
     pristine = {
-        "bg_dark": "#1a1a2e", "bg_medium": "#16213e", "bg_light": "#0f3460",
-        "accent": "#e94560", "accent_hover": "#ff6b81", "success": "#2ecc71",
-        "warning": "#f39c12", "error": "#e74c3c", "text_primary": "#ffffff",
-        "text_secondary": "#a0a0b0", "card_bg": "#1e2a4a", "card_border": "#2d3a5c",
+        "bg_dark": "#1a1a2e",
+        "bg_medium": "#16213e",
+        "bg_light": "#0f3460",
+        "accent": "#e94560",
+        "accent_hover": "#ff6b81",
+        "success": "#2ecc71",
+        "warning": "#f39c12",
+        "error": "#e74c3c",
+        "text_primary": "#ffffff",
+        "text_secondary": "#a0a0b0",
+        "card_bg": "#1e2a4a",
+        "card_border": "#2d3a5c",
     }
     COLORS.clear()
     COLORS.update(pristine)
@@ -261,9 +269,7 @@ def world(tmp_path: Path, engine: ThemeEngine, monkeypatch: pytest.MonkeyPatch) 
         request_quit=lambda: quit_calls.append(True),
         opener=lambda path: opened.append(str(path)),
     )
-    monkeypatch.setattr(
-        SettingsService, "_achievement_engine", staticmethod(lambda: achievements)
-    )
+    monkeypatch.setattr(SettingsService, "_achievement_engine", staticmethod(lambda: achievements))
     return {
         "service": service,
         "config": config,
@@ -313,7 +319,7 @@ class TestPureHelpers:
     def test_java_row_title_matches_the_legacy_fstring(self) -> None:
         """旧实现：`f"Java {major} ({kind}) - {version_str} [{arch}]"`。"""
         assert java_row_title(JAVA_ROW) == "Java 21 (JDK) - 21.0.1 [x64]"
-        assert java_row_title({**JAVA_ROW, "is_jre": True}) .startswith("Java 21 (JRE)")
+        assert java_row_title({**JAVA_ROW, "is_jre": True}).startswith("Java 21 (JRE)")
 
     def test_java_row_view_carries_the_value_to_write(self) -> None:
         view = java_row_view(JAVA_ROW)
@@ -394,10 +400,10 @@ class TestDraft:
         """
         service = world["service"]
         service.begin_draft()
-        service.set_draft("mirror_enabled", False)      # 用户改了这个
-        world["launcher"].set_language("en_US")          # 别处改了语言（地球）
+        service.set_draft("mirror_enabled", False)  # 用户改了这个
+        world["launcher"].set_language("en_US")  # 别处改了语言（地球）
         world["config"].save_config()
-        service.begin_draft()                            # 再次进设置页
+        service.begin_draft()  # 再次进设置页
         draft = service.current_draft()
         assert draft["mirror_enabled"] is False, "用户改过的键必须保留"
         assert draft["language"] == "en_US", "没动过的键要跟随最新已保存值"
@@ -413,16 +419,16 @@ class TestDraft:
         service = world["service"]
         world["config"].language = "en_US"
         world["i18n"].current = "en_US"
-        service.begin_draft()                            # 装配/首次进页面时的草稿
+        service.begin_draft()  # 装配/首次进页面时的草稿
         service.set_draft("theme_name", "ocean")
         assert world["i18n"].current == "en_US"
         # 用户在别处把语言切到中文（顶栏地球：`Tr.setLanguage` → 写 config）
         world["launcher"].set_language("zh_CN")
         world["i18n"].current = "zh_CN"
 
-        service.begin_draft()                            # 进设置页 → 重定基线
+        service.begin_draft()  # 进设置页 → 重定基线
         assert service.current_draft()["language"] == "zh_CN"
-        service.set_draft("theme_name", "forest")        # 只改主题（会走预览）
+        service.set_draft("theme_name", "forest")  # 只改主题（会走预览）
         assert world["i18n"].current == "zh_CN", "预览不许把外部刚切的语言按回旧的"
         assert world["launcher"].writes[-1][0] == "language", "前提：上一步确实写过语言"
         result = service.commit()
@@ -432,11 +438,7 @@ class TestDraft:
     def test_set_draft_does_not_write_anything(self, world: Dict[str, Any]) -> None:
         service = world["service"]
         service.begin_draft()
-        for key, value in (
-            ("minimize_on_game_launch", True),
-            ("mirror_enabled", False),
-            ("download_threads", 16),
-        ):
+        for key, value in (("minimize_on_game_launch", True), ("mirror_enabled", False), ("download_threads", 16)):
             assert service.set_draft(key, value)["ok"] is True
         assert world["launcher"].writes == []
         assert world["config"].saves == 0
@@ -468,9 +470,7 @@ class TestDraft:
     def test_java_custom_path_trims_and_empties(self, world: Dict[str, Any]) -> None:
         service = world["service"]
         service.begin_draft()
-        assert service.set_draft("java_custom_path", "  D:\\jdk\\bin\\java.exe ")["value"] == (
-            "D:\\jdk\\bin\\java.exe"
-        )
+        assert service.set_draft("java_custom_path", "  D:\\jdk\\bin\\java.exe ")["value"] == ("D:\\jdk\\bin\\java.exe")
         assert service.set_draft("java_custom_path", "   ")["value"] is None
 
     def test_preview_flag_marks_the_three_visible_keys(self, world: Dict[str, Any]) -> None:
@@ -540,10 +540,7 @@ class TestCommit:
         result = service.commit()
         assert result["ok"] is True
         # 写盘顺序 = DRAFT_KEYS 顺序，不是用户点击顺序
-        assert [row[0] for row in world["launcher"].writes] == [
-            "minimize_on_game_launch",
-            "download_threads",
-        ]
+        assert [row[0] for row in world["launcher"].writes] == ["minimize_on_game_launch", "download_threads"]
         assert world["config"].minimize_on_game_launch is True
         assert world["config"].download_threads == 12
 
@@ -641,8 +638,7 @@ class TestCommit:
 
         theme_file = tmp_path / "my.json"
         theme_file.write_text(
-            json.dumps({"name": "mine", "colors": {"accent": "#010203"}}, ensure_ascii=False),
-            encoding="utf-8",
+            json.dumps({"name": "mine", "colors": {"accent": "#010203"}}, ensure_ascii=False), encoding="utf-8"
         )
         ok, message = world["service"].import_theme(str(theme_file))
         assert ok is True and "mine" in message
@@ -754,6 +750,7 @@ class TestRestart:
 
     def test_spawn_failure_does_not_quit(self, world: Dict[str, Any]) -> None:
         """**有意偏离旧实现**：拉不起新进程时留在原地，别把用户关在门外。"""
+
         def boom(argv: Any, **kwargs: Any) -> None:
             raise OSError("进程创建失败")
 

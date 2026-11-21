@@ -154,14 +154,14 @@ class FakeHotkeys(QObject):
 
 
 def fake_screen(
-    dpr: float = 1.25,
-    logical: Tuple[int, int, int, int] = (0, 0, 2048, 1152),
-    name: str = "FAKE-1",
+    dpr: float = 1.25, logical: Tuple[int, int, int, int] = (0, 0, 2048, 1152), name: str = "FAKE-1"
 ) -> ob.ScreenInfo:
     """按 `logical * dpr` 造一份屏幕信息（与 `read_screen_info` 同一条公式）。"""
     physical = (
-        ob._round_half_up(logical[0] * dpr), ob._round_half_up(logical[1] * dpr),
-        ob._round_half_up(logical[2] * dpr), ob._round_half_up(logical[3] * dpr),
+        ob._round_half_up(logical[0] * dpr),
+        ob._round_half_up(logical[1] * dpr),
+        ob._round_half_up(logical[2] * dpr),
+        ob._round_half_up(logical[3] * dpr),
     )
     return ob.ScreenInfo(name=name, dpr=dpr, logical=logical, physical=physical)
 
@@ -314,7 +314,8 @@ def test_configure_rejects_bad_props(
             assert bridge.monitorProps[key] == before[key], f"被拒绝的 {key} 不该落进属性表"
     if "x" in props or "y" in props:
         assert (bridge.geometryFor("monitor")["x"], bridge.geometryFor("monitor")["y"]) == (
-            before_pos["x"], before_pos["y"]
+            before_pos["x"],
+            before_pos["y"],
         ), "被拒绝的坐标不该改动位置"
     if unchanged is not None:
         assert unchanged in before, "参数表写错了：这个键本来就在属性表里"
@@ -395,9 +396,7 @@ def test_position_persistence_round_trip() -> None:
     finally:
         first.shutdown()
     assert cfg.saves == 1, "savePosition 必须真的落盘一次"
-    assert cfg.overlay_geometry["monitor"] == {
-        "x": 1234, "y": 56, "width": 400, "height": 200, "opacity": 0.8,
-    }
+    assert cfg.overlay_geometry["monitor"] == {"x": 1234, "y": 56, "width": 400, "height": 200, "opacity": 0.8}
     assert cfg.overlay_geometry["lyric"]["x"] == 700
 
     second = make_bridge(config=cfg)  # 模拟重启：同一份配置
@@ -412,10 +411,7 @@ def test_position_persistence_round_trip() -> None:
 
 def test_save_position_merges_instead_of_overwriting() -> None:
     """合并语义：配置里别的键（用户手加的 / 别的 kind）不能被抹掉。"""
-    cfg = FakeConfig({
-        "monitor": {"x": 10, "y": 20, "note": "手写的"},
-        "unknown_kind": {"x": 1, "y": 2},
-    })
+    cfg = FakeConfig({"monitor": {"x": 10, "y": 20, "note": "手写的"}, "unknown_kind": {"x": 1, "y": 2}})
     bridge = make_bridge(config=cfg)
     try:
         bridge.reportPosition("lyric", 5, 6)
@@ -736,9 +732,9 @@ def test_metrics_refresh_updates_property_through_the_flush_timer() -> None:
         bridge.showMonitor()
         assert bridge.metricsRunning is True, "监控窗可见就必须在轮询"
         # 等**条件**而不是等固定时间：worker 取数 + 主线程 flush 定时器（100ms）都要走完
-        assert wait_until(lambda: bridge.monitorMetrics == payload), (
-            f"flush 定时器过后 monitorMetrics 仍是 {bridge.monitorMetrics!r}"
-        )
+        assert wait_until(
+            lambda: bridge.monitorMetrics == payload
+        ), f"flush 定时器过后 monitorMetrics 仍是 {bridge.monitorMetrics!r}"
         assert len(changed) >= 1
         assert calls, "provider 必须被真的调用过"
     finally:
@@ -769,9 +765,9 @@ def test_metrics_provider_error_does_not_break_the_bridge() -> None:
     bridge = make_bridge(metrics_provider=boom)
     try:
         bridge.showMonitor()
-        assert wait_until(lambda: "error" in bridge.monitorMetrics), (
-            f"采集失败没在指标里露出来：{bridge.monitorMetrics!r}"
-        )
+        assert wait_until(
+            lambda: "error" in bridge.monitorMetrics
+        ), f"采集失败没在指标里露出来：{bridge.monitorMetrics!r}"
         assert bridge.monitorVisible is True, "采集失败不该影响窗口"
         assert "psutil" in bridge.monitorMetrics["error"]
     finally:
@@ -850,9 +846,20 @@ def test_describe_shape() -> None:
         assert info["config_field"] == "overlay_geometry"
         assert info["hotkeys_bound"] is False
         assert set(info) >= {
-            "platform", "platform_supported", "dpr", "screen", "screen_logical",
-            "screen_physical", "visible", "positions", "props", "windows",
-            "metrics_keys", "metrics_refreshes", "metrics_running", "hotkeys_bound",
+            "platform",
+            "platform_supported",
+            "dpr",
+            "screen",
+            "screen_logical",
+            "screen_physical",
+            "visible",
+            "positions",
+            "props",
+            "windows",
+            "metrics_keys",
+            "metrics_refreshes",
+            "metrics_running",
+            "hotkeys_bound",
             "config_field",
         }
     finally:
@@ -909,6 +916,3 @@ def test_bind_tolerates_a_context_without_config() -> None:
         assert bridge.bind(None) is None
     finally:
         bridge.shutdown()
-
-
-

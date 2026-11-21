@@ -187,8 +187,7 @@ def migrate(base_dir: Path, music_root: Path) -> Dict[str, Any]:
         },
     )
     logger.info(
-        "旧音乐数据已迁移：%d 个歌单 / %d 条历史 / %d 首本地",
-        len(playlists_out), len(history_out), len(local_out),
+        "旧音乐数据已迁移：%d 个歌单 / %d 条历史 / %d 首本地", len(playlists_out), len(history_out), len(local_out)
     )
     return {
         "migrated": True,

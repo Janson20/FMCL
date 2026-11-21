@@ -1,6 +1,5 @@
 """酷狗音乐 音源插件"""
 
-
 # ---------------------------------------------------------------------------
 # Vendored from FMCL (https://github.com/Janson20/FMCL) — ui/music_source/kg.py
 # Licensed under GPL-3.0-only, same as this project.

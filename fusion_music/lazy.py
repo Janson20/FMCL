@@ -46,6 +46,7 @@ def _load_module(name: str) -> Any:
         if module is None:
             if name == "requests":
                 import requests  # noqa: PLC0415 - 字面量：PyInstaller 静态分析靠它
+
                 module = requests
             else:
                 module = importlib.import_module(name)

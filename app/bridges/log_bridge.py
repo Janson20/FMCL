@@ -102,7 +102,7 @@ class LogBridge(QObject):
             self._cursor = end
             return []
         lines = self._service.buffer.snapshot()
-        delta = lines[start - dropped:]
+        delta = lines[start - dropped :]
         self._cursor = end
         return delta
 
@@ -178,9 +178,7 @@ class LogBridge(QObject):
         if result.get("ok"):
             self.statusMessage.emit(result.get("path", ""), "info")
         else:
-            self.statusMessage.emit(
-                _("version_open_folder_failed", error=result.get("error", "")), "error"
-            )
+            self.statusMessage.emit(_("version_open_folder_failed", error=result.get("error", "")), "error")
         return bool(result.get("ok"))
 
     # ─── 自检 ───────────────────────────────────────────────

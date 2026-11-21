@@ -42,8 +42,7 @@ sys.path.insert(0, str(REPO_ROOT))
 FLUENT_DIR = REPO_ROOT / "third_party" / "_install" / "qml" / "FluentUI"
 
 pytestmark = pytest.mark.skipif(
-    not FLUENT_DIR.is_dir(),
-    reason=f"FluentUI QML 模块未构建（{FLUENT_DIR}）—— 先跑 scripts/build_fluentui.ps1",
+    not FLUENT_DIR.is_dir(), reason=f"FluentUI QML 模块未构建（{FLUENT_DIR}）—— 先跑 scripts/build_fluentui.ps1"
 )
 
 
@@ -148,9 +147,9 @@ def test_root_object_is_created(assembled):
     roots = assembled.engine.rootObjects()
     assert len(roots) == 1, f"根对象数量异常: {len(roots)}"
     # 根对象就是 App.qml 的 Window（类名形如 App_QMLTYPE_2），不是别的组件
-    assert "App" in roots[0].metaObject().className(), (
-        f"根对象类名不像 App.qml 的 Window: {roots[0].metaObject().className()}"
-    )
+    assert (
+        "App" in roots[0].metaObject().className()
+    ), f"根对象类名不像 App.qml 的 Window: {roots[0].metaObject().className()}"
 
 
 def test_no_qml_binding_errors_at_process_exit(tmp_path):
@@ -267,9 +266,9 @@ def test_late_bridges_can_see_the_startup_controller(assembled):
 
     home = bridges.get("Home")
     assert home is not None
-    assert getattr(home, "_startup", None) is startup, (
-        "Home 桥没拿到 Startup：公告入口与启动链条信号都会失效（用户实测的那个 bug）"
-    )
+    assert (
+        getattr(home, "_startup", None) is startup
+    ), "Home 桥没拿到 Startup：公告入口与启动链条信号都会失效（用户实测的那个 bug）"
 
     versions = bridges.get("Versions")
     if versions is not None:  # 3.2 起注册
@@ -330,7 +329,7 @@ def test_runtime_icon_url_is_callable_from_qml(assembled):
     assert found, "QML 里没有建出 iconProbe 这个 Image"
     image = found[0]
     assert image.property("implicitWidth") == 24, (
-        f"Runtime.iconUrl(\"check\") 的结果加载不出来（implicitWidth="
+        f'Runtime.iconUrl("check") 的结果加载不出来（implicitWidth='
         f"{image.property('implicitWidth')}）—— 返回的必须是可以直接用的 file URL"
     )
     window.deleteLater()

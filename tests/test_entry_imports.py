@@ -106,8 +106,7 @@ def import_report() -> subprocess.CompletedProcess:
 def test_all_entry_modules_import(import_report: subprocess.CompletedProcess) -> None:
     """清单里每个模块都必须能在无界面子进程里导入成功。"""
     assert import_report.returncode == 0, (
-        "以下模块导入失败（子进程 stderr 尾部）：\n"
-        f"{import_report.stdout}\n{import_report.stderr[-2000:]}"
+        "以下模块导入失败（子进程 stderr 尾部）：\n" f"{import_report.stdout}\n{import_report.stderr[-2000:]}"
     )
     assert f"IMPORT-OK {len(HEADLESS_IMPORTABLE)}" in import_report.stdout
 
@@ -127,12 +126,7 @@ def test_cli_agent_imports_the_markers_from_their_real_home() -> None:
         "print('MARKERS-OK')"
     )
     r = subprocess.run(
-        [sys.executable, "-c", prog],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
+        [sys.executable, "-c", prog], cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
     assert r.returncode == 0 and "MARKERS-OK" in r.stdout, r.stderr[-2000:]
 
@@ -141,11 +135,6 @@ def test_agent_cli_entrypoint_is_reachable() -> None:
     """``agent_cli.py`` 必须能拿到 ``run_agent_cli``（它是 ``main.py`` 的另一条入口）。"""
     prog = "import agent_cli; assert callable(agent_cli.run_agent_cli); print('ENTRY-OK')"
     r = subprocess.run(
-        [sys.executable, "-c", prog],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
+        [sys.executable, "-c", prog], cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
     assert r.returncode == 0 and "ENTRY-OK" in r.stdout, r.stderr[-2000:]

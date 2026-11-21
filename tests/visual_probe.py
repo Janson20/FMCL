@@ -159,8 +159,9 @@ def settle(root: Any, timeout_ms: int = 2000) -> int:
         return 0
     waited = 0
     while waited < timeout_ms:
-        visible = [child for child in stack.childItems()
-                   if child.objectName().endswith("Page") and child.property("visible")]
+        visible = [
+            child for child in stack.childItems() if child.objectName().endswith("Page") and child.property("visible")
+        ]
         if len(visible) <= 1:
             return waited
         QTest.qWait(50)
@@ -216,9 +217,13 @@ def patch(probe: Probe, window: Any, node: Any, tokens: Dict[str, str]) -> Dict[
             if max(rgb) <= 40:
                 near_black += 1
     return {
-        "found": True, "rect": [x0, y0, width, height], "width": round(node.width(), 1),
-        "visible": bool(node.isVisible()), "opaque": opaque,
-        "nearTextPrimary": near_text, "nearBlack": near_black,
+        "found": True,
+        "rect": [x0, y0, width, height],
+        "width": round(node.width(), 1),
+        "visible": bool(node.isVisible()),
+        "opaque": opaque,
+        "nearTextPrimary": near_text,
+        "nearBlack": near_black,
         "lumaOfText": round(relative_luminance(wanted), 3),
     }
 
@@ -293,13 +298,15 @@ def section_pages(probe: Probe, tokens: Dict[str, str]) -> List[Dict[str, Any]]:
         goto(route)
         page = current_page()
         frame = grab(probe, f"page_{route.replace('/', '_')}", tokens)
-        rows.append({
-            "route": route,
-            "objectName": page.objectName() if page is not None else "",
-            "ms": round((time.perf_counter() - started) * 1000, 1),
-            "frame": frame,
-            "icon": patch(probe, ROOT, item("pageIcon", page), tokens),
-        })
+        rows.append(
+            {
+                "route": route,
+                "objectName": page.objectName() if page is not None else "",
+                "ms": round((time.perf_counter() - started) * 1000, 1),
+                "frame": frame,
+                "icon": patch(probe, ROOT, item("pageIcon", page), tokens),
+            }
+        )
         if page is None:
             probe.fail(f"page.{route}", "pageStack 上没有当前页")
     return rows
@@ -318,16 +325,19 @@ def section_states(probe: Probe, tokens: Dict[str, str]) -> List[Dict[str, Any]]
         QTest.qWait(SETTLE_MS * 2)
         root_name, icon_name = STATE_PARTS[state]
         node = item(root_name, page)
-        rows.append({
-            "state": state,
-            "shown": bool(node is not None and node.isVisible()),
-            "frame": grab(probe, f"state_{state}", tokens),
-            "icon": patch(probe, ROOT, item(icon_name, page), tokens),
-        })
+        rows.append(
+            {
+                "state": state,
+                "shown": bool(node is not None and node.isVisible()),
+                "frame": grab(probe, f"state_{state}", tokens),
+                "icon": patch(probe, ROOT, item(icon_name, page), tokens),
+            }
+        )
     page.setProperty("contentState", "ready")
     QTest.qWait(SETTLE_MS)
-    rows.append({"state": "ready", "shown": True,
-                 "frame": grab(probe, "state_ready", tokens), "icon": {"found": False}})
+    rows.append(
+        {"state": "ready", "shown": True, "frame": grab(probe, "state_ready", tokens), "icon": {"found": False}}
+    )
     page.setProperty("contentState", "loading")
     QTest.qWait(SETTLE_MS)
     return rows
@@ -341,8 +351,7 @@ def section_themes(probe: Probe) -> List[Dict[str, Any]]:
         THEME.setTheme(name)
         QTest.qWait(300)
         table = tokens_now()
-        rows.append({"name": name, "tokens": table,
-                     "frame": grab(probe, f"theme_{name}", table)})
+        rows.append({"name": name, "tokens": table, "frame": grab(probe, f"theme_{name}", table)})
     THEME.setTheme(BASELINE_THEME)
     QTest.qWait(300)
     return rows
@@ -367,8 +376,13 @@ def section_gallery(probe: Probe, tokens: Dict[str, str]) -> List[Dict[str, Any]
     bottom = float(flick.property("contentHeight")) - float(flick.property("height"))
     flick.setProperty("contentY", max(0.0, bottom))
     QTest.qWait(SETTLE_MS * 3)
-    rows.append({"name": "bottom", "contentY": round(float(flick.property("contentY")), 1),
-                 "frame": grab(probe, "gallery_bottom", tokens)})
+    rows.append(
+        {
+            "name": "bottom",
+            "contentY": round(float(flick.property("contentY")), 1),
+            "frame": grab(probe, "gallery_bottom", tokens),
+        }
+    )
     messages = [str(text).splitlines()[0] for text in SINK.messages[before:]]
     for row in rows:
         row["messages"] = messages
@@ -379,9 +393,7 @@ def section_gallery(probe: Probe, tokens: Dict[str, str]) -> List[Dict[str, Any]
 #: 一级页面清单来自 `Shell.navItems()`，二级路由一律不在里面 —— 所以"设置页里的
 #: 账号分区"这种内容从来不会被像素级判据扫到。每个条目是
 #: `(路由, 用来确认分区真的渲染了的 objectName)`。
-SUB_ROUTES: Tuple[Tuple[str, str], ...] = (
-    ("settings/account", "accountTitle"),
-)
+SUB_ROUTES: Tuple[Tuple[str, str], ...] = (("settings/account", "accountTitle"),)
 
 
 def section_sub_routes(probe: Probe, tokens: Dict[str, str]) -> List[Dict[str, Any]]:
@@ -429,8 +441,7 @@ MUTATION_BODY = """Window {
 }"""
 
 
-def mutation_window(probe: Probe, name: str, widget: str, background: str,
-                    extra_import: str = "") -> Any:
+def mutation_window(probe: Probe, name: str, widget: str, background: str, extra_import: str = "") -> Any:
     """在临时目录里生成宿主 QML 并实例化（与 `tests/_smoke_driver.py:_harness` 同一做法）。
 
     临时文件不落在 `qml/` 下 —— 这里的原生 `Button` 是**故意的负例**，
@@ -443,7 +454,8 @@ def mutation_window(probe: Probe, name: str, widget: str, background: str,
     path.write_text(
         f'import QtQuick\nimport "{components}"\n{extra_import}\n'
         + MUTATION_BODY % {"name": name, "bg": background, "widget": widget},
-        encoding="utf-8", newline="\n",
+        encoding="utf-8",
+        newline="\n",
     )
     component = QQmlComponent(ENGINE, QUrl.fromLocalFile(str(path)))
     if component.isError():
@@ -459,8 +471,7 @@ def section_mutation(probe: Probe, tokens: Dict[str, str]) -> Dict[str, Any]:
     """R9 的像素证据：同一场景下原生控件与自研件的"浅色外来成片"数对比。"""
     background = tokens.get("windowBg", "#1a1a2e")
     out: Dict[str, Any] = {}
-    for name, widget, extra in (("FmButton", "FmButton", ""),
-                                ("native", "Button", "import QtQuick.Controls")):
+    for name, widget, extra in (("FmButton", "FmButton", ""), ("native", "Button", "import QtQuick.Controls")):
         window = mutation_window(probe, name, widget, background, extra)
         if window is None:
             continue
@@ -515,8 +526,12 @@ def section_determinism(probe: Probe) -> Dict[str, Any]:
             waited += 300
             second = raw_bytes(ROOT)
             same = first == second
-        out[name] = {"identical": bool(same), "expectedIdentical": expect_same,
-                     "retryWaitMs": waited, "bytes": len(first)}
+        out[name] = {
+            "identical": bool(same),
+            "expectedIdentical": expect_same,
+            "retryWaitMs": waited,
+            "bytes": len(first),
+        }
     if page is not None:
         page.setProperty("contentState", "loading")
     return out
@@ -525,8 +540,9 @@ def section_determinism(probe: Probe) -> Dict[str, Any]:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="视觉回归探针（像素级）")
     parser.add_argument("--out", default=str(REPO_ROOT / "poc" / "review" / "d_group" / "visual"))
-    parser.add_argument("--only", default="",
-                        help="只跑某几段（逗号分隔：pages,states,themes,gallery,subroutes,mutation,determinism）")
+    parser.add_argument(
+        "--only", default="", help="只跑某几段（逗号分隔：pages,states,themes,gallery,subroutes,mutation,determinism）"
+    )
     parser.add_argument("--json", default="", help="把 JSON 另存一份（UTF-8，无 BOM）")
     args = parser.parse_args(argv)
     only = {part.strip() for part in args.only.split(",") if part.strip()}
@@ -559,16 +575,18 @@ def main(argv: Optional[List[str]] = None) -> int:
                 probe.payload["determinism"] = section_determinism(probe)
     finally:
         restore_theme()
-    probe.payload.update({
-        "ok": not probe.errors,
-        "errors": probe.errors,
-        "platform": os.environ.get("QT_QPA_PLATFORM", ""),
-        "style": os.environ.get("QT_QUICK_CONTROLS_STYLE", ""),
-        "pinned": {"theme": BASELINE_THEME, "accentOverride": "cleared"},
-        "seconds": round(time.perf_counter() - started, 1),
-        "shots": probe.shots,
-        "messages": [str(m).splitlines()[0] for m in SINK.messages],
-    })
+    probe.payload.update(
+        {
+            "ok": not probe.errors,
+            "errors": probe.errors,
+            "platform": os.environ.get("QT_QPA_PLATFORM", ""),
+            "style": os.environ.get("QT_QUICK_CONTROLS_STYLE", ""),
+            "pinned": {"theme": BASELINE_THEME, "accentOverride": "cleared"},
+            "seconds": round(time.perf_counter() - started, 1),
+            "shots": probe.shots,
+            "messages": [str(m).splitlines()[0] for m in SINK.messages],
+        }
+    )
     payload_text = json.dumps(probe.payload, ensure_ascii=False)
     if args.json:
         # 为什么另存一份：PowerShell 的 `*>` 重定向写出的是 **UTF-16LE**（本仓库踩过的坑：

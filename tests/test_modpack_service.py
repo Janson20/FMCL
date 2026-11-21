@@ -40,21 +40,24 @@ def packs(tmp_path) -> dict:
     return {
         "mrpack": _make_zip(
             tmp_path / "a.mrpack",
-            {"modrinth.index.json": {"name": "Fabulously", "versionId": "1.0.0", "dependencies": {"minecraft": "1.20.4"}}},
+            {
+                "modrinth.index.json": {
+                    "name": "Fabulously",
+                    "versionId": "1.0.0",
+                    "dependencies": {"minecraft": "1.20.4"},
+                }
+            },
         ),
         "multimc": _make_zip(
             tmp_path / "b.zip", {"mmc-pack.json": {"formatVersion": 1, "components": [{"uid": "net.minecraft"}]}}
         ),
         "curseforge": _make_zip(
-            tmp_path / "c.zip",
-            {"manifest.json": {"minecraft": {"version": "1.20.4"}, "files": [], "name": "CF 包"}},
+            tmp_path / "c.zip", {"manifest.json": {"minecraft": {"version": "1.20.4"}, "files": [], "name": "CF 包"}}
         ),
         "mcbbs": _make_zip(tmp_path / "d.zip", {"mcbbs.packmeta": {"name": "MCBBS 包", "version": "1.0"}}),
         "hmcl": _make_zip(tmp_path / "e.zip", {"modpack.json": {"name": "HMCL 包", "version": "1.0"}}),
         "launcher_pack": _make_zip(tmp_path / "f.zip", {"modpack.mrpack": "内嵌的整合包"}),
-        "generic": _make_zip(
-            tmp_path / "g.zip", {".minecraft/versions/1.20.4/1.20.4.json": {"id": "1.20.4"}}
-        ),
+        "generic": _make_zip(tmp_path / "g.zip", {".minecraft/versions/1.20.4/1.20.4.json": {"id": "1.20.4"}}),
     }
 
 
@@ -313,7 +316,10 @@ class TestInstallEntryDispatch:
         """``optional_file_ids=optional_files if optional_files else None``（原文如此）。"""
         seen = {}
         svc.call_install_entry(
-            {"install_modpack": lambda path, optional_file_ids=None: seen.update({"ids": optional_file_ids}) or (True, "")},
+            {
+                "install_modpack": lambda path, optional_file_ids=None: seen.update({"ids": optional_file_ids})
+                or (True, "")
+            },
             "/p/a.mrpack",
             [],
             "mrpack",
@@ -326,7 +332,7 @@ class TestInstallEntryDispatch:
             "install_multimc_pack": lambda path, optional_files=None: seen.update(
                 {"path": path, "files": optional_files}
             )
-            or (True, "mmc"),
+            or (True, "mmc")
         }
         assert svc.call_install_entry(callbacks, "/p/b.zip", ["x"], "multimc") == (True, "mmc")
         assert seen == {"path": "/p/b.zip", "files": ["x"]}
@@ -346,7 +352,7 @@ class TestInstallEntryDispatch:
         seen = {}
         callbacks = {
             "install_mrpack": lambda path, optional_files=None: seen.update({"path": path, "files": optional_files})
-            or (True, "mrpack 兜底"),
+            or (True, "mrpack 兜底")
         }
         assert svc.call_install_entry(callbacks, "/p/d.zip", [], "multimc") == (True, "mrpack 兜底")
         assert seen["files"] == []
@@ -364,7 +370,7 @@ class TestInstallEntryDispatch:
             "install_mrpack_server": lambda path, optional_files=None, server_name=None: seen.update(
                 {"path": path, "files": optional_files, "name": server_name}
             )
-            or (True, "服务端完成"),
+            or (True, "服务端完成")
         }
         assert svc.call_server_install_entry(callbacks, "/p/a.mrpack", ["o"], "我的服务器") == (True, "服务端完成")
         assert seen == {"path": "/p/a.mrpack", "files": ["o"], "name": "我的服务器"}
@@ -410,9 +416,10 @@ class TestInstanceName:
             seen.update({"path": path, "ids": optional_file_ids, "name": instance_name})
             return True, "ok"
 
-        assert svc.call_install_entry(
-            {"install_modpack": _unified}, "/p/a.mrpack", ["o"], "mrpack", "My Pack"
-        ) == (True, "ok")
+        assert svc.call_install_entry({"install_modpack": _unified}, "/p/a.mrpack", ["o"], "mrpack", "My Pack") == (
+            True,
+            "ok",
+        )
         assert seen == {"path": "/p/a.mrpack", "ids": ["o"], "name": "My Pack"}
 
     def test_instance_name_forwarded_to_mrpack_fallback(self) -> None:
@@ -421,7 +428,7 @@ class TestInstanceName:
             "install_mrpack": lambda path, optional_files=None, instance_name=None: seen.update(
                 {"path": path, "files": optional_files, "name": instance_name}
             )
-            or (True, "ok"),
+            or (True, "ok")
         }
         assert svc.call_install_entry(callbacks, "/p/a.mrpack", [], "mrpack", "My Pack") == (True, "ok")
         assert seen == {"path": "/p/a.mrpack", "files": [], "name": "My Pack"}

@@ -116,18 +116,10 @@ class OnlineBridge(QObject):
             self._launcher = launcher
             self._achievement = achievement
             self._session = OnlineSession(
-                service=service,
-                launcher=launcher,
-                achievement=achievement,
-                callbacks=callbacks,
-                observer=self,
+                service=service, launcher=launcher, achievement=achievement, callbacks=callbacks, observer=self
             )
         else:
-            self._session.rebind(
-                launcher=launcher,
-                achievement=achievement,
-                callbacks=callbacks,
-            )
+            self._session.rebind(launcher=launcher, achievement=achievement, callbacks=callbacks)
             self._launcher = launcher
             self._achievement = achievement
         return self._session
@@ -409,14 +401,10 @@ class OnlineBridge(QObject):
         self._post({"kind": "log_key", "key": str(key), "params": dict(params)})
 
     def on_status(self, key: str, level: str, params: Dict[str, Any]) -> None:
-        self._post(
-            {"kind": "status", "key": str(key), "level": str(level), "params": dict(params)}
-        )
+        self._post({"kind": "status", "key": str(key), "level": str(level), "params": dict(params)})
 
     def on_notice(self, key: str, level: str, detail: str) -> None:
-        self._post(
-            {"kind": "notice", "key": str(key), "level": str(level), "detail": str(detail)}
-        )
+        self._post({"kind": "notice", "key": str(key), "level": str(level), "detail": str(detail)})
 
     # ─── 队列投递 ───────────────────────────────────────────
 
@@ -460,9 +448,7 @@ class OnlineBridge(QObject):
                 elif kind == "notice":
                     title = self._text(str(item.get("key", "")), {})
                     detail = str(item.get("detail", ""))
-                    self.noticeRequested.emit(
-                        title, detail, str(item.get("level", "info"))
-                    )
+                    self.noticeRequested.emit(title, detail, str(item.get("level", "info")))
             except Exception as e:  # noqa: BLE001 - 一条坏事件不拖垮后面的
                 logger.error("处理联机投递失败 (%s): %s", kind, e)
 

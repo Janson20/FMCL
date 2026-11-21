@@ -256,8 +256,7 @@ class TestResetCloudUploadsARealDb:
         conn = sqlite3.connect(str(landed))
         try:
             kept = conn.execute(
-                "SELECT COUNT(*) FROM achievement_progress WHERE achievement_id = ?",
-                ("gamer_first_launch",),
+                "SELECT COUNT(*) FROM achievement_progress WHERE achievement_id = ?", ("gamer_first_launch",)
             ).fetchone()[0]
         finally:
             conn.close()
@@ -276,9 +275,9 @@ class TestResetCloudUploadsARealDb:
         assert achievement_db.db_bytes_have_tables(shell) is False
 
         rescued = sync_mod.dump_db_bytes(path)
-        assert rescued is not None and achievement_db.db_bytes_have_tables(rescued), (
-            "dump_db_bytes 必须把 -wal 里的表 checkpoint 进主文件"
-        )
+        assert rescued is not None and achievement_db.db_bytes_have_tables(
+            rescued
+        ), "dump_db_bytes 必须把 -wal 里的表 checkpoint 进主文件"
         conn.close()
 
     def test_run_sync_uploads_a_verified_db(self, engine, http):

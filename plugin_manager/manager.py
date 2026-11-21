@@ -152,11 +152,7 @@ class PluginManager:
         QML 界面无法渲染 v1 页面；这里只查注册表、**不触发**回调（v1 回调里
         可能创建 tkinter 控件，探测式 emit 会直接炸在没有 Tk 根窗口的环境里）。
         """
-        legacy = (
-            HookPoint.UI_TAB_REGISTER,
-            HookPoint.UI_SIDEBAR_REGISTER,
-            HookPoint.UI_SETTINGS_REGISTER,
-        )
+        legacy = (HookPoint.UI_TAB_REGISTER, HookPoint.UI_SIDEBAR_REGISTER, HookPoint.UI_SETTINGS_REGISTER)
         return any(self._hook_bus.has_handler(hp, plugin_id) for hp in legacy)
 
     def get_ui_api(self, plugin_id: str) -> int:

@@ -24,12 +24,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 
-from app.startup import (  # noqa: E402
-    PHASE_FAILED,
-    PHASE_READY,
-    PHASE_SPLASH,
-    StartupController,
-)
+from app.startup import PHASE_FAILED, PHASE_READY, PHASE_SPLASH, StartupController  # noqa: E402
 
 
 def _app():
@@ -228,6 +223,7 @@ def test_hard_timeout_forces_dismissal():
 
 def test_init_failure_still_dismisses_and_reports():
     """**旧实现的关键容错**：核心初始化失败时**仍然显示主窗口**并把错误写进状态栏。"""
+
     def boom():
         raise RuntimeError("模拟 launcher 初始化失败")
 
@@ -245,6 +241,7 @@ def test_init_failure_still_dismisses_and_reports():
 
 def test_achievement_failure_does_not_break_startup():
     """成就引擎失败**不算**启动失败（旧实现同：只记 error）。"""
+
     def boom():
         raise RuntimeError("成就数据库坏了")
 
@@ -281,11 +278,7 @@ def test_agreement_required_then_chain_continues(monkeypatch):
     2026-10-06 的教训：改开发机上的 `config.json` 曾让本文件红了两条（见 `PinnedConfig`）。
     """
     calls: List[str] = []
-    ctl, ctx = make(
-        min_splash_ms=0,
-        notice=lambda: "公告正文",
-        predownload=lambda: calls.append("predownload"),
-    )
+    ctl, ctx = make(min_splash_ms=0, notice=lambda: "公告正文", predownload=lambda: calls.append("predownload"))
     cfg = ctx.config
     monkeypatch.setattr(cfg, "terms_consent", False, raising=False)
     monkeypatch.setattr(cfg, "ai_privacy_consent", False, raising=False)
@@ -341,9 +334,9 @@ def test_the_chain_reads_the_pinned_config_not_the_machine_one() -> None:
 
     ctx.config.terms_consent = False
     ctl.start()
-    assert pump(1.0, lambda: ctl.describe()["chrono"] and "agreement" in str(ctl.describe()["chrono"])), (
-        "未同意条款时应当停在协议那一步"
-    )
+    assert pump(
+        1.0, lambda: ctl.describe()["chrono"] and "agreement" in str(ctl.describe()["chrono"])
+    ), "未同意条款时应当停在协议那一步"
 
 
 def test_notice_failure_skips_straight_to_predownload():

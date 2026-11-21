@@ -40,11 +40,25 @@ UI_FILE = REPO_ROOT / "ui" / "app_achievements.py"
 
 #: 冻结的方法面（1.12 抽取时的原始面，19 个 —— 少一个 / 多一个 / 顺序变都算回退）
 FROZEN_METHODS = [
-    "_build_achievements_tab_content", "_refresh_achievements", "_render_achievement_data",
-    "_render_category_section", "_render_achievement_card", "_get_ach_token", "_on_ach_sync",
-    "_on_sync_done", "_set_sync_status", "_update_ach_last_sync_label", "_show_sync_login_hint",
-    "_on_ach_reset_cloud", "_do_reset_cloud", "_on_reset_cloud_done", "_on_ach_reset_local",
-    "_do_reset_local", "_triple_confirm", "_on_achievement_unlock", "_refresh_ach_colors",
+    "_build_achievements_tab_content",
+    "_refresh_achievements",
+    "_render_achievement_data",
+    "_render_category_section",
+    "_render_achievement_card",
+    "_get_ach_token",
+    "_on_ach_sync",
+    "_on_sync_done",
+    "_set_sync_status",
+    "_update_ach_last_sync_label",
+    "_show_sync_login_hint",
+    "_on_ach_reset_cloud",
+    "_do_reset_cloud",
+    "_on_reset_cloud_done",
+    "_on_ach_reset_local",
+    "_do_reset_local",
+    "_triple_confirm",
+    "_on_achievement_unlock",
+    "_refresh_ach_colors",
 ]
 
 
@@ -145,17 +159,26 @@ class TestProgressPreparation:
 
     def test_load_progress_groups_by_category_in_fixed_order(self, engine):
         data = AchievementService().load_progress()
-        assert [cat["category"] for cat in data] == [c.value for c in CATEGORY_ORDER], (
-            "分类顺序必须与 CATEGORY_ORDER 一致（原文按它遍历）"
-        )
+        assert [cat["category"] for cat in data] == [
+            c.value for c in CATEGORY_ORDER
+        ], "分类顺序必须与 CATEGORY_ORDER 一致（原文按它遍历）"
         for cat in data:
             assert set(cat) == {"category", "category_meta", "achievements"}
             assert set(cat["category_meta"]) == {"i18n_key", "icon"}
             for ach in cat["achievements"]:
                 # 界面 `_render_achievement_card` 直接读这些键，一个都不能少
-                for key in ("id", "icon", "i18n_key", "desc_i18n_key", "max_stage",
-                            "progress_stage", "progress_current", "progress_percent",
-                            "current_stage_name", "next_threshold"):
+                for key in (
+                    "id",
+                    "icon",
+                    "i18n_key",
+                    "desc_i18n_key",
+                    "max_stage",
+                    "progress_stage",
+                    "progress_current",
+                    "progress_percent",
+                    "current_stage_name",
+                    "next_threshold",
+                ):
                     assert key in ach, key
                 assert ach["category"] == cat["category"], "分组必须自洽"
 
@@ -173,9 +196,7 @@ class TestProgressPreparation:
 
     def test_summarize_counts_items_not_stages(self):
         data = [
-            {"achievements": [
-                {"progress_stage": 0}, {"progress_stage": 1}, {"progress_stage": 3},
-            ]},
+            {"achievements": [{"progress_stage": 0}, {"progress_stage": 1}, {"progress_stage": 3}]},
             {"achievements": [{"progress_stage": 2}]},
         ]
         got = summarize(data)
@@ -266,8 +287,9 @@ class TestSyncFlow:
         remote_bytes = other_engine_with_progress(engine._db_path.parent / "cloud", "gamer_first_launch")
         assert engine.get_progress("gamer_first_launch") is None, "本地一开始没有这项进度"
 
-        use_http(monkeypatch, get=lambda **kw: FakeResponse(200, content=remote_bytes),
-                 post=lambda **kw: FakeResponse(200))
+        use_http(
+            monkeypatch, get=lambda **kw: FakeResponse(200, content=remote_bytes), post=lambda **kw: FakeResponse(200)
+        )
 
         def runner(token, db_path, **kw):
             return sync_mod.run_sync(token, db_path)
@@ -291,8 +313,9 @@ class TestSyncFlow:
         没有任何异常。旧断言（"要么抛 locked、要么 ok 为 True"）已经失去意义。
         """
         remote_bytes = other_engine_with_progress(engine._db_path.parent / "cloud", "gamer_first_launch")
-        use_http(monkeypatch, get=lambda **kw: FakeResponse(200, content=remote_bytes),
-                 post=lambda **kw: FakeResponse(200))
+        use_http(
+            monkeypatch, get=lambda **kw: FakeResponse(200, content=remote_bytes), post=lambda **kw: FakeResponse(200)
+        )
         svc = AchievementService()
         assert svc.sync_with_engine(engine, "T") is True
         assert engine.get_progress("gamer_first_launch") is not None, "远端解锁的成就必须合并到本地"
@@ -310,6 +333,7 @@ class TestSyncFlow:
 
     def test_network_error_is_absorbed(self, engine, monkeypatch):
         """网络异常 → 返回 False，不向上抛。"""
+
         def boom(**kw):
             raise requests.RequestException("连接重置")
 
@@ -320,14 +344,16 @@ class TestSyncFlow:
     def test_oversized_download_is_ignored_but_upload_still_happens(self, engine, monkeypatch):
         """部分失败：远端文件超过上限被忽略 → 仍会把本地库传上去。"""
         big = b"0" * (sync_mod.MAX_SIZE + 1)
-        fake = use_http(monkeypatch, get=lambda **kw: FakeResponse(200, content=big),
-                        post=lambda **kw: FakeResponse(201))
+        fake = use_http(
+            monkeypatch, get=lambda **kw: FakeResponse(200, content=big), post=lambda **kw: FakeResponse(201)
+        )
         assert AchievementService().sync_with_engine(engine, "T") is True
         assert len(fake.get_calls) == 1 and len(fake.post_calls) == 1
 
     def test_upload_http_failure_reports_false(self, engine, monkeypatch):
-        fake = use_http(monkeypatch, get=lambda **kw: FakeResponse(404),
-                        post=lambda **kw: FakeResponse(500, text="boom"))
+        fake = use_http(
+            monkeypatch, get=lambda **kw: FakeResponse(404), post=lambda **kw: FakeResponse(500, text="boom")
+        )
         assert AchievementService().sync_with_engine(engine, "T") is False
         assert len(fake.post_calls) == 1
 
@@ -351,9 +377,7 @@ class TestSyncFlow:
             seen.append((token, db_path, kw))
             return True
 
-        svc = AchievementService(
-            engine_getter=lambda: engine, sync_runner=runner, clock=lambda: 9876.5
-        )
+        svc = AchievementService(engine_getter=lambda: engine, sync_runner=runner, clock=lambda: 9876.5)
         assert svc.push_sync("T") is True
         assert seen == [("T", engine._db_path, {})], "push_sync 刻意不传 engine"
         assert engine.get_last_sync_time() == 9876.5
@@ -504,6 +528,7 @@ class TestUnlockJudgement:
 
     def test_unlock_notice_reads_attributes_directly(self):
         """**不做 getattr 兜底**：属性缺失就该抛 AttributeError（别兜成空文案）。"""
+
         class Bare:
             pass
 
@@ -526,6 +551,8 @@ class TestUnlockJudgement:
 def own_methods(path: Path, cls_name: str) -> list:
     tree = ast.parse(io.open(path, encoding="utf-8").read())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls_name)
+
+
 class TestServiceStandalone:
     def test_instantiable_without_app_context(self):
         svc = AchievementService()
@@ -561,9 +588,10 @@ class TestServiceStandalone:
         """文案一律留界面：服务里不许出现 `_(...)`。"""
         tree = ast.parse(io.open(SERVICE_FILE, encoding="utf-8").read())
         calls = [
-            node.lineno for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            node.lineno
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
             and node.func.id in ("_", "tr", "_translate")
         ]
         assert calls == []
-

@@ -35,8 +35,16 @@ MAX_BYTES = 20 * 1024 * 1024
 MAX_PIXELS = 40_000_000
 #: Qt 认出来的格式名 → 落盘扩展名
 FORMAT_SUFFIX = {
-    "jpeg": ".jpg", "jpg": ".jpg", "png": ".png", "webp": ".webp", "bmp": ".bmp",
-    "gif": ".gif", "tiff": ".tif", "tif": ".tif", "svg": ".svg", "ico": ".ico",
+    "jpeg": ".jpg",
+    "jpg": ".jpg",
+    "png": ".png",
+    "webp": ".webp",
+    "bmp": ".bmp",
+    "gif": ".gif",
+    "tiff": ".tif",
+    "tif": ".tif",
+    "svg": ".svg",
+    "ico": ".ico",
 }
 
 
@@ -48,11 +56,11 @@ class BackgroundError(Exception):
 class BackgroundImage:
     """一张已入库的背景图。"""
 
-    name: str          # 文件名（存进配置的就是它）
-    path: Path         # 绝对路径
+    name: str  # 文件名（存进配置的就是它）
+    path: Path  # 绝对路径
     width: int
     height: int
-    size: int          # 字节
+    size: int  # 字节
 
     @property
     def url(self) -> str:

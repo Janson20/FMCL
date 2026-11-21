@@ -236,6 +236,7 @@ class TestVersionList:
 
     def test_load_does_not_swallow_callback_errors(self):
         """异常不翻译：原文的 try/except 留在界面，服务必须照抛。"""
+
         def boom():
             raise RuntimeError("版本库炸了")
 
@@ -301,9 +302,7 @@ class TestFilter:
     def test_service_delegates_filter(self, tmp_path):
         available = parsed_available(tmp_path)
         svc = make_service()
-        assert svc.filter_versions(available, "", "GDK", ALL_LABEL) == filter_versions(
-            available, "", "GDK", ALL_LABEL
-        )
+        assert svc.filter_versions(available, "", "GDK", ALL_LABEL) == filter_versions(available, "", "GDK", ALL_LABEL)
 
 
 class TestPagination:
@@ -460,16 +459,12 @@ class TestInstallOrchestration:
     def test_success_but_non_dict_info_falls_back_to_version(self):
         """原文 `success and isinstance(info, dict)` —— 非 dict 一律走失败支路。"""
         svc = make_service()
-        outcome = svc.install_version(
-            callbacks(bedrock_install_version=lambda v, n="": (True, "莫名其妙")), "1.21"
-        )
+        outcome = svc.install_version(callbacks(bedrock_install_version=lambda v, n="": (True, "莫名其妙")), "1.21")
         assert outcome == InstallOutcome("1.21", False, "莫名其妙")
 
     def test_success_dict_without_name_falls_back_to_version(self):
         svc = make_service()
-        outcome = svc.install_version(
-            callbacks(bedrock_install_version=lambda v, n="": (True, {"path": "p"})), "9.9"
-        )
+        outcome = svc.install_version(callbacks(bedrock_install_version=lambda v, n="": (True, {"path": "p"})), "9.9")
         assert outcome == InstallOutcome("9.9", True, "9.9")
 
     def test_failure_stringifies_info(self):
@@ -495,21 +490,22 @@ class TestInstallOrchestration:
         """
         tree = ast.parse(io.open(REPO_ROOT / "services" / "bedrock_service.py", encoding="utf-8").read())
         subscripts = [
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant)
-            and node.slice.value in ("bedrock_install_version", "bedrock_launch_version",
-                                     "bedrock_remove_version")
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Subscript)
+            and isinstance(node.slice, ast.Constant)
+            and node.slice.value in ("bedrock_install_version", "bedrock_launch_version", "bedrock_remove_version")
         ]
         assert sorted(n.slice.value for n in subscripts) == [
-            "bedrock_install_version", "bedrock_launch_version", "bedrock_remove_version"
+            "bedrock_install_version",
+            "bedrock_launch_version",
+            "bedrock_remove_version",
         ]
 
     def test_remove_success_and_failure(self):
         svc = make_service()
         assert svc.remove_version(callbacks(), "A") == RemoveOutcome("A", True, "")
-        failed = svc.remove_version(
-            callbacks(bedrock_remove_version=lambda n: (False, "目录占用")), "A"
-        )
+        failed = svc.remove_version(callbacks(bedrock_remove_version=lambda n: (False, "目录占用")), "A")
         assert failed == RemoveOutcome("A", False, "目录占用")
 
 
@@ -552,15 +548,11 @@ class TestLaunchOrchestration:
                 order.append("download")
                 return super().download(progress_cb=progress_cb, status_cb=status_cb, force=force)
 
-        svc = make_service(
-            components=OrderedComponents(ready=False), msauth=msauth, xbox_signed_in=signed_in
-        )
+        svc = make_service(components=OrderedComponents(ready=False), msauth=msauth, xbox_signed_in=signed_in)
         outcome = svc.run_launch(
             callbacks(
                 bedrock_get_installed_versions=lambda: [{"name": "G", "build_type": "GDK"}],
-                bedrock_launch_version=lambda n, a="", t="": (
-                    order.append("launch") or (True, f"token={t}")
-                ),
+                bedrock_launch_version=lambda n, a="", t="": (order.append("launch") or (True, f"token={t}")),
             ),
             "G",
             status_cb=statuses.append,
@@ -613,14 +605,10 @@ class TestLaunchOrchestration:
 
     def test_component_download_failure_propagates_and_releases_lock(self):
         svc = make_service(
-            components=FakeComponents(ready=False, fail=True),
-            msauth=FakeMsauth(),
-            xbox_signed_in=lambda: False,
+            components=FakeComponents(ready=False, fail=True), msauth=FakeMsauth(), xbox_signed_in=lambda: False
         )
         with pytest.raises(RuntimeError, match="组件下载炸了"):
-            svc.run_launch(
-                callbacks(bedrock_get_installed_versions=lambda: [{"name": "G", "build_type": "GDK"}]), "G"
-            )
+            svc.run_launch(callbacks(bedrock_get_installed_versions=lambda: [{"name": "G", "build_type": "GDK"}]), "G")
         assert LAUNCH_LOCK.locked() is False
 
     def test_import_error_in_xbox_check_is_swallowed(self):
@@ -630,9 +618,7 @@ class TestLaunchOrchestration:
         def raise_import_error():
             raise ImportError("no env module")
 
-        svc = make_service(
-            components=FakeComponents(ready=True), msauth=msauth, xbox_signed_in=raise_import_error
-        )
+        svc = make_service(components=FakeComponents(ready=True), msauth=msauth, xbox_signed_in=raise_import_error)
         outcome = svc.run_launch(
             callbacks(
                 bedrock_get_installed_versions=lambda: [{"name": "G", "build_type": "GDK"}],
@@ -645,9 +631,7 @@ class TestLaunchOrchestration:
 
     def test_gdk_launch_with_existing_xbox_identity_skips_login(self):
         msauth = FakeMsauth()
-        svc = make_service(
-            components=FakeComponents(ready=True), msauth=msauth, xbox_signed_in=lambda: True
-        )
+        svc = make_service(components=FakeComponents(ready=True), msauth=msauth, xbox_signed_in=lambda: True)
         outcome = svc.run_launch(
             callbacks(
                 bedrock_get_installed_versions=lambda: [{"name": "G", "build_type": "GDK"}],
@@ -693,6 +677,7 @@ class TestMsaLoginFlow:
 
     def test_missing_access_token_raises_keyerror(self):
         """原文最后一行是 `token["access_token"]` —— 缺字段就是 KeyError，照抄不改。"""
+
         class BadToken(FakeMsauth):
             def poll_device_code(self, device_code, interval=5, status_cb=None):
                 return {"refresh_token": "RT"}
@@ -781,5 +766,3 @@ class TestServiceStandalone:
         """
         assert not hasattr(BedrockService(), "_launch_lock")
         assert isinstance(LAUNCH_LOCK, type(threading.Lock()))
-
-

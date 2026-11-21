@@ -63,13 +63,18 @@ def probe() -> Dict[str, Any]:
     env.setdefault("QT_QPA_PLATFORM", "offscreen")
     completed = subprocess.run(
         [sys.executable, "-X", "utf8", str(PROBE)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(REPO_ROOT), timeout=PROBE_TIMEOUT, env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(REPO_ROOT),
+        timeout=PROBE_TIMEOUT,
+        env=env,
     )
     payload = None
     for line in completed.stdout.splitlines():
         if line.startswith("PROBE_JSON:"):
-            payload = json.loads(line[len("PROBE_JSON:"):])
+            payload = json.loads(line[len("PROBE_JSON:") :])
     assert payload is not None, (
         f"探针没有输出 PROBE_JSON（exit={completed.returncode}）\n"
         f"stdout={completed.stdout[-3000:]}\nstderr={completed.stderr[-2000:]}"
@@ -94,9 +99,9 @@ def test_splash_is_hidden_after_the_startup_flow(probe: Dict[str, Any]) -> None:
     """**用户报的那个 bug**：启动流程收尾之后，启动画面必须真的不可见。"""
     final = probe["observations"][-1]
     assert final["dismissed"] is True, "启动流程没有收尾，后面两条判据都不成立"
-    assert final["splashVisible"] is False, (
-        f"{final['atMs']}ms 时启动画面仍可见（tag={final['tag']}）—— 加载窗又关不掉了"
-    )
+    assert (
+        final["splashVisible"] is False
+    ), f"{final['atMs']}ms 时启动画面仍可见（tag={final['tag']}）—— 加载窗又关不掉了"
 
 
 def test_main_window_is_hidden_while_the_splash_is_up(probe: Dict[str, Any]) -> None:
@@ -120,9 +125,9 @@ def test_splash_is_a_real_top_level_window(probe: Dict[str, Any]) -> None:
     这条判据把那次踩坑固化成回归：`transientParent` 只要不是 none 就红。
     """
     for snap in probe["observations"]:
-        assert snap["splashTransientParent"] == "none", (
-            f"启动画面还挂在主窗口下（transientParent={snap['splashTransientParent']}）"
-        )
+        assert (
+            snap["splashTransientParent"] == "none"
+        ), f"启动画面还挂在主窗口下（transientParent={snap['splashTransientParent']}）"
 
 
 def test_status_text_is_translated_in_the_splash(probe: Dict[str, Any]) -> None:
@@ -133,7 +138,8 @@ def test_status_text_is_translated_in_the_splash(probe: Dict[str, Any]) -> None:
     两个键 —— 在那之前界面上显示的是 `startup_initializing` 这个键名本身。
     """
     while_running = probe["observations"][1]
-    assert while_running["statusText"] not in ("", "startup_initializing"), (
-        f"启动中的状态文案没翻译: {while_running['statusText']!r}"
-    )
+    assert while_running["statusText"] not in (
+        "",
+        "startup_initializing",
+    ), f"启动中的状态文案没翻译: {while_running['statusText']!r}"
     assert while_running["statusText"] != "", "启动中的状态文案是空的"

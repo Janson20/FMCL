@@ -31,12 +31,7 @@ import services.voice_service as voice_service
 from services.base import Service
 from services.errors import ServiceNotAvailable
 from services.voice.models import MODEL_MANUAL_HINT_URL, MODEL_ZIP, is_model_ready
-from services.voice.sensevoice import (
-    NumPyMelExtractor,
-    SenseVoice,
-    SenseVoiceDecoder,
-    SenseVoiceEncoder,
-)
+from services.voice.sensevoice import NumPyMelExtractor, SenseVoice, SenseVoiceDecoder, SenseVoiceEncoder
 from services.voice_service import (
     MAX_RECORD_SECONDS,
     SAMPLE_RATE,
@@ -140,9 +135,7 @@ def test_service_never_creates_threads(monkeypatch):
     def _forbidden(*args, **kwargs):  # pragma: no cover - 触发即为失败
         raise AssertionError("服务不应创建线程")
 
-    proxy = types.SimpleNamespace(
-        Thread=_forbidden, Event=threading.Event, Lock=threading.Lock, RLock=threading.RLock
-    )
+    proxy = types.SimpleNamespace(Thread=_forbidden, Event=threading.Event, Lock=threading.Lock, RLock=threading.RLock)
     monkeypatch.setattr(voice_service, "threading", proxy)
     service = VoiceService(is_model_ready_fn=lambda model_path=None: True)
     listener = RecordingListener()
@@ -197,10 +190,7 @@ def test_model_files_missing_then_ready(monkeypatch, tmp_path):
 
 def test_ensure_model_download_failure_broadcasts_error(tmp_path):
     """下载失败（离线）→ 广播 voice_error_download 并返回 False，不抛异常。"""
-    service = VoiceService(
-        model_dir_fn=lambda: tmp_path,
-        is_model_ready_fn=lambda model_path=None: False,
-    )
+    service = VoiceService(model_dir_fn=lambda: tmp_path, is_model_ready_fn=lambda model_path=None: False)
     listener = RecordingListener()
     service.register(listener)
     service._active_listener = listener
@@ -249,19 +239,14 @@ def test_ensure_model_hints_manual_import_when_still_incomplete(tmp_path):
     def _copy(url, dest):
         shutil.copyfile(zip_path, dest)
 
-    service = VoiceService(
-        model_dir_fn=lambda: model_dir,
-        is_model_ready_fn=lambda model_path=None: False,  # 永远不齐
-    )
+    service = VoiceService(model_dir_fn=lambda: model_dir, is_model_ready_fn=lambda model_path=None: False)  # 永远不齐
     listener = RecordingListener()
     service.register(listener)
     service._active_listener = listener
     service._download = _copy  # type: ignore[method-assign]
     assert service._ensure_model() is False
     errors = [e[1] for e in service.poll_once(listener) if e[0] == "error"]
-    assert errors == [
-        voice_service._("voice_error_model_manual", url=MODEL_MANUAL_HINT_URL, path=str(model_dir))
-    ]
+    assert errors == [voice_service._("voice_error_model_manual", url=MODEL_MANUAL_HINT_URL, path=str(model_dir))]
 
 
 # ─── 3. 模型导入的边界 ──────────────────────────────────────
@@ -386,11 +371,7 @@ def test_merge_results_dedups_overlap_text():
     消失 —— 详见交付报告里记的既有缺陷（本任务不修）。
     """
     tool = object.__new__(SenseVoice)
-    first = [
-        {"text": "今天", "start": 0.0},
-        {"text": "天气", "start": 0.06},
-        {"text": "不错", "start": 0.12},
-    ]
+    first = [{"text": "今天", "start": 0.0}, {"text": "天气", "start": 0.06}, {"text": "不错", "start": 0.12}]
     second = [
         {"text": "天气", "start": 0.10},
         {"text": "不错", "start": 0.16},
@@ -441,9 +422,7 @@ class _ChunkProbe(SenseVoice):
     """只观察分块边界的探针：不加载模型、不推理。"""
 
     def __init__(self, frames: int) -> None:
-        self.frontend = types.SimpleNamespace(
-            extract=lambda audio: np.zeros((frames, 560), dtype=np.float32)
-        )
+        self.frontend = types.SimpleNamespace(extract=lambda audio: np.zeros((frames, 560), dtype=np.float32))
         self.itn = True
         self.slices: List[tuple] = []
 

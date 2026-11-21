@@ -50,12 +50,7 @@ APP = QGuiApplication.instance() or QGuiApplication([])
 SINK = main_qml.install_message_handler()
 
 QML_ERROR_MARKERS = ("is not defined", "TypeError", "Unable to assign", "Cannot assign", "ReferenceError")
-BENIGN_MARKERS = (
-    "This plugin does not support",
-    "QFont::setPointSize",
-    "propagateSizeHints",
-    "Failed to create",
-)
+BENIGN_MARKERS = ("This plugin does not support", "QFont::setPointSize", "propagateSizeHints", "Failed to create")
 
 
 # ─── 假服务 ────────────────────────────────────────────────────
@@ -71,10 +66,16 @@ class FakeVersion:
         self.observers: List[Any] = []
         self.calls: List[Tuple[Any, ...]] = []
         self.detail_data: Dict[str, Any] = {
-            "exists": True, "modsCount": 5, "path": "C:/mc/versions/1.20.4-forge",
+            "exists": True,
+            "modsCount": 5,
+            "path": "C:/mc/versions/1.20.4-forge",
             "jsonPath": "C:/mc/versions/1.20.4-forge/1.20.4-forge.json",
-            "vanilla": "1.20.4", "loader": "forge", "loaderVersion": "49.0.26",
-            "hasLoader": True, "javaMajor": 17, "modsDir": "C:/mc/mods",
+            "vanilla": "1.20.4",
+            "loader": "forge",
+            "loaderVersion": "49.0.26",
+            "hasLoader": True,
+            "javaMajor": 17,
+            "modsDir": "C:/mc/mods",
         }
 
     def set_observer(self, observer: Any) -> None:
@@ -154,9 +155,15 @@ def row(version_id: str, vanilla: str, loader: str = "", loader_version: str = "
     elif vanilla:
         display += "  (%s)" % vanilla
     return {
-        "id": version_id, "display": display, "vanilla": vanilla,
-        "loader": loader, "loaderVersion": loader_version, "hasLoader": bool(loader),
-        "state": "original", "reliable": True, "javaMajor": java,
+        "id": version_id,
+        "display": display,
+        "vanilla": vanilla,
+        "loader": loader,
+        "loaderVersion": loader_version,
+        "hasLoader": bool(loader),
+        "state": "original",
+        "reliable": True,
+        "javaMajor": java,
     }
 
 
@@ -282,8 +289,7 @@ def settle(timeout_ms: int = 2000) -> None:
     waited = 0
     while waited < timeout_ms:
         pages = [
-            child for child in stack.childItems()
-            if child.objectName().endswith("Page") and child.property("visible")
+            child for child in stack.childItems() if child.objectName().endswith("Page") and child.property("visible")
         ]
         if len(pages) <= 1:
             return
@@ -297,8 +303,7 @@ def click(target: Any) -> None:
     settle()
     centre = target.mapToScene(QPointF(target.width() / 2, target.height() / 2))
     global_pos = ROOT.mapToGlobal(centre)
-    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
-                                (QEvent.MouseButtonRelease, Qt.NoButton)):
+    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
         APP.sendEvent(ROOT, QMouseEvent(event_type, centre, global_pos, Qt.LeftButton, buttons, Qt.NoModifier))
         QTest.qWait(40)
 
@@ -339,14 +344,28 @@ def main() -> int:
     report["objectNames"] = {
         name: item(name) is not None
         for name in (
-            "versionsToolbar", "versionsSearch", "versionsSort", "versionsCount",
-            "versionsRefreshButton", "versionsInstallButton", "versionsBrowseAllButton",
+            "versionsToolbar",
+            "versionsSearch",
+            "versionsSort",
+            "versionsCount",
+            "versionsRefreshButton",
+            "versionsInstallButton",
+            "versionsBrowseAllButton",
             "versionsResourceButton",
-            "versionsListView", "versionsLaunchButton", "versionsKillButton",
-            "versionsDetailPane", "versionsDetailBack", "versionsDetailTitle",
-            "versionsDetailMissing", "versionsDetailLaunch", "versionsDetailOpenFolder",
-            "versionsDetailVerify", "versionsDetailRename", "versionsDetailDelete",
-            "versionsDetailMods", "versionsDetailResources",
+            "versionsListView",
+            "versionsLaunchButton",
+            "versionsKillButton",
+            "versionsDetailPane",
+            "versionsDetailBack",
+            "versionsDetailTitle",
+            "versionsDetailMissing",
+            "versionsDetailLaunch",
+            "versionsDetailOpenFolder",
+            "versionsDetailVerify",
+            "versionsDetailRename",
+            "versionsDetailDelete",
+            "versionsDetailMods",
+            "versionsDetailResources",
         )
     }
 
@@ -469,9 +488,16 @@ def main() -> int:
     QTest.qWait(80)
     report["detail_missing_shown"] = visible("versionsDetailMissing")
     FAKE_VERSION.detail_data = {
-        "exists": True, "modsCount": 5, "path": "C:/mc/versions/1.20.4-forge",
-        "jsonPath": "", "vanilla": "1.20.4", "loader": "forge", "loaderVersion": "49.0.26",
-        "hasLoader": True, "javaMajor": 17, "modsDir": "C:/mc/mods",
+        "exists": True,
+        "modsCount": 5,
+        "path": "C:/mc/versions/1.20.4-forge",
+        "jsonPath": "",
+        "vanilla": "1.20.4",
+        "loader": "forge",
+        "loaderVersion": "49.0.26",
+        "hasLoader": True,
+        "javaMajor": 17,
+        "modsDir": "C:/mc/mods",
     }
     VERSIONS.select("1.20.4-forge-49.0.26")
     QTest.qWait(60)
@@ -486,8 +512,9 @@ def main() -> int:
     TR.setLanguage("en_US")
     QTest.qWait(150)
     report["refresh_text_en"] = text_of("versionsRefreshButton")
-    report["search_placeholder_en"] = str(item("versionsSearch").property("placeholderText")) \
-        if item("versionsSearch") is not None else "<missing>"
+    report["search_placeholder_en"] = (
+        str(item("versionsSearch").property("placeholderText")) if item("versionsSearch") is not None else "<missing>"
+    )
     TR.setLanguage("zh_CN")
     QTest.qWait(150)
     report["refresh_text_zh"] = text_of("versionsRefreshButton")
@@ -509,9 +536,11 @@ if __name__ == "__main__":
         traceback.print_exc()
         DEBUG = {
             "failed": repr(exc),
-            "names": sorted({
-                node.objectName() for node in _walk(ROOT.contentItem())
-            }) if ROOT is not None and ROOT.contentItem() is not None else [],
+            "names": (
+                sorted({node.objectName() for node in _walk(ROOT.contentItem())})
+                if ROOT is not None and ROOT.contentItem() is not None
+                else []
+            ),
             "route": str(NAV.property("currentRoute")),
             "load_state": VERSIONS.property("loadState"),
         }

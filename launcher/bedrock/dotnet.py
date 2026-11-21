@@ -19,12 +19,8 @@ from launcher.bedrock.source import USER_AGENT
 SDK_CHANNEL = "10.0"
 SDK_MAJOR_MINOR = "10."
 # 官方渠道元数据与直链模板
-RELEASES_METADATA_URL = (
-    f"https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/{SDK_CHANNEL}/releases.json"
-)
-SDK_INSTALLER_URL = (
-    "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-win-{arch}.exe"
-)
+RELEASES_METADATA_URL = f"https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/{SDK_CHANNEL}/releases.json"
+SDK_INSTALLER_URL = "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-win-{arch}.exe"
 SDK_DOWNLOAD_PAGE = "https://dotnet.microsoft.com/en-us/download/dotnet/10.0"
 
 _REQUEST_TIMEOUT = 30
@@ -61,10 +57,7 @@ def _registry_has_sdk10() -> bool:
         import winreg
     except ImportError:
         return False
-    roots = (
-        r"SOFTWARE\dotnet\Setup\InstalledVersions\x64\sdk",
-        r"SOFTWARE\dotnet\Setup\InstalledVersions\x86\sdk",
-    )
+    roots = (r"SOFTWARE\dotnet\Setup\InstalledVersions\x64\sdk", r"SOFTWARE\dotnet\Setup\InstalledVersions\x86\sdk")
     for root in roots:
         for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
             try:
@@ -118,10 +111,7 @@ def has_sdk10() -> bool:
                 timeout=_RUNTIME_LIST_TIMEOUT,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
-            if any(
-                line.strip().startswith(SDK_MAJOR_MINOR)
-                for line in (proc.stdout or "").splitlines()
-            ):
+            if any(line.strip().startswith(SDK_MAJOR_MINOR) for line in (proc.stdout or "").splitlines()):
                 return True
         except Exception as e:
             logger.debug(f"检测 .NET 10 SDK 失败 ({dotnet}): {e}")
@@ -145,11 +135,7 @@ def sdk_download_url(arch: Optional[str] = None) -> str:
     """生成当前架构的 .NET 10 SDK 官方下载直链（releases.json 取最新稳定版）"""
     arch = arch or detect_arch()
     try:
-        resp = requests.get(
-            RELEASES_METADATA_URL,
-            headers={"User-Agent": USER_AGENT},
-            timeout=_REQUEST_TIMEOUT,
-        )
+        resp = requests.get(RELEASES_METADATA_URL, headers={"User-Agent": USER_AGENT}, timeout=_REQUEST_TIMEOUT)
         resp.raise_for_status()
         version = resp.json().get("latest-sdk", "")
         if not version or not version.startswith(SDK_MAJOR_MINOR):

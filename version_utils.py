@@ -1623,10 +1623,7 @@ def scan_installed_loaders(minecraft_dir: str) -> Dict[str, List[str]]:
     return result
 
 
-def has_all_mod_loaders(
-    minecraft_dir: str,
-    loaders: Sequence[str] = FULL_HOUSE_LOADERS,
-) -> bool:
+def has_all_mod_loaders(minecraft_dir: str, loaders: Sequence[str] = FULL_HOUSE_LOADERS) -> bool:
     """是否每种指定加载器都至少装过一个版本
 
     Args:

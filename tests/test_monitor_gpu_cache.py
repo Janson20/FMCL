@@ -256,8 +256,7 @@ def test_negative_control_the_invariant_catches_the_pre_fix_pattern(svc):
 
     assert published[0] > 1000, f"写线程只发布了 {published[0]} 次，交替压力不足，负例自检没意义"
     assert spliced, (
-        "负例自检失效：修复前的读法一次拼接都没读到 —— 夹具太温柔，"
-        "并发用例里的「spliced == []」就不能当证据"
+        "负例自检失效：修复前的读法一次拼接都没读到 —— 夹具太温柔，" "并发用例里的「spliced == []」就不能当证据"
     )
     assert {item for tags in spliced for item in tags if item is not None} != set(), spliced[:5]
 

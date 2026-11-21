@@ -71,6 +71,7 @@ except ImportError:
     _gpu_detector_available = False
     logger.debug("gpu-detector 库不可用，多厂商 GPU 检测将降级")
 
+
 def _format_bytes(n: int) -> str:
     """将字节数格式化为可读字符串"""
     # D-27：这里是全仓唯一的这份四档实现（1024 阶梯、``.1f`` KB/MB、``.2f`` GB）。
@@ -175,8 +176,7 @@ class _GPUDetector:
             return False
         try:
             result = subprocess.run(
-                ["rocm-smi", "--showproductname", "--csv"],
-                capture_output=True, text=True, errors="replace", timeout=5,
+                ["rocm-smi", "--showproductname", "--csv"], capture_output=True, text=True, errors="replace", timeout=5
             )
             if result.returncode == 0 and "GPU" in result.stdout:
                 # 提取 GPU 名称
@@ -619,5 +619,3 @@ __all__ = [  # noqa: F822 —— 四个可用性标志由本模块的 __getattr_
     "keyboard_available",
     "gpu_detector_available",
 ]
-
-

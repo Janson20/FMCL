@@ -124,7 +124,7 @@ class TestPlayerLineParsing:
         "line",
         [
             "",
-            "[12:00:00] [Server thread/INFO]: Done (1.234s)! For help, type \"help\"",
+            '[12:00:00] [Server thread/INFO]: Done (1.234s)! For help, type "help"',
             "Steve[/127.0.0.1:5555] logged in with entity id 123",
             "Stopping the server",
             "<Steve> joined the gam",  # 被截断
@@ -226,14 +226,7 @@ class TestMemoryHelpers:
 
     @pytest.mark.parametrize(
         "mem_mb,expected",
-        [
-            (0, "0 MB"),
-            (512, "512 MB"),
-            (1023, "1023 MB"),
-            (1024, "1.0 GB"),
-            (1536, "1.5 GB"),
-            (2048, "2.0 GB"),
-        ],
+        [(0, "0 MB"), (512, "512 MB"), (1023, "1023 MB"), (1024, "1.0 GB"), (1536, "1.5 GB"), (2048, "2.0 GB")],
     )
     def test_format_memory_mb(self, mem_mb, expected):
         assert format_memory_mb(mem_mb) == expected
@@ -444,10 +437,7 @@ class TestServerService:
         logged = []
         exits = []
         code = ServerService().watch_server_exit(
-            lines,
-            get_process=lambda: proc,
-            on_log=logged.append,
-            on_exit=exits.append,
+            lines, get_process=lambda: proc, on_log=logged.append, on_exit=exits.append
         )
         assert (code, exits) == (9, [9])
         assert lines == ["hello"] and logged == ["hello"]
@@ -529,7 +519,8 @@ def test_subprocess_text_calls_tolerate_bad_bytes():
             if "errors" not in kwargs:
                 offenders.append(f"{path.relative_to(repo_root).as_posix()}:{node.lineno} {fname}")
     assert checked >= 10, f"只扫到 {checked} 处文本子进程调用，扫描范围是不是失效了？"
-    assert offenders == [], (
-        "下列调用读子进程文本输出时没有指定 errors=，在 `-X utf8`（项目自己的命令）下"
-        "会在 reader 线程抛 UnicodeDecodeError：\n  " + "\n  ".join(offenders)
+    assert (
+        offenders == []
+    ), "下列调用读子进程文本输出时没有指定 errors=，在 `-X utf8`（项目自己的命令）下" "会在 reader 线程抛 UnicodeDecodeError：\n  " + "\n  ".join(
+        offenders
     )

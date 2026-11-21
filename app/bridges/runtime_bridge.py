@@ -107,7 +107,11 @@ class RuntimeBridge(QObject):
     @Property(str, constant=True)
     def fluentModulePath(self) -> str:  # noqa: N802
         meipass = getattr(sys, "_MEIPASS", None)
-        base = Path(meipass) / "qml" if meipass else Path(__file__).resolve().parents[2] / "third_party" / "_install" / "qml"
+        base = (
+            Path(meipass) / "qml"
+            if meipass
+            else Path(__file__).resolve().parents[2] / "third_party" / "_install" / "qml"
+        )
         return str(base)
 
     @Property(bool, constant=True)

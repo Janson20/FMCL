@@ -46,11 +46,7 @@ def atomic_write_bytes(path: str | os.PathLike, data: bytes) -> None:
 
 
 def atomic_write_json(
-    path: str | os.PathLike,
-    data: Any,
-    *,
-    indent: Optional[int] = None,
-    separators: Optional[tuple] = None,
+    path: str | os.PathLike, data: Any, *, indent: Optional[int] = None, separators: Optional[tuple] = None
 ) -> None:
     """原子写入 JSON（`indent` / `separators` 由调用方按文件用途挑）。
 

@@ -331,7 +331,9 @@ def search_resource_packs(
         )
         return result
     except requests.exceptions.RequestException as e:
-        logger.warning(f"CurseForge 资源包搜索失败 (HTTP {getattr(e, 'response', None) and e.response.status_code}): {e}")
+        logger.warning(
+            f"CurseForge 资源包搜索失败 (HTTP {getattr(e, 'response', None) and e.response.status_code}): {e}"
+        )
         return {"data": [], "pagination": {"totalCount": 0}}
 
 
@@ -542,10 +544,7 @@ def _fetch_project_files_api(
     try:
         session = _get_session()
         resp = session.get(
-            f"{CURSEFORGE_API_BASE}/mods/{project_id}/files",
-            params=params,
-            headers=_auth_headers(),
-            timeout=15,
+            f"{CURSEFORGE_API_BASE}/mods/{project_id}/files", params=params, headers=_auth_headers(), timeout=15
         )
         resp.raise_for_status()
         data = resp.json().get("data", []) or []
@@ -591,10 +590,7 @@ def _parse_file_entry(project_id: int, f: Dict) -> Optional[Dict]:
         #: ``relationType`` 是 1=内嵌/2=可选/3=必需/4=工具/5=不兼容/6=包含，
         #: 统一收敛成四个词，与 Modrinth 的 ``dependency_type`` 同名。
         "dependencies": [
-            {
-                "project_id": str(d.get("modId", "")),
-                "kind": CF_RELATION_MAP.get(d.get("relationType", 3), "required"),
-            }
+            {"project_id": str(d.get("modId", "")), "kind": CF_RELATION_MAP.get(d.get("relationType", 3), "required")}
             for d in (f.get("dependencies") or [])
         ],
         "source": "curseforge",
@@ -657,9 +653,7 @@ def get_file_download_url(project_id: int, file_id: int) -> Optional[str]:
     # 1) 官方端点: GET /mods/{modId}/files/{fileId}/download-url
     try:
         resp = session.get(
-            f"{CURSEFORGE_API_BASE}/mods/{project_id}/files/{file_id}/download-url",
-            headers=_auth_headers(),
-            timeout=15,
+            f"{CURSEFORGE_API_BASE}/mods/{project_id}/files/{file_id}/download-url", headers=_auth_headers(), timeout=15
         )
         resp.raise_for_status()
         data = resp.json()
@@ -672,9 +666,7 @@ def get_file_download_url(project_id: int, file_id: int) -> Optional[str]:
     # 2) 回退: 文件详情中的 downloadUrl 字段
     try:
         resp = session.get(
-            f"{CURSEFORGE_API_BASE}/mods/{project_id}/files/{file_id}",
-            headers=_auth_headers(),
-            timeout=15,
+            f"{CURSEFORGE_API_BASE}/mods/{project_id}/files/{file_id}", headers=_auth_headers(), timeout=15
         )
         resp.raise_for_status()
         data = resp.json().get("data", {}) or {}
@@ -832,7 +824,12 @@ def install_mod(
     expected_hash = hashes.get(1)  # SHA-1 (algo=1)
 
     return download_file(
-        project_id, file_id, mods_dir, filename, expected_hash, sha1=True,
+        project_id,
+        file_id,
+        mods_dir,
+        filename,
+        expected_hash,
+        sha1=True,
         preferred_url=file_info.get("download_url", ""),
     )
 
@@ -1137,8 +1134,7 @@ def _fetch_curseforge_batch(
     all_data = list(first.get("data", []) or [])
     total_count = first.get("pagination", {}).get("totalCount", 0)
     logger.debug(
-        f"CF 批量拉取第0页: query={query!r}, loader={mod_loader!r}, "
-        f"totalCount={total_count}, items={len(all_data)}"
+        f"CF 批量拉取第0页: query={query!r}, loader={mod_loader!r}, " f"totalCount={total_count}, items={len(all_data)}"
     )
 
     # 顺序翻页拉取
@@ -1153,9 +1149,7 @@ def _fetch_curseforge_batch(
         if not page_data:
             break
         all_data.extend(page_data)
-        logger.debug(
-            f"CF 批量拉取第{page_idx}页: items={len(page_data)}, accumulated={len(all_data)}"
-        )
+        logger.debug(f"CF 批量拉取第{page_idx}页: items={len(page_data)}, accumulated={len(all_data)}")
 
     return all_data
 

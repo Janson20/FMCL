@@ -62,7 +62,6 @@ class Session:
         }
 
 
-
 def save(queue: PlayQueue, position_ms: int = 0, *, path: Optional[Path] = None) -> bool:
     """把队列与进度写进会话文件；队列为空时顺手删掉旧文件。
 
@@ -105,9 +104,7 @@ def load(*, path: Optional[Path] = None) -> Optional[Session]:
         return None
 
     tracks = [
-        t
-        for t in (Track.from_dict(d) for d in (queue.get("tracks") or []) if isinstance(d, dict))
-        if is_playable(t)
+        t for t in (Track.from_dict(d) for d in (queue.get("tracks") or []) if isinstance(d, dict)) if is_playable(t)
     ]
     if not tracks:
         return None

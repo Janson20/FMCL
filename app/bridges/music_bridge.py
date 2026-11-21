@@ -179,9 +179,7 @@ class MusicBridge(QObject):
         self._register_hotkeys()
         if self._host.migration.get("migrated"):
             counts = self._host.migration.get("counts") or {}
-            self.statusMessage.emit(
-                _("music_migrated").format(playlists=counts.get("playlists", 0)), "info"
-            )
+            self.statusMessage.emit(_("music_migrated").format(playlists=counts.get("playlists", 0)), "info")
 
     # ── SMTC（K-19）────────────────────────────────────────
 
@@ -204,15 +202,17 @@ class MusicBridge(QObject):
         self._smtc_parent = _SmtcParent(self)
         self._smtc = SMTCController()
         self._smtc.set_parent(self._smtc_parent)
-        self._smtc.initialize({
-            "play": player.play,
-            "pause": player.pause,
-            "stop": player.stop,
-            "next": player.next,
-            "previous": player.previous,
-            "seek_forward": lambda: self._smtc_seek(10_000),
-            "seek_back": lambda: self._smtc_seek(-10_000),
-        })
+        self._smtc.initialize(
+            {
+                "play": player.play,
+                "pause": player.pause,
+                "stop": player.stop,
+                "next": player.next,
+                "previous": player.previous,
+                "seek_forward": lambda: self._smtc_seek(10_000),
+                "seek_back": lambda: self._smtc_seek(-10_000),
+            }
+        )
         player.trackChanged.connect(self._sync_smtc_metadata)
         player.trackStarted.connect(self._sync_smtc_metadata)
         player.playingChanged.connect(self._sync_smtc_status)
@@ -253,10 +253,7 @@ class MusicBridge(QObject):
             self._smtc.clear()
             return
         self._smtc.update_now_playing(
-            title,
-            str(player.artist or ""),
-            str(player.album or ""),
-            self._smtc_cover_bytes(),
+            title, str(player.artist or ""), str(player.album or ""), self._smtc_cover_bytes()
         )
         self._last_smtc_progress_at = 0.0
         self._sync_smtc_status()
@@ -320,9 +317,7 @@ class MusicBridge(QObject):
         self._risk_status = _("music_risk_hint")
         self.biliRiskChanged.emit()
         self.biliRiskStatusChanged.emit()
-        self._risk_thread = threading.Thread(
-            target=self._run_bili_risk, args=(risk,), daemon=True, name="bili-risk"
-        )
+        self._risk_thread = threading.Thread(target=self._run_bili_risk, args=(risk,), daemon=True, name="bili-risk")
         self._risk_thread.start()
 
     def _run_bili_risk(self, risk: dict) -> None:
@@ -336,11 +331,7 @@ class MusicBridge(QObject):
             if src is None:
                 self.biliRiskFailed.emit(_("music_risk_failed"))
                 return
-            result = run_captcha_flow(
-                str(risk.get("gt") or ""),
-                str(risk.get("challenge") or ""),
-                stop_event=stop,
-            )
+            result = run_captcha_flow(str(risk.get("gt") or ""), str(risk.get("challenge") or ""), stop_event=stop)
             if not result:
                 self.biliRiskFailed.emit(_("music_risk_failed"))
                 return
@@ -480,17 +471,12 @@ class MusicBridge(QObject):
         if self._host is None:
             return False
         try:
-            added = self._host.library_controller.add_to_playlist(
-                str(playlist_id or ""), value, notify=False
-            )
+            added = self._host.library_controller.add_to_playlist(str(playlist_id or ""), value, notify=False)
         except Exception as exc:  # noqa: BLE001 - 歌单失败不能打崩主线程
             logger.warning("加入歌单失败: %s", exc)
             self.noticeRequested.emit(_("music_library_failed"), "error")
             return False
-        self.statusMessage.emit(
-            _("music_added_to_playlist") if added else _("music_already_in_playlist"),
-            "info",
-        )
+        self.statusMessage.emit(_("music_added_to_playlist") if added else _("music_already_in_playlist"), "info")
         return bool(added)
 
     @Slot(str, result="QVariant")
@@ -526,8 +512,7 @@ class MusicBridge(QObject):
             logger.warning("重命名歌单失败: %s", exc)
             ok = False
         self.statusMessage.emit(
-            _("music_playlist_renamed") if ok else _("music_system_playlist_readonly"),
-            "info" if ok else "error",
+            _("music_playlist_renamed") if ok else _("music_system_playlist_readonly"), "info" if ok else "error"
         )
         return bool(ok)
 
@@ -541,8 +526,7 @@ class MusicBridge(QObject):
             logger.warning("删除歌单失败: %s", exc)
             ok = False
         self.statusMessage.emit(
-            _("music_playlist_deleted") if ok else _("music_system_playlist_readonly"),
-            "info" if ok else "error",
+            _("music_playlist_deleted") if ok else _("music_system_playlist_readonly"), "info" if ok else "error"
         )
         return bool(ok)
 

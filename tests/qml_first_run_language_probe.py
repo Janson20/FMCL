@@ -84,7 +84,7 @@ STARTUP = StartupController(
     notice_fetcher=lambda: None,
     predownload_runner=lambda: None,
     terms_loader=lambda: "",
-    language_required=lambda: True,   # 本探针模拟"从没选过"
+    language_required=lambda: True,  # 本探针模拟"从没选过"
 )
 ENGINE.rootContext().setContextProperty("Startup", STARTUP)
 ENGINE._fmcl_bridges["Startup"] = STARTUP
@@ -119,8 +119,7 @@ def click(target: Any) -> bool:
         return False
     centre = target.mapToScene(QPointF(target.width() / 2, target.height() / 2))
     global_pos = ROOT.mapToGlobal(centre)
-    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
-                                (QEvent.MouseButtonRelease, Qt.NoButton)):
+    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
         APP.sendEvent(ROOT, QMouseEvent(event_type, centre, global_pos, Qt.LeftButton, buttons, Qt.NoModifier))
         QTest.qWait(40)
     return True
@@ -132,9 +131,11 @@ def visible(name: str) -> bool:
 
 
 def qml_errors() -> List[str]:
-    return [m for m in SINK.messages
-            if not any(marker in m for marker in BENIGN_MARKERS)
-            and any(marker in m for marker in QML_ERROR_MARKERS)]
+    return [
+        m
+        for m in SINK.messages
+        if not any(marker in m for marker in BENIGN_MARKERS) and any(marker in m for marker in QML_ERROR_MARKERS)
+    ]
 
 
 def main() -> int:
@@ -148,11 +149,11 @@ def main() -> int:
     report["overlay_after"] = visible("languageOverlay")
     report["agreement_opened_before_choice"] = bool(AGREEMENTS)
     report["options"] = sorted(
-        node.objectName() for node in walk(ROOT.contentItem())
-        if node.objectName().startswith("languageOption_")
+        node.objectName() for node in walk(ROOT.contentItem()) if node.objectName().startswith("languageOption_")
     )
     report["preselected"] = [
-        node.objectName() for node in walk(ROOT.contentItem())
+        node.objectName()
+        for node in walk(ROOT.contentItem())
         if node.objectName().startswith("languageOption_") and node.property("checked")
     ]
     report["confirm_text"] = str((item("languageConfirmButton") or ROOT).property("text") or "")
@@ -161,7 +162,8 @@ def main() -> int:
     report["clicked_option"] = click(item("languageOption_en_US"))
     QTest.qWait(80)
     report["checked_after_click"] = sorted(
-        node.objectName() for node in walk(ROOT.contentItem())
+        node.objectName()
+        for node in walk(ROOT.contentItem())
         if node.objectName().startswith("languageOption_") and node.property("checked")
     )
     report["clicked_confirm"] = click(item("languageConfirmButton"))

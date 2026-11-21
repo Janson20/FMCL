@@ -48,8 +48,13 @@ COMPONENTS_MANIFEST = REPO_ROOT / "qml" / "components" / "COMPONENTS.md"
 
 #: 与探针同一份过滤表：`qml_messages` 里出现这些字样就是真的 QML 报错
 QML_ERROR_MARKERS = ("is not defined", "TypeError", "Unable to assign", "Cannot assign", "ReferenceError")
-BENIGN_MARKERS = ("This plugin does not support", "QFont::setPointSize", "propagateSizeHints",
-                  "Failed to create", "QFontDatabase")
+BENIGN_MARKERS = (
+    "This plugin does not support",
+    "QFont::setPointSize",
+    "propagateSizeHints",
+    "Failed to create",
+    "QFontDatabase",
+)
 
 #: 探针里 UUID 行的形状：`UUID: ` + 前 20 字符 + `...`
 UUID_PREFIX = "UUID: "
@@ -87,7 +92,7 @@ def _run_probe() -> Dict[str, Any]:
     payload = None
     for line in completed.stdout.splitlines():
         if PROBE_MARKER in line:
-            payload = json.loads(line[line.index(PROBE_MARKER) + len(PROBE_MARKER):])
+            payload = json.loads(line[line.index(PROBE_MARKER) + len(PROBE_MARKER) :])
     assert payload is not None, (
         f"探针没有输出结果（exit={completed.returncode}）：\n"
         f"stdout={completed.stdout[-2000:]!r}\nstderr={completed.stderr[-2000:]!r}"
@@ -143,9 +148,11 @@ def test_probe_reports_no_qml_errors() -> None:
     """整场跑完没有 `TypeError` / 未定义引用 —— 尤其是分区销毁、语言与主题热切换之后：
     账号分区的绑定与信号处理都必须扛得住"桥还活着、页面已经没了"。"""
     messages = [str(item) for item in probe()["qml_messages"]]
-    errors = [item for item in messages
-              if any(marker in item for marker in QML_ERROR_MARKERS)
-              and not any(benign in item for benign in BENIGN_MARKERS)]
+    errors = [
+        item
+        for item in messages
+        if any(marker in item for marker in QML_ERROR_MARKERS) and not any(benign in item for benign in BENIGN_MARKERS)
+    ]
     assert errors == [], f"QML 报了错：{errors[:5]}"
     require_ok("QML 无 TypeError / 未定义引用")
 
@@ -175,16 +182,26 @@ def test_entry_anchors_and_three_rows_are_rendered() -> None:
     report = probe()
     missing = [name for name, found in report["objectNames"].items() if not found]
     assert missing == [], f"账号分区缺少这些控件：{missing}"
-    require_ok("设置页默认在启动器分区", "账户分区此刻没有渲染", "深链进入账号分区",
-               "账号页主要控件都在树里", "三个账号各一行（按 id 取）", "列表里三行都在（按 accountRow 计）")
+    require_ok(
+        "设置页默认在启动器分区",
+        "账户分区此刻没有渲染",
+        "深链进入账号分区",
+        "账号页主要控件都在树里",
+        "三个账号各一行（按 id 取）",
+        "列表里三行都在（按 accountRow 计）",
+    )
     assert report["row_names"] == ["\u2605 MainAccount", "OfflineGuy", "YggUser"]
 
 
 def test_row_rendering_marks_star_tags_and_uuid() -> None:
     """行渲染：★ 只在当前账号、三种类型徽标互不相同、UUID 截断到 20 字符 + `...`。"""
     report = probe()
-    require_ok("当前账号带 ★ 前缀（旧窗口 `account_manager.py:372` 同款）", "非当前账号没有 ★",
-               "类型徽标按 i18n 显示且三种互不相同", "UUID 行是 `UUID: xxx...` 且截断到 20 字符")
+    require_ok(
+        "当前账号带 ★ 前缀（旧窗口 `account_manager.py:372` 同款）",
+        "非当前账号没有 ★",
+        "类型徽标按 i18n 显示且三种互不相同",
+        "UUID 行是 `UUID: xxx...` 且截断到 20 字符",
+    )
     assert report["row_names"][0].startswith("\u2605 ")
     assert not any(name.startswith("\u2605") for name in report["row_names"][1:])
     assert len(set(report["type_tags"])) == 3 and all(report["type_tags"])
@@ -196,9 +213,13 @@ def test_row_rendering_marks_star_tags_and_uuid() -> None:
 def test_row_actions_follow_the_account_type() -> None:
     """行操作按账号类型给：「刷新Token」只有微软那行有，「设为当前」只有非当前行有，
     当前标记（标签 + 强调色指示条）全场各只出现一次。"""
-    require_ok("「当前」标签只有一个（在 MainAccount 那行）", "当前账号的强调色指示条只出现一次",
-               "只有微软账号那行有「刷新Token」按钮", "当前账号那行没有「设为当前」按钮",
-               "非当前账号那行有「设为当前」按钮")
+    require_ok(
+        "「当前」标签只有一个（在 MainAccount 那行）",
+        "当前账号的强调色指示条只出现一次",
+        "只有微软账号那行有「刷新Token」按钮",
+        "当前账号那行没有「设为当前」按钮",
+        "非当前账号那行有「设为当前」按钮",
+    )
 
 
 # ─── 切换当前账号（M-28 + M-13 的首页同步） ────────────────────
@@ -207,9 +228,13 @@ def test_row_actions_follow_the_account_type() -> None:
 def test_switching_the_current_account_updates_the_list_and_home() -> None:
     """点「设为当前」→ 服务被调 → 列表当场刷新（★ 跟着挪）→ **首页卡片同步**。"""
     report = probe()
-    require_ok("首页账号卡片有名字", "服务收到了切换请求", "当前账号换成 OfflineGuy（列表当场刷新）",
-               "首页卡片同步（M-13 的『侧边栏同步』在 QML 下的落点）",
-               "切换后「★」跟着挪（MainAccount 没了、OfflineGuy 有了）")
+    require_ok(
+        "首页账号卡片有名字",
+        "服务收到了切换请求",
+        "当前账号换成 OfflineGuy（列表当场刷新）",
+        "首页卡片同步（M-13 的『侧边栏同步』在 QML 下的落点）",
+        "切换后「★」跟着挪（MainAccount 没了、OfflineGuy 有了）",
+    )
 
 
 # ─── 删除（M-28） ──────────────────────────────────────────────
@@ -219,9 +244,16 @@ def test_delete_flow_confirms_by_name_cancels_and_removes() -> None:
     """确认框文案要带账号名；「取消」一行都不动；「确定」才真删 + 状态栏反馈。"""
     report = probe()
     assert "YggUser" in str(report["delete_message"]), f"确认框文案没带账号名：{report['delete_message']}"
-    require_ok("点删除弹出确认框", "确认框文案带账号名（旧 `account_delete_confirm` 的 {name}）",
-               "点「取消」不删账号", "点「取消」后确认框收回", "行数没变",
-               "点「确定」真的删了", "删除后 YggUser 那一行真的没了", "删除后状态栏有反馈")
+    require_ok(
+        "点删除弹出确认框",
+        "确认框文案带账号名（旧 `account_delete_confirm` 的 {name}）",
+        "点「取消」不删账号",
+        "点「取消」后确认框收回",
+        "行数没变",
+        "点「确定」真的删了",
+        "删除后 YggUser 那一行真的没了",
+        "删除后状态栏有反馈",
+    )
 
 
 # ─── 刷新 Token / 全部刷新（M-28 / A-25） ──────────────────────
@@ -247,19 +279,34 @@ def test_refresh_all_shows_a_progress_card_and_finishes() -> None:
 
 def test_offline_and_yggdrasil_forms_validate_then_create() -> None:
     """两张表单的就地校验：空名字 / 缺字段都拦下来（且不建账号）；填了名字就真建号。"""
-    require_ok("离线表单出现", "空名字就地报错（旧 `account_name_required`）", "空名字没有建账号",
-               "填了名字就建号", "新账号出现在列表里", "新账号自动成为当前账号（核心层行为）",
-               "表单提交后收回", "外置表单出现", "外置缺字段就地报错（旧 `account_ygg_fields_required`）",
-               "取消后表单收回")
+    require_ok(
+        "离线表单出现",
+        "空名字就地报错（旧 `account_name_required`）",
+        "空名字没有建账号",
+        "填了名字就建号",
+        "新账号出现在列表里",
+        "新账号自动成为当前账号（核心层行为）",
+        "表单提交后收回",
+        "外置表单出现",
+        "外置缺字段就地报错（旧 `account_ygg_fields_required`）",
+        "取消后表单收回",
+    )
 
 
 def test_microsoft_login_progress_cancel_and_success() -> None:
     """微软登录全流程：进度卡出现并禁用添加按钮 → 「取消」不建账号且提示已取消 →
     再登录成功后新账号进列表、进度卡收回。"""
-    require_ok("微软表单出现（说明 + 打开浏览器登录）", "登录期间进度卡出现并禁用添加按钮",
-               "取消按钮可用（本轮新增能力）", "取消后 busy 归位", "取消后没有建账号",
-               "取消后状态栏提示已取消", "取消按钮消失",
-               "微软登录成功后新账号进列表", "登录成功后进度卡收回")
+    require_ok(
+        "微软表单出现（说明 + 打开浏览器登录）",
+        "登录期间进度卡出现并禁用添加按钮",
+        "取消按钮可用（本轮新增能力）",
+        "取消后 busy 归位",
+        "取消后没有建账号",
+        "取消后状态栏提示已取消",
+        "取消按钮消失",
+        "微软登录成功后新账号进列表",
+        "登录成功后进度卡收回",
+    )
 
 
 # ─── 导入 / 导出（M-29） ───────────────────────────────────────
@@ -268,27 +315,35 @@ def test_microsoft_login_progress_cancel_and_success() -> None:
 def test_export_writes_the_file_and_calls_the_folder_opener() -> None:
     """导出链（旧实现是**两次**密码问答）：设密码 → 再输一遍核对 → 选文件 → 真写盘；
     结果框带路径，「打开目录」走注入的 opener（不是真开窗口）。"""
-    require_ok("导出第一步弹密码框", "密码框里的明文就是输入的内容（掩码只影响显示）",
-               "导出第 2 步仍在同一个对话框里（提示语换成「请再次输入」）",
-               "导出真的写了文件", "导出用了用户设的口令", "导出结果对话框出现",
-               "结果对话框带文件路径", "「打开目录」调用了注入的 opener",
-               "关掉结果框后对话框收回")
+    require_ok(
+        "导出第一步弹密码框",
+        "密码框里的明文就是输入的内容（掩码只影响显示）",
+        "导出第 2 步仍在同一个对话框里（提示语换成「请再次输入」）",
+        "导出真的写了文件",
+        "导出用了用户设的口令",
+        "导出结果对话框出现",
+        "结果对话框带文件路径",
+        "「打开目录」调用了注入的 opener",
+        "关掉结果框后对话框收回",
+    )
 
 
 def test_export_password_mismatch_goes_back_to_the_first_step() -> None:
     """两次密码不一致：退回第 1 步、**显示旧文案** `account_export_password_mismatch`、
     且一个字节都没写出去（旧实现是"弹警告 + 整段放弃"，判定与文案相同）。"""
     report = probe()
-    require_ok("两次不一致退回第 1 步并显示旧文案 `account_export_password_mismatch`",
-               "两次不一致时**没有**写文件", "两次一致后进入选文件环节（对话框收回）")
+    require_ok(
+        "两次不一致退回第 1 步并显示旧文案 `account_export_password_mismatch`",
+        "两次不一致时**没有**写文件",
+        "两次一致后进入选文件环节（对话框收回）",
+    )
     assert "不一致" in str(report["export_mismatch_error"]), report["export_mismatch_error"]
 
 
 def test_import_adds_an_account_and_reports_a_notice() -> None:
     """导入：密码框 → 选文件 → 账号数 +1，并给一条 success 级 Toast（旧键 `account_import_success`）。"""
     report = probe()
-    require_ok("导入第一步弹密码框", "导入后账号数增加",
-               "导入成功给了提示（Toast 走旧键 `account_import_success`）")
+    require_ok("导入第一步弹密码框", "导入后账号数增加", "导入成功给了提示（Toast 走旧键 `account_import_success`）")
     notice = report["import_notice"]
     assert notice.get("level") == "success", f"提示档位不对：{notice}"
     assert str(notice.get("message")) not in ("", "None"), f"提示没有文案：{notice}"

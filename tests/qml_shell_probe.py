@@ -113,11 +113,7 @@ def nav_delegates() -> Dict[str, Any]:
     content = listing.property("contentItem")
     if content is None:
         return {}
-    return {
-        child.objectName(): child
-        for child in content.childItems()
-        if child.objectName().startswith("navItem_")
-    }
+    return {child.objectName(): child for child in content.childItems() if child.objectName().startswith("navItem_")}
 
 
 def nav_group_rows() -> List[str]:
@@ -128,10 +124,7 @@ def nav_group_rows() -> List[str]:
     content = listing.property("contentItem")
     if content is None:
         return []
-    return sorted(
-        child.objectName() for child in content.childItems()
-        if child.objectName().startswith("navGroup_")
-    )
+    return sorted(child.objectName() for child in content.childItems() if child.objectName().startswith("navGroup_"))
 
 
 def nav_rows_by_position() -> List[str]:
@@ -158,8 +151,7 @@ def settle(timeout_ms: int = 3000) -> None:
         return
     waited = 0
     while waited < timeout_ms:
-        visible = [c for c in stack.childItems()
-                   if c.objectName().endswith("Page") and c.property("visible")]
+        visible = [c for c in stack.childItems() if c.objectName().endswith("Page") and c.property("visible")]
         if len(visible) <= 1:
             return
         QTest.qWait(50)
@@ -173,8 +165,7 @@ def click(target: Any) -> None:
     settle()
     centre = target.mapToScene(QPointF(target.width() / 2, target.height() / 2))
     global_pos = ROOT.mapToGlobal(centre)
-    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
-                                (QEvent.MouseButtonRelease, Qt.NoButton)):
+    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
         APP.sendEvent(ROOT, QMouseEvent(event_type, centre, global_pos, Qt.LeftButton, buttons, Qt.NoModifier))
         QTest.qWait(30)
     QTest.qWait(60)
@@ -233,10 +224,7 @@ def page_frame() -> Dict[str, Any]:
     page = current_page()
     if page is None:
         return {"routeId": "", "params": {}}
-    return {
-        "routeId": str(page.property("routeId") or ""),
-        "params": jsonable(page.property("routeParams")),
-    }
+    return {"routeId": str(page.property("routeId") or ""), "params": jsonable(page.property("routeParams"))}
 
 
 #: 三态 → （状态件根对象名, 标题对象名, 图标对象名）。
@@ -281,22 +269,20 @@ def walk() -> List[Dict[str, Any]]:
     for domain in [entry["id"] for entry in SHELL.navItems()]:
         NAV.reset()
         click(delegates.get(f"navItem_{domain}"))
-        rows.append({
-            "domain": domain,
-            "route": NAV.currentRoute,
-            "page": page_name(),
-            "depth": item("pageStack").property("depth"),
-            "frame": page_frame(),
-        })
+        rows.append(
+            {
+                "domain": domain,
+                "route": NAV.currentRoute,
+                "page": page_name(),
+                "depth": item("pageStack").property("depth"),
+                "frame": page_frame(),
+            }
+        )
     return rows
 
 
 def main() -> int:
-    report: Dict[str, Any] = {
-        "platform": APP.platformName(),
-        "bridges": BRIDGES,
-        "errors": [],
-    }
+    report: Dict[str, Any] = {"platform": APP.platformName(), "bridges": BRIDGES, "errors": []}
     if ROOT is None:
         report["errors"] = SINK.messages
         print(MARKER + json.dumps(report, ensure_ascii=False))
@@ -313,8 +299,7 @@ def main() -> int:
     # 这里留着它就是为了让测试能断言"旧的那条真的没了"（两条横条叠着是返工前的观感）。
     report["layers"] = {
         name: item(name) is not None
-        for name in ("appBar", "titleBar", "breadcrumb", "navigation", "pageStack",
-                     "statusBar", "globalSearchBox")
+        for name in ("appBar", "titleBar", "breadcrumb", "navigation", "pageStack", "statusBar", "globalSearchBox")
     }
     # 顶栏把"可交互项"声明成一个列表，App.qml 在完成时逐个登记进 FluFrameless 的命中测试
     # 白名单（不登记的话点击会被系统当成拖窗口吃掉：不报错、只是按钮没反应）。
@@ -330,9 +315,17 @@ def main() -> int:
     report["hitTest"] = {
         "declared": sorted(name for name in declared if name),
         "present": sorted(
-            name for name in ("backButton", "agentQuickVoice", "globalGameDirCombo",
-                              "globalSearchBox", "monitorButton", "notificationButton",
-                              "languageButton", "accountButton")
+            name
+            for name in (
+                "backButton",
+                "agentQuickVoice",
+                "globalGameDirCombo",
+                "globalSearchBox",
+                "monitorButton",
+                "notificationButton",
+                "languageButton",
+                "accountButton",
+            )
             if item(name) is not None
         ),
     }
@@ -373,13 +366,15 @@ def main() -> int:
         page.setProperty("contentState", expected)
         QTest.qWait(60)
         readout = state_readout()
-        states.append({
-            "expected": expected,
-            "state": readout["state"],
-            "shown": readout["shown"],
-            "icon": readout["icon"],
-            "label": readout["label"],
-        })
+        states.append(
+            {
+                "expected": expected,
+                "state": readout["state"],
+                "shown": readout["shown"],
+                "icon": readout["icon"],
+                "label": readout["label"],
+            }
+        )
     report["threeStates"] = states
 
     # 3) 状态条：绑定 + 到点自动清空（把 10 秒压成 150 ms 跑同一套机制）
@@ -431,12 +426,7 @@ def main() -> int:
     before = len(SINK.messages)
     opened = NAV.openDeepLink("fmcl://versions/detail?version=1.21.4")
     QTest.qWait(80)
-    report["deepLink"] = {
-        "returned": opened,
-        "page": page_name(),
-        "params": NAV.currentParams,
-        "frame": page_frame(),
-    }
+    report["deepLink"] = {"returned": opened, "page": page_name(), "params": NAV.currentParams, "frame": page_frame()}
 
     NAV.reset()
     SHELL.clearStatus()
@@ -490,11 +480,13 @@ def main() -> int:
     plugin_qml.write_text(
         'import QtQuick\nItem {\n    objectName: "pluginPage"\n'
         '    Text { objectName: "pluginLabel"; text: "plugin page" }\n}\n',
-        encoding="utf-8", newline="\n",
+        encoding="utf-8",
+        newline="\n",
     )
     before = len(SINK.messages)
     registered = NAV.registerPluginRoute(
-        "plugin/com.demo/main", "tab_agent", QUrl.fromLocalFile(str(plugin_qml)).toString(), "com.demo")
+        "plugin/com.demo/main", "tab_agent", QUrl.fromLocalFile(str(plugin_qml)).toString(), "com.demo"
+    )
     pushed = NAV.push("plugin/com.demo/main")
     QTest.qWait(200)
     report["pluginPage"] = {

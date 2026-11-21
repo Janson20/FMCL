@@ -85,9 +85,7 @@ BASELINE_PRISTINE_PROBES: Tuple[Tuple[str, bool], ...] = (
 
 def _git_has(spec: str) -> bool:
     """``git cat-file -e <spec>`` 是否成功（spec 形如 ``<提交>:<路径>``）。"""
-    return subprocess.run(
-        ["git", "cat-file", "-e", spec], capture_output=True, cwd=str(REPO_ROOT)
-    ).returncode == 0
+    return subprocess.run(["git", "cat-file", "-e", spec], capture_output=True, cwd=str(REPO_ROOT)).returncode == 0
 
 
 def check_baseline() -> Tuple[bool, str]:
@@ -126,35 +124,49 @@ class Move:
 
 
 MOVES: List[Move] = [
-    Move("achievement_defs.py", "services/achievement_defs.py",
-         "成就定义（成就数据结构、触发条件）", 1),
-    Move("achievement_engine.py", "services/achievement_engine.py",
-         "成就引擎（47 项成就、9 大分类、多阶段、SQLite 持久化）", 22,
-         (("from achievement_defs import", "from services.achievement_defs import"),)),
-    Move("achievement_sync.py", "services/achievement_sync.py",
-         "成就云存档同步（REST 推送/拉取/合并）", 4,
-         (("from achievement_engine import", "from services.achievement_engine import"),)),
-    Move("ui/server_config_schema.py", "services/server_config_schema.py",
-         "服务器配置项 schema（类型/范围/枚举校验）", 1),
-    Move("ui/music_lyrics.py", "services/music_lyrics.py",
-         "歌词解析（LRC/翻译/罗马音）", 4,
-         (("from ui.music_lyrics import", "from services.music_lyrics import"),)),
-    Move("ui/music_effects.py", "services/music_effects.py",
-         "音效 DSP（EQ/混响/变调/变速）", 1),
+    Move("achievement_defs.py", "services/achievement_defs.py", "成就定义（成就数据结构、触发条件）", 1),
+    Move(
+        "achievement_engine.py",
+        "services/achievement_engine.py",
+        "成就引擎（47 项成就、9 大分类、多阶段、SQLite 持久化）",
+        22,
+        (("from achievement_defs import", "from services.achievement_defs import"),),
+    ),
+    Move(
+        "achievement_sync.py",
+        "services/achievement_sync.py",
+        "成就云存档同步（REST 推送/拉取/合并）",
+        4,
+        (("from achievement_engine import", "from services.achievement_engine import"),),
+    ),
+    Move(
+        "ui/server_config_schema.py", "services/server_config_schema.py", "服务器配置项 schema（类型/范围/枚举校验）", 1
+    ),
+    Move(
+        "ui/music_lyrics.py",
+        "services/music_lyrics.py",
+        "歌词解析（LRC/翻译/罗马音）",
+        4,
+        (("from ui.music_lyrics import", "from services.music_lyrics import"),),
+    ),
+    Move("ui/music_effects.py", "services/music_effects.py", "音效 DSP（EQ/混响/变调/变速）", 1),
     # 补登记：这次搬家当初**漏登**了（shim 与测试侧清单都有它，唯独闸门这张表没有 ——
     # 于是"行数是否与原文一致"在闸门侧**从来没被校验过**）。补上它之后，
     # D-20 / D-22 的行数偏差才有了合法的登记位置（两张登记表的键集合必须一致）。
     # refs = 11：按本文件的口径（全仓 .py 里「模块点分路径 + 非标识符字符」的出现次数，
     # 不含临时探针目录）实测得出。
-    Move("ui/music_playlist.py", "services/music_playlist.py",
-         "歌单持久化（歌单增删改、排序、拼音检索）", 11),
-    Move("backup_manager.py", "services/backup_manager.py",
-         "存档备份管理（备份/恢复/删除/校验/导出/ZIP 压缩）", 8),
+    Move("ui/music_playlist.py", "services/music_playlist.py", "歌单持久化（歌单增删改、排序、拼音检索）", 11),
+    Move("backup_manager.py", "services/backup_manager.py", "存档备份管理（备份/恢复/删除/校验/导出/ZIP 压缩）", 8),
     # "音乐源适配"整块：9 个文件、约 164KB，UI 触点全为 0，
     # 整包搬走，不需要切分逻辑/界面。
-    Move("ui/music_source", "services/music_source",
-         "音乐源适配（网易云/QQ/酷狗/酷我/咪咕/B站）", 20,
-         (("from ui.music_source", "from services.music_source"),), package=True),
+    Move(
+        "ui/music_source",
+        "services/music_source",
+        "音乐源适配（网易云/QQ/酷狗/酷我/咪咕/B站）",
+        20,
+        (("from ui.music_source", "from services.music_source"),),
+        package=True,
+    ),
     # ─── Agent 服务 ──────────────────────────────────────────────
     # 实测：ui/agent/ 下除 agent_chat.py / agent_mixin.py / agent_mixin / voice_input.py
     # 之外，所有模块对 GUI 栈（tkinter/customtkinter/tkinterweb/tkhtmlview）的
@@ -162,44 +174,94 @@ MOVES: List[Move] = [
     # 形式，所以一条改写 `from ui.agent.` → `from services.agent.` 即可全覆盖。
     # refs 口径：全仓库 .py 中「模块点分路径 + 非标识符字符」的出现次数
     # （不含临时探针目录），避免 provider 命中 providers 这种子串误计。
-    Move("ui/agent/models.py", "services/agent/models.py",
-         "Agent 数据模型（模型目录 / ModelInfo / 默认模型）", 7,
-         (("from ui.agent.", "from services.agent."),)),
-    Move("ui/agent/stream.py", "services/agent/stream.py",
-         "SSE 流式解析（SSEParser / SSEEventType）", 3,
-         (("from ui.agent.", "from services.agent."),)),
-    Move("ui/agent/provider.py", "services/agent/provider.py",
-         "AI 提供商抽象层（BaseProvider / URL 归一化 / 连接测试）", 8,
-         (("from ui.agent.", "from services.agent."),)),
-    Move("ui/agent/session.py", "services/agent/session.py",
-         "会话管理（AgentSession 新建/加载/列表/删除/压缩）", 1,
-         (("from ui.agent.", "from services.agent."),)),
-    Move("ui/agent/system_prompt.py", "services/agent/system_prompt.py",
-         "系统提示词组装", 2,
-         (("from ui.agent.", "from services.agent."),)),
-    Move("ui/agent/permission.py", "services/agent/permission.py",
-         "权限三级判定（allow/deny/ask + 通配符规则 + 持久化）", 2,
-         (("from ui.agent.", "from services.agent."),)),
-    Move("ui/agent/config.py", "services/agent/config.py",
-         "Agent 配置（Provider 密钥 / 模型选择 / 权限规则读写）", 8,
-         (("from ui.agent.", "from services.agent."),)),
-    Move("ui/agent/skill.py", "services/agent/skill.py",
-         "技能加载（SKILL.md 扫描与 prompt 注入文本）", 2,
-         (("from ui.agent.", "from services.agent."),)),
+    Move(
+        "ui/agent/models.py",
+        "services/agent/models.py",
+        "Agent 数据模型（模型目录 / ModelInfo / 默认模型）",
+        7,
+        (("from ui.agent.", "from services.agent."),),
+    ),
+    Move(
+        "ui/agent/stream.py",
+        "services/agent/stream.py",
+        "SSE 流式解析（SSEParser / SSEEventType）",
+        3,
+        (("from ui.agent.", "from services.agent."),),
+    ),
+    Move(
+        "ui/agent/provider.py",
+        "services/agent/provider.py",
+        "AI 提供商抽象层（BaseProvider / URL 归一化 / 连接测试）",
+        8,
+        (("from ui.agent.", "from services.agent."),),
+    ),
+    Move(
+        "ui/agent/session.py",
+        "services/agent/session.py",
+        "会话管理（AgentSession 新建/加载/列表/删除/压缩）",
+        1,
+        (("from ui.agent.", "from services.agent."),),
+    ),
+    Move(
+        "ui/agent/system_prompt.py",
+        "services/agent/system_prompt.py",
+        "系统提示词组装",
+        2,
+        (("from ui.agent.", "from services.agent."),),
+    ),
+    Move(
+        "ui/agent/permission.py",
+        "services/agent/permission.py",
+        "权限三级判定（allow/deny/ask + 通配符规则 + 持久化）",
+        2,
+        (("from ui.agent.", "from services.agent."),),
+    ),
+    Move(
+        "ui/agent/config.py",
+        "services/agent/config.py",
+        "Agent 配置（Provider 密钥 / 模型选择 / 权限规则读写）",
+        8,
+        (("from ui.agent.", "from services.agent."),),
+    ),
+    Move(
+        "ui/agent/skill.py",
+        "services/agent/skill.py",
+        "技能加载（SKILL.md 扫描与 prompt 注入文本）",
+        2,
+        (("from ui.agent.", "from services.agent."),),
+    ),
     # engine.py 全仓库零调用点（除本次探针外 refs=0），但它有 1008 行纯逻辑，
     # 一并搬走留痕，不做删除。
-    Move("ui/agent/engine.py", "services/agent/engine.py",
-         "旧工具执行引擎（execute_tool 与 27 个 _xxx 实现，已被 tool_registry 取代）", 0,
-         (("from ui.agent.", "from services.agent."),)),
-    Move("ui/agent/tool_registry.py", "services/agent/tool_registry.py",
-         "工具注册表（ToolRegistry 单例 / 定义导出 / 结构化执行）", 3,
-         (("from ui.agent.", "from services.agent."),)),
-    Move("ui/agent/providers", "services/agent/providers",
-         "模型供应商适配（净读 AI / OpenAI / Anthropic / 自定义）", 21,
-         (("from ui.agent.", "from services.agent."),), package=True),
-    Move("ui/agent/tools", "services/agent/tools",
-         "Agent 工具实现（文件/版本/模组/整合包/资源/服务器/系统/网页）", 35,
-         (("from ui.agent.", "from services.agent."),), package=True),
+    Move(
+        "ui/agent/engine.py",
+        "services/agent/engine.py",
+        "旧工具执行引擎（execute_tool 与 27 个 _xxx 实现，已被 tool_registry 取代）",
+        0,
+        (("from ui.agent.", "from services.agent."),),
+    ),
+    Move(
+        "ui/agent/tool_registry.py",
+        "services/agent/tool_registry.py",
+        "工具注册表（ToolRegistry 单例 / 定义导出 / 结构化执行）",
+        3,
+        (("from ui.agent.", "from services.agent."),),
+    ),
+    Move(
+        "ui/agent/providers",
+        "services/agent/providers",
+        "模型供应商适配（净读 AI / OpenAI / Anthropic / 自定义）",
+        21,
+        (("from ui.agent.", "from services.agent."),),
+        package=True,
+    ),
+    Move(
+        "ui/agent/tools",
+        "services/agent/tools",
+        "Agent 工具实现（文件/版本/模组/整合包/资源/服务器/系统/网页）",
+        35,
+        (("from ui.agent.", "from services.agent."),),
+        package=True,
+    ),
 ]
 
 SHIM_TEMPLATE = '''"""{title}（转发 shim）
@@ -331,9 +393,7 @@ def _module_units(m: Move) -> List[Tuple[Path, Path, str, str]]:
 
 def git_original(path: str) -> str:
     """取 ``path`` 在**基线提交**（不是 HEAD）里的原文，见 ``BASELINE_COMMIT``。"""
-    out = subprocess.run(
-        ["git", "show", f"{BASELINE_COMMIT}:{path}"], capture_output=True, cwd=str(REPO_ROOT)
-    )
+    out = subprocess.run(["git", "show", f"{BASELINE_COMMIT}:{path}"], capture_output=True, cwd=str(REPO_ROOT))
     return out.stdout.decode("utf-8")
 
 
@@ -389,21 +449,30 @@ def regen_shim(m: Move, rep: Reporter) -> None:
             submodules = sorted(p.stem for p in impl_dir.glob("*.py") if p.name != "__init__.py")
         old_text = read(target)
         shim = PACKAGE_SHIM_TEMPLATE.format(
-            title=m.title, dst=m.dst, mod=m.src.replace("/", "."),
-            dst_mod=m.dst.replace("/", "."), submodules=tuple(submodules),
+            title=m.title,
+            dst=m.dst,
+            mod=m.src.replace("/", "."),
+            dst_mod=m.dst.replace("/", "."),
+            submodules=tuple(submodules),
         ).replace("{_DST}", m.dst.replace("/", "."))
     else:
         target = src
         old_text = read(target)
         shim = SHIM_TEMPLATE.format(
-            title=m.title, dst=m.dst, mod=m.src[:-3].replace("/", "."), refs=m.refs,
+            title=m.title,
+            dst=m.dst,
+            mod=m.src[:-3].replace("/", "."),
+            refs=m.refs,
             dst_mod=m.dst[:-3].replace("/", "."),
         )
     if "\r\n" in old_text:
         shim = shim.replace("\n", "\r\n")
     write(target, shim)
-    rep.check(f"{m.src} shim 已按当前模板重生成",
-              "sys.modules[__name__] = _impl" in read(target), f"{len(shim.splitlines())} 行")
+    rep.check(
+        f"{m.src} shim 已按当前模板重生成",
+        "sys.modules[__name__] = _impl" in read(target),
+        f"{len(shim.splitlines())} 行",
+    )
 
 
 def apply_move(m: Move, rep: Reporter) -> None:
@@ -422,9 +491,7 @@ def apply_move(m: Move, rep: Reporter) -> None:
 
     # 整包搬家：包内的每个子模块都要在**包自己的 __init__** 里登记别名，
     # 子模块文件本身不再单独留 shim（留着只会让人以为它还在起作用）。
-    submodule_names = (
-        sorted(p.stem for p in src.glob("*.py") if p.name != "__init__.py") if m.package else []
-    )
+    submodule_names = sorted(p.stem for p in src.glob("*.py") if p.name != "__init__.py") if m.package else []
 
     for old_file, new_file, old_mod, new_mod in units:
         text = read(old_file)
@@ -433,13 +500,14 @@ def apply_move(m: Move, rep: Reporter) -> None:
         for old, new in m.rewrites:
             moved = moved.replace(old, new)
 
-        rep.check(f"{old_file.name} 主体 AST 逐节点一致",
-                  strip_all_imports(text) == strip_all_imports(moved),
-                  f"{len(text.splitlines())} 行")
+        rep.check(
+            f"{old_file.name} 主体 AST 逐节点一致",
+            strip_all_imports(text) == strip_all_imports(moved),
+            f"{len(text.splitlines())} 行",
+        )
 
         write(new_file, moved)
-        rep.check(f"{new_file.relative_to(REPO_ROOT)} 已写入",
-                  new_file.exists(), f"{len(moved.splitlines())} 行")
+        rep.check(f"{new_file.relative_to(REPO_ROOT)} 已写入", new_file.exists(), f"{len(moved.splitlines())} 行")
 
         if m.package:
             # 只有包的 __init__ 需要 shim；子模块由它统一别名
@@ -447,13 +515,14 @@ def apply_move(m: Move, rep: Reporter) -> None:
                 old_file.unlink()
                 continue
             shim = PACKAGE_SHIM_TEMPLATE.format(
-                title=m.title, dst=m.dst, mod=m.src.replace("/", "."),
-                dst_mod=m.dst.replace("/", "."), submodules=tuple(submodule_names),
+                title=m.title,
+                dst=m.dst,
+                mod=m.src.replace("/", "."),
+                dst_mod=m.dst.replace("/", "."),
+                submodules=tuple(submodule_names),
             ).replace("{_DST}", m.dst.replace("/", "."))
         else:
-            shim = SHIM_TEMPLATE.format(
-                title=m.title, dst=m.dst, mod=old_mod, refs=m.refs, dst_mod=new_mod,
-            )
+            shim = SHIM_TEMPLATE.format(title=m.title, dst=m.dst, mod=old_mod, refs=m.refs, dst_mod=new_mod)
 
         if crlf:
             shim = shim.replace("\n", "\r\n")
@@ -471,7 +540,7 @@ REGISTERED_LINE_DELTAS: Dict[str, Tuple[int, str]] = {
         10,
         "设置 → AI 模型：AgentConfig 新增 thinking / "
         "reasoning_efforts 两个字段与序列化/反序列化，并补思考开关相关注释。"
-        "总行 +10（非空行 +8，多出的 2 行是空行）。"
+        "总行 +10（非空行 +8，多出的 2 行是空行）。",
     ),
     "services/music_effects.py": (
         99,
@@ -510,7 +579,7 @@ REGISTERED_LINE_DELTAS: Dict[str, Tuple[int, str]] = {
     ),
     "services/agent/engine.py": (
         1,
-        "读子进程文本输出的调用补 `errors=\"replace\"`。"
+        '读子进程文本输出的调用补 `errors="replace"`。'
         "`subprocess.run(..., text=True)` 不指定 encoding 时用 "
         "`locale.getpreferredencoding(False)`，而项目自己的文档命令是 "
         "`python -X utf8 -m pytest` —— UTF-8 模式下子进程按 OEM 码页输出的中文会在 "
@@ -525,8 +594,8 @@ REGISTERED_LINE_DELTAS: Dict[str, Tuple[int, str]] = {
         "D-155：每日签到的「连续 N 天」提示**一次都没显示过** —— "
         "`checkin()` 返回的是 `update_progress()` 的成就条目（`_build_item` 的键是 "
         "`progress_current` / `progress_stage` 那一套），既没有 `success` 也没有 `streak`，"
-        "而旧入口 `main.py:328-334` 恰恰按 `result.get(\"success\")` 判断要不要提示、"
-        "按 `result.get(\"streak\", 0)` 取天数。修法不是猜返回值，而是给引擎加一个只读接口 "
+        '而旧入口 `main.py:328-334` 恰恰按 `result.get("success")` 判断要不要提示、'
+        '按 `result.get("streak", 0)` 取天数。修法不是猜返回值，而是给引擎加一个只读接口 '
         "`get_checkin_streak()`：它读的就是 `checkin()` 自己写的那一行 "
         "`achievement_state.checkin_streak`，于是「签到成功! 连续 N 天」终于有真实来源。"
         "总行数 +28（非空行 +24，多出的 4 行是函数之间的空行与 docstring 分段）。"
@@ -583,7 +652,8 @@ def verify_move(m: Move, rep: Reporter) -> None:
                     imported_names.add(alias.asname or alias.name)
 
         own = [
-            n for n in vars(new)
+            n
+            for n in vars(new)
             if not n.startswith("__") and n not in imported_names and not isinstance(vars(new)[n], type(importlib))
         ]
         if not own and m.package and old_file.name == "__init__.py":
@@ -594,11 +664,13 @@ def verify_move(m: Move, rep: Reporter) -> None:
             # 产生两份模块对象（两个类 → isinstance 跨不过去）。
             subs = sorted(p.stem for p in (REPO_ROOT / m.dst).glob("*.py") if p.name != "__init__.py")
             bad = [
-                s for s in subs
+                s
+                for s in subs
                 if importlib.import_module(f"{old_mod}.{s}") is not importlib.import_module(f"{new_mod}.{s}")
             ]
-            rep.check(f"{new_mod} 是纯 re-export 包，改验 {len(subs)} 个子模块别名",
-                      bool(subs) and not bad, f"不一致 {bad}")
+            rep.check(
+                f"{new_mod} 是纯 re-export 包，改验 {len(subs)} 个子模块别名", bool(subs) and not bad, f"不一致 {bad}"
+            )
         else:
             rep.check(f"{new_mod} 有 {len(own)} 个自定义名", bool(own))
         missing = [n for n in own if not hasattr(old, n)]
@@ -617,8 +689,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="校验已搬的（不修改文件）")
     parser.add_argument("--apply", metavar="SRC", help="搬一个（用旧路径或模块名指定）")
     parser.add_argument("--apply-all", action="store_true", help="搬全部未搬的")
-    parser.add_argument("--regen-shims", action="store_true",
-                        help="按当前模板重写所有条目的 shim（不改实现文件）")
+    parser.add_argument("--regen-shims", action="store_true", help="按当前模板重写所有条目的 shim（不改实现文件）")
     args = parser.parse_args(argv)
 
     if args.list:
@@ -645,8 +716,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"       基线提交 = {BASELINE_COMMIT}", file=sys.stderr)
             print("       基线不可用时，本工具的任何比对结论都不成立，直接判失败。", file=sys.stderr)
             return 1
-        print(f"\n原文基线：{BASELINE_COMMIT[:7]} —— 「git 原文」一律取自这个**重构前**的提交，"
-              "与当前 HEAD 无关")
+        print(f"\n原文基线：{BASELINE_COMMIT[:7]} —— 「git 原文」一律取自这个**重构前**的提交，" "与当前 HEAD 无关")
 
     if args.regen_shims:
         for m in MOVES:

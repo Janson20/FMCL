@@ -114,9 +114,7 @@ def is_source_available(source_id: str) -> bool:
     return get_source(source_id) is not None
 
 
-def search_one(
-    source_id: str, keyword: str, page: int = 1, limit: int = 30
-) -> List[MusicInfo]:
+def search_one(source_id: str, keyword: str, page: int = 1, limit: int = 30) -> List[MusicInfo]:
     """单音源搜索，异常一律吞掉返回空列表。"""
     src = get_source(source_id)
     if src is None:
@@ -136,12 +134,7 @@ def search_one(
         return []
 
 
-def search_all(
-    keyword: str,
-    page: int = 1,
-    limit: int = 30,
-    source_ids: Optional[Iterable[str]] = None,
-) -> List[Dict]:
+def search_all(keyword: str, page: int = 1, limit: int = 30, source_ids: Optional[Iterable[str]] = None) -> List[Dict]:
     """并发搜索多个音源。
 
     Returns:
@@ -178,9 +171,7 @@ def search_all(
     return [{"source": sid, "results": out[sid], "total": totals.get(sid, 0)} for sid in ordered]
 
 
-def quality_order(
-    info: MusicInfo, quality: str = "320k", source_id: Optional[str] = None
-) -> List[str]:
+def quality_order(info: MusicInfo, quality: str = "320k", source_id: Optional[str] = None) -> List[str]:
     """这首歌在该音源上应该按什么顺序试音质（首项 = 首选档位）。
 
     单独暴露出来是为了让调用方**自己掌握降级过程**：只有它才知道最后真正取到
@@ -196,9 +187,7 @@ def quality_order(
     return _quality_attempt_order(best)
 
 
-def get_music_url_exact(
-    info: MusicInfo, quality: str = "320k", source_id: Optional[str] = None
-) -> Optional[str]:
+def get_music_url_exact(info: MusicInfo, quality: str = "320k", source_id: Optional[str] = None) -> Optional[str]:
     """只按**指定档位**取地址，不做降级（降级交给 :func:`quality_order` 的调用方）。"""
     src = get_source(source_id or info.source)
     if src is None:
@@ -210,9 +199,7 @@ def get_music_url_exact(
         return None
 
 
-def get_music_url(
-    info: MusicInfo, quality: str = "320k", source_id: Optional[str] = None
-) -> Optional[str]:
+def get_music_url(info: MusicInfo, quality: str = "320k", source_id: Optional[str] = None) -> Optional[str]:
     """获取指定歌曲在指定音源上的播放 URL（内部按档位逐级降级）。"""
     for q in quality_order(info, quality, source_id):
         url = get_music_url_exact(info, q, source_id)

@@ -181,9 +181,7 @@ def write_version_json(mc: Path, version: str, *, loader: str = "") -> Path:
     version_dir.mkdir(parents=True, exist_ok=True)
     payload = {"id": version, "type": "release"}
     if loader:
-        payload["libraries"] = [
-            {"name": f"net.minecraftforge:forge:{version}", "url": "https://example.invalid/"}
-        ]
+        payload["libraries"] = [{"name": f"net.minecraftforge:forge:{version}", "url": "https://example.invalid/"}]
     path = version_dir / f"{version}.json"
     import json as _json
 
@@ -239,9 +237,7 @@ def res_base(mc: Path, version: str, *, isolated: bool = False) -> Path:
     return (mc / "versions" / version) if isolated else mc
 
 
-def empty_resource_dir(
-    mc: Path, folder: str, *, version: str = "1.20.4-forge", isolated: bool = True
-) -> Path:
+def empty_resource_dir(mc: Path, folder: str, *, version: str = "1.20.4-forge", isolated: bool = True) -> Path:
     """建出（但**不放文件**）一个资源目录 —— 测"目录存在但里面是空的"那条空态。
 
     为什么需要它：隔离版本的资源目录**不会**被 `make_mc` 建出来（它只建全局那四个），
@@ -337,13 +333,11 @@ class TestSessionScan:
             result = session.refresh()
             assert result["status_key"] == key
             #: ① 建在**真正**那个 .minecraft 里
-            assert (absolute_mc / "versions" / "1.20.4-forge" / folder).is_dir(), (
-                f"{folder} 没建到 {absolute_mc}（基准目录被解析成了相对路径）"
-            )
+            assert (
+                absolute_mc / "versions" / "1.20.4-forge" / folder
+            ).is_dir(), f"{folder} 没建到 {absolute_mc}（基准目录被解析成了相对路径）"
             #: ② 工作目录下**不能**出现影子 .minecraft
-            assert not (cwd / ".minecraft").exists(), (
-                f"{folder} 建到了进程工作目录下的影子 .minecraft"
-            )
+            assert not (cwd / ".minecraft").exists(), f"{folder} 建到了进程工作目录下的影子 .minecraft"
 
     def test_resource_dir_in_matches_module_resource_dir(self, tmp_path: Path) -> None:
         """新入口 `resource_dir_in` 与原 `resource_dir` 的分支必须逐字一致。"""
@@ -385,10 +379,12 @@ class TestSessionScan:
         assert len(session.items) == 0
         assert session.load_state == STATE_LOADING
         #: 元数据到手之后条目才出现
-        session.apply_mods_metadata([
-            {"name": "a.jar", "path": str(session.mods_dir / "a.jar")},
-            {"name": "b.jar", "path": str(session.mods_dir / "b.jar")},
-        ])
+        session.apply_mods_metadata(
+            [
+                {"name": "a.jar", "path": str(session.mods_dir / "a.jar")},
+                {"name": "b.jar", "path": str(session.mods_dir / "b.jar")},
+            ]
+        )
         assert len(session.items) == 2
         assert session.load_state == STATE_READY
 
@@ -565,12 +561,26 @@ class TestSessionSearchAndPaging:
 
     def test_search_resets_the_page_and_filters_mods_on_five_fields(self, tmp_path: Path) -> None:
         session = self.build(tmp_path, 3)
-        session.apply_mods_metadata([
-            {"name": "Sodium", "modid": "sodium", "author": "jelly", "description": "render", "path": "/a",
-             "filename": "sodium.jar"},
-            {"name": "Lithium", "modid": "lithium", "author": "jelly", "description": "tick", "path": "/b",
-             "filename": "lithium.jar"},
-        ])
+        session.apply_mods_metadata(
+            [
+                {
+                    "name": "Sodium",
+                    "modid": "sodium",
+                    "author": "jelly",
+                    "description": "render",
+                    "path": "/a",
+                    "filename": "sodium.jar",
+                },
+                {
+                    "name": "Lithium",
+                    "modid": "lithium",
+                    "author": "jelly",
+                    "description": "tick",
+                    "path": "/b",
+                    "filename": "lithium.jar",
+                },
+            ]
+        )
         session.set_search("jelly")  # 先把页数撑到 1 页以上
         result = session.set_search("LITH")
         assert result is not None
@@ -665,12 +675,13 @@ class TestSessionUpdates:
         session = ResourceSession(ResourceService(), config=None, callbacks={"get_minecraft_dir": lambda: str(mc)})
         session.set_version("1.20.4-forge")
         session.refresh()
-        session.apply_mods_metadata([
-            {"name": "A", "path": str(mods / "a.jar"), "modid": "a", "version": "1.0", "disabled": False},
-            {"name": "B", "path": str(mods / "b.jar.disabled"), "modid": "b", "version": "1.0",
-             "disabled": True},
-            {"name": "C", "path": str(mods / "c.jar"), "modid": "", "version": "1.0", "disabled": False},
-        ])
+        session.apply_mods_metadata(
+            [
+                {"name": "A", "path": str(mods / "a.jar"), "modid": "a", "version": "1.0", "disabled": False},
+                {"name": "B", "path": str(mods / "b.jar.disabled"), "modid": "b", "version": "1.0", "disabled": True},
+                {"name": "C", "path": str(mods / "c.jar"), "modid": "", "version": "1.0", "disabled": False},
+            ]
+        )
         return session
 
     def test_updatable_mods_need_a_modid_and_must_be_enabled(self, tmp_path: Path) -> None:
@@ -843,13 +854,16 @@ class Harness:
                 if on_progress:
                     on_progress(i, len(mods))
                 if on_update:
-                    on_update(mod["modid"], {
-                        "project_id": "pid-" + mod["modid"],
-                        "latest_version": "9.9",
-                        "current_version": mod.get("version", ""),
-                        "mod_name": mod.get("name", mod["modid"]),
-                        "mod_path": mod.get("path", ""),
-                    })
+                    on_update(
+                        mod["modid"],
+                        {
+                            "project_id": "pid-" + mod["modid"],
+                            "latest_version": "9.9",
+                            "current_version": mod.get("version", ""),
+                            "mod_name": mod.get("name", mod["modid"]),
+                            "mod_path": mod.get("path", ""),
+                        },
+                    )
             return len(mods)
 
         def fake_batch(modids, update_info, game_version, mod_loader, workers=8, on_progress=None):
@@ -877,9 +891,7 @@ class Harness:
         self.context.shutdown()
 
 
-def write_mods(
-    mc: Path, count: int = 2, *, version: str = "1.20.4-forge", isolated: bool = True
-) -> None:
+def write_mods(mc: Path, count: int = 2, *, version: str = "1.20.4-forge", isolated: bool = True) -> None:
     """往"这个版本的模组目录"里放几个 jar。
 
     带加载器的版本走**版本隔离目录**（`versions/<id>/mods`），原版走全局
@@ -934,12 +946,7 @@ UPDATE_MODS = (
 def write_update_mods(mc: Path, *, version_id: str = "1.20.4-forge", isolated: bool = True) -> None:
     for spec in UPDATE_MODS:
         write_mod_jar(
-            mc,
-            spec["filename"],
-            modid=spec["modid"],
-            name=spec["name"],
-            version_id=version_id,
-            isolated=isolated,
+            mc, spec["filename"], modid=spec["modid"], name=spec["name"], version_id=version_id, isolated=isolated
         )
 
 

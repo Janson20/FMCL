@@ -99,14 +99,16 @@ def block_colors(image: QImage) -> List[List[RGB]]:
     "一半浅色一半背景"，判据就不稳；平均之后"整块是不是浅色"是确定的。
     """
     small = image.scaled(
-        max(1, image.width() // DOWNSCALE), max(1, image.height() // DOWNSCALE),
-        Qt.IgnoreAspectRatio, Qt.SmoothTransformation,
+        max(1, image.width() // DOWNSCALE),
+        max(1, image.height() // DOWNSCALE),
+        Qt.IgnoreAspectRatio,
+        Qt.SmoothTransformation,
     ).convertToFormat(QImage.Format.Format_RGB32)
     raw = bytes(small.constBits())
     stride = small.sizeInBytes() // small.height()
     grid: List[List[RGB]] = []
     for y in range(small.height()):
-        row = raw[y * stride:y * stride + small.width() * 4]
+        row = raw[y * stride : y * stride + small.width() * 4]
         grid.append([(row[x * 4 + 2], row[x * 4 + 1], row[x * 4]) for x in range(small.width())])
     return grid
 
@@ -134,10 +136,15 @@ def find_slabs(counter: Counter, positions: Mapping[RGB, Sequence[Tuple[int, int
         height = max(ys) - min(ys) + 1
         fill = count / float(width * height)
         if fill >= SLAB_MIN_FILL and height >= SLAB_MIN_HEIGHT:
-            found.append({
-                "color": hex_of(color), "blocks": count, "bbox": [width, height],
-                "fill": round(fill, 2), "luma": round(relative_luminance(color), 3),
-            })
+            found.append(
+                {
+                    "color": hex_of(color),
+                    "blocks": count,
+                    "bbox": [width, height],
+                    "fill": round(fill, 2),
+                    "luma": round(relative_luminance(color), 3),
+                }
+            )
     return sorted(found, key=lambda row: -row["blocks"])
 
 

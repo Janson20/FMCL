@@ -508,9 +508,7 @@ class PluginService(Service):
         return bool(ok), str(message or "")
 
     def market_update(
-        self,
-        plugin_id: str,
-        progress_callback: Optional[Callable[[str, int, int], None]] = None,
+        self, plugin_id: str, progress_callback: Optional[Callable[[str, int, int], None]] = None
     ) -> Tuple[bool, str]:
         manager = self._manager
         if not self._ready or manager is None:

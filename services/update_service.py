@@ -32,9 +32,7 @@ class UpdateService(Service):
         return info if isinstance(info, dict) else None
 
     def download(
-        self,
-        release: Dict[str, Any],
-        progress_callback: Optional[Callable[[int, int], None]] = None,
+        self, release: Dict[str, Any], progress_callback: Optional[Callable[[int, int], None]] = None
     ) -> Tuple[Optional[str], str]:
         """按当前平台选安装包并下载。返回 (路径, 错误码)。"""
         from updater import download_update, find_suitable_asset
@@ -42,11 +40,7 @@ class UpdateService(Service):
         asset = find_suitable_asset(list(release.get("assets") or []))
         if not asset:
             return None, "no_asset"
-        path = download_update(
-            asset,
-            tag_name=str(release.get("tag_name") or ""),
-            progress_callback=progress_callback,
-        )
+        path = download_update(asset, tag_name=str(release.get("tag_name") or ""), progress_callback=progress_callback)
         if not path:
             return None, "download_failed"
         return str(path), ""

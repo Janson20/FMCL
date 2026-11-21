@@ -107,7 +107,7 @@ class Entry:
     """一条缺陷的期望状态。"""
 
     defect: str
-    state: str                       # "已修" | "挂账"
+    state: str  # "已修" | "挂账"
     summary: str
     where: str
     #: 「已修」的判据：这些片段必须**都在**（第一个文件的 `markers` 里）
@@ -130,7 +130,7 @@ def _d04_cancel_button(text: Optional[str] = None) -> Tuple[bool, str]:
     start = text.find("cancel_btn = tk.Button(")
     if start < 0:
         return False, "找不到 cancel_btn 的创建处"
-    block = text[start:start + 400]
+    block = text[start : start + 400]
     ok = 'text=_("cancel")' in block and '_("confirm")' not in block
     return ok, f"cancel_btn 的文案：{'cancel' if ok else '仍是 confirm/其它'}"
 
@@ -143,7 +143,7 @@ def _d28_no_redundant_flag(text: Optional[str] = None) -> Tuple[bool, str]:
     if start < 0:
         return False, "找不到 server_join_done 分支"
     end = text.find('elif task_type == "server_join_error":', start)
-    branch = text[start:end if end > 0 else start + 800]
+    branch = text[start : end if end > 0 else start + 800]
     ok = "self._running = True" not in branch
     return ok, "server_join_done 分支" + ("已无冗余赋值" if ok else "仍有 self._running = True")
 
@@ -167,8 +167,7 @@ def _d10_snapshot_is_immutable() -> Tuple[bool, str]:
     first = tuple(getattr(parser, "lines", ()))
     parser.parse("[00:09.00]第二首")
     after = tuple(getattr(parser, "lines", ()))
-    ok = (len(first) == 2 and len(after) == 1
-          and all("第一首" in line.text for line in first))
+    ok = len(first) == 2 and len(after) == 1 and all("第一首" in line.text for line in first)
     return ok, f"旧快照 {len(first)} 行 -> 解析后仍是 {len(first)} 行，新快照 {len(after)} 行"
 
 
@@ -183,10 +182,11 @@ def _d17_lookup_is_pure() -> Tuple[bool, str]:
     parser.get_line_at(1500)
     parser.get_line_at(2500)
     after = dict(getattr(parser, "__dict__", {}))
-    ok = (before.keys() == after.keys()
-          and "_search_cache" not in after
-          and "_search_cache" not in text)
-    return ok, f"连续两次查询后实例状态{'未变' if before == after else '变了'}；缓存字段{'已删除' if '_search_cache' not in after else '仍在'}"
+    ok = before.keys() == after.keys() and "_search_cache" not in after and "_search_cache" not in text
+    return (
+        ok,
+        f"连续两次查询后实例状态{'未变' if before == after else '变了'}；缓存字段{'已删除' if '_search_cache' not in after else '仍在'}",
+    )
 
 
 def _d18_boundaries() -> Tuple[bool, str]:
@@ -219,8 +219,12 @@ def _d20_writable_dir_fallback() -> Tuple[bool, str]:
     这条就红。
     """
     text = source("services/music_playlist.py")
-    ok = ("_writable_data_dir" in text and "_is_writable_dir" in text
-          and "_get_user_data_dir" in text and "get_music_data_dir" in text)
+    ok = (
+        "_writable_data_dir" in text
+        and "_is_writable_dir" in text
+        and "_get_user_data_dir" in text
+        and "get_music_data_dir" in text
+    )
     return ok, "写盘目录解析" + ("已带同构回退" if ok else "仍是裸 mkdir")
 
 
@@ -240,19 +244,20 @@ def _d11_published_cache_only() -> Tuple[bool, str]:
     这里不重复判 —— 检测器自己在初始化期往私有 dict 里塞字段是**约定允许**的。
     """
     text = source("services/monitor_service.py")
-    ok = ("self._gpu_cache = " in text and "snapshot = self._gpu_cache" in text
-          and "import json" in text
-          and (REPO_ROOT / "tests" / "test_monitor_gpu_cache.py").is_file())
-    return ok, ("一次性发布 + 读侧一次性绑定 + 守卫用例"
-                if ok else "缺发布/绑定/守卫之一")
+    ok = (
+        "self._gpu_cache = " in text
+        and "snapshot = self._gpu_cache" in text
+        and "import json" in text
+        and (REPO_ROOT / "tests" / "test_monitor_gpu_cache.py").is_file()
+    )
+    return ok, ("一次性发布 + 读侧一次性绑定 + 守卫用例" if ok else "缺发布/绑定/守卫之一")
 
 
 def _d19_duration_delegates() -> Tuple[bool, str]:
     """D-19：界面侧的播放时长以"实际文件"为准，折算那一步交给服务层唯一实现。"""
     text = source("ui/app_music.py")
     service = source("services/music_effects.py")
-    ok = ("def _music_playback_duration" in text and "effective_duration" in text
-          and "def effective_duration" in service)
+    ok = "def _music_playback_duration" in text and "effective_duration" in text and "def effective_duration" in service
     return ok, "时长基准" + ("已接服务层折算" if ok else "仍是本地两份实现之一")
 
 
@@ -268,8 +273,7 @@ def _d24_dead_code_removed() -> Tuple[bool, str]:
     monitor = source("ui/app_monitor.py")
     service = source("services/monitor_service.py")
     gone = [name for name in ("_net_prev", "_disk_prev") if name not in monitor]
-    ok = (len(gone) == 2 and "import subprocess" not in monitor
-          and "import os" not in service.split("def ")[0])
+    ok = len(gone) == 2 and "import subprocess" not in monitor and "import os" not in service.split("def ")[0]
     return ok, f"已消失：{gone}；app_monitor 无 subprocess 导入"
 
 
@@ -290,8 +294,7 @@ def _d27_single_formatter() -> Tuple[bool, str]:
 def _d146_cleanup_wired() -> Tuple[bool, str]:
     """D-146：`_music_cleanup()` 接回了退出路径（一次性闸门 + 退出判据在场）。"""
     text = source("ui/app_music.py")
-    ok = ("_music_exit_flushed" in text and "_music_cleanup" in text
-          and "def _music_stop" in text)
+    ok = "_music_exit_flushed" in text and "_music_cleanup" in text and "def _music_stop" in text
     return ok, "退出收尾" + ("已接回退出路径" if ok else "仍是死代码")
 
 
@@ -319,8 +322,9 @@ def _d152_qml_overlay_never_shuts_down_gpu() -> Tuple[bool, str]:
     """D-152（挂账）：QML 监控悬浮窗从不 `shutdown_gpu()`（桥里没有这个调用）。"""
     text = source("app/bridges/overlay_bridge.py")
     return ("shutdown_gpu" not in text), (
-        "overlay_bridge 里" + ("没有 shutdown_gpu（现象仍在）" if "shutdown_gpu" not in text
-                              else "已接上（可以改成「已修」了）"))
+        "overlay_bridge 里"
+        + ("没有 shutdown_gpu（现象仍在）" if "shutdown_gpu" not in text else "已接上（可以改成「已修」了）")
+    )
 
 
 def _d150_product_disables_disk_cache(text: Optional[str] = None) -> Tuple[bool, str]:
@@ -464,13 +468,15 @@ def _d154_progress_is_not_behind_the_clock_guard(text: Optional[str] = None) -> 
         )
 
     guarded = [
-        node.lineno for node in ast.walk(tree)
+        node.lineno
+        for node in ast.walk(tree)
         if isinstance(node, ast.If) and "elapsed" in ast.dump(node.test) and calls_emit(node)
     ]
     if guarded:
         return False, f"第 {guarded} 行的 `if ... elapsed ...` 里又在发进度了（D-154 回归：emit 被时钟守卫挡住）"
     inside = [
-        node.lineno for node in ast.walk(tree)
+        node.lineno
+        for node in ast.walk(tree)
         if isinstance(node, ast.FunctionDef) and node.name == "download_multi" and calls_emit(node)
     ]
     if not inside:
@@ -571,8 +577,7 @@ def _d163_component_bindings_survive_teardown(text: Optional[str] = None) -> Tup
     if "color: control.faceColor()" in code:
         problems.append("color 又是裸调 `control.faceColor()` 了")
     #: 正例：两种修法至少要有一种 —— 只读属性，或"先判函数在不在"
-    if not problems and "property color borderColor" not in button \
-            and "control.borderColor ?" not in button:
+    if not problems and "property color borderColor" not in button and "control.borderColor ?" not in button:
         problems.append("既没有只读属性、也没有函数兜底 —— 绑定会在析构期抛错")
     return (not problems, "；".join(problems) or "配色的绑定在析构期不会抛（只读属性或函数兜底）")
 
@@ -718,21 +723,27 @@ def _d167_repair_reuses_the_install_chain(text: Optional[str] = None) -> Tuple[b
         stub = _Stub(root)
         version_dir = stub.get_versions_dir() / "1.20.4"
         version_dir.mkdir(parents=True)
-        (version_dir / "1.20.4.json").write_text(json.dumps({
-            "id": "1.20.4",
-            "libraries": [{
-                "name": "g:b:1",
-                "downloads": {"artifact": {
-                    "path": "g/b/1/b-1.jar",
-                    "sha1": hashlib.sha1(good).hexdigest(),
-                    "url": "https://libs/b.jar",
-                }},
-            }],
-            "downloads": {"client": {
-                "sha1": hashlib.sha1(jar).hexdigest(),
-                "url": "https://x/client.jar",
-            }},
-        }), encoding="utf-8")
+        (version_dir / "1.20.4.json").write_text(
+            json.dumps(
+                {
+                    "id": "1.20.4",
+                    "libraries": [
+                        {
+                            "name": "g:b:1",
+                            "downloads": {
+                                "artifact": {
+                                    "path": "g/b/1/b-1.jar",
+                                    "sha1": hashlib.sha1(good).hexdigest(),
+                                    "url": "https://libs/b.jar",
+                                }
+                            },
+                        }
+                    ],
+                    "downloads": {"client": {"sha1": hashlib.sha1(jar).hexdigest(), "url": "https://x/client.jar"}},
+                }
+            ),
+            encoding="utf-8",
+        )
         broken = stub.minecraft_dir / "libraries" / "g" / "b" / "1" / "b-1.jar"
         broken.parent.mkdir(parents=True, exist_ok=True)
         broken.write_bytes(b"tampered")
@@ -818,8 +829,7 @@ def _d172_callbacks_survive_the_mro(text: Optional[str] = None) -> Tuple[bool, s
         stub = ShadowedInstallStub(_Path(raw))
         seen: List[Tuple[int, int, str]] = []
         ok, installed = stub.install_version(
-            "1.20.4", "无",
-            on_progress=lambda current, total, text: seen.append((current, total, text)),
+            "1.20.4", "无", on_progress=lambda current, total, text: seen.append((current, total, text))
         )
     if not ok or installed != "1.20.4":
         return False, f"被遮住的 MRO 下安装没跑通：{ok} / {installed}"
@@ -935,9 +945,16 @@ def _d176_tests_never_write_the_real_config(text: Optional[str] = None) -> Tuple
     if "isolate_config_writes" not in conftest:
         return False, "conftest 没装守卫（进程内测试仍会写用户配置）"
     missing = [
-        name for name in ("_smoke_driver.py", "visual_probe.py", "qml_startup_probe.py",
-                          "qml_install_probe.py", "qml_versions_probe.py", "qml_home_probe.py",
-                          "qml_shell_probe.py")
+        name
+        for name in (
+            "_smoke_driver.py",
+            "visual_probe.py",
+            "qml_startup_probe.py",
+            "qml_install_probe.py",
+            "qml_versions_probe.py",
+            "qml_home_probe.py",
+            "qml_shell_probe.py",
+        )
         if "isolate_config_writes" not in (REPO_ROOT / "tests" / name).read_text(encoding="utf-8")
     ]
     if missing:
@@ -1269,9 +1286,7 @@ def _d179_restart_keeps_the_app_alive_on_failure() -> Tuple[bool, str]:
     def boom(argv: Any, **kwargs: Any) -> None:
         raise OSError("进程创建失败")
 
-    service = SettingsService(
-        launcher=launcher, config=config, spawn=boom, request_quit=lambda: quits.append(True)
-    )
+    service = SettingsService(launcher=launcher, config=config, spawn=boom, request_quit=lambda: quits.append(True))
     service.begin_draft()
     service.set_draft("mirror_enabled", False)
     result = service.save_and_restart()
@@ -1339,7 +1354,7 @@ def _d182_tr_refresh_syncs_the_language_code() -> Tuple[bool, str]:
     （下拉框选中项与"当前语言"对不上，探针里表现为"语言没切"）。
     """
     bridge = source("app/bridges/tr_bridge.py")
-    if "current = str(self._i18n.get_current_language() or \"\")" not in bridge:
+    if 'current = str(self._i18n.get_current_language() or "")' not in bridge:
         return False, "refresh() 没有重读语言代码（D-182 回归）"
     if "self._language = current or self._language" not in bridge:
         return False, "refresh() 读到空值时没有兜底"
@@ -1404,7 +1419,7 @@ def _d185_theme_engine_messages_are_still_chinese() -> Tuple[bool, str]:
     markers = ('return False, "主题文件中没有颜色定义"', 'return False, "JSON 格式无效"')
     if not has(engine, *markers):
         return False, "引擎里的中文文案变了（这条挂账的判据要跟着改）"
-    if "self.statusMessage.emit(message, \"success\" if ok else \"error\")" not in bridge:
+    if 'self.statusMessage.emit(message, "success" if ok else "error")' not in bridge:
         return False, "桥不再原样透出引擎消息了（挂账的理由要重新评估）"
     return True, "引擎消息仍是中文、桥仍原样透出（阶段 4 一起改）"
 
@@ -1488,7 +1503,7 @@ def _d191_account_section_is_wired_once() -> Tuple[bool, str]:
     for token, expected in (
         ("Component {\n        id: accountSection", 1),
         ("id: placeholderSection", 1),
-        ("objectName: \"accountSection\"", 1),
+        ('objectName: "accountSection"', 1),
         ("function componentFor(name)", 1),
     ):
         count = page.count(token)
@@ -1577,7 +1592,7 @@ def _d193_progress_keys_are_not_shown_as_text() -> Tuple[bool, str]:
         problems.append("服务层没有把占位键放进 message_key")
     if 'if kind == "microsoft":\n            return "account_ms_verifying"' not in service:
         problems.append("微软登录的占位键不是 account_ms_verifying（可能被改回 message 了）")
-    if 'message=self._status_key(kind)' in service:
+    if "message=self._status_key(kind)" in service:
         problems.append("服务层又把占位键写进 message 了（键名会上屏）")
 
     bridge = source("app/bridges/accounts_bridge.py")
@@ -1669,7 +1684,7 @@ def _d196_button_binding_form_is_safe() -> Tuple[bool, str]:
         problems.append("面板色不再是普通函数（实测这条会引出 Cannot find member data）")
     if "function borderColor()" not in button:
         problems.append("描边色不再是普通函数")
-    if "import \"Contrast.js\"" in button or "as Contrast" in button:
+    if 'import "Contrast.js"' in button or "as Contrast" in button:
         problems.append("又引入了 JS 模块 import（实测会引出 Cannot find member data）")
     if "color: control.faceColor ? control.faceColor()" not in button:
         problems.append("面板色的绑定没有走 D-163 的「先判函数在不在」兜底")
@@ -1710,14 +1725,14 @@ def _d195_login_failure_is_not_silent() -> Tuple[bool, str]:
     bridge = source("app/bridges/accounts_bridge.py")
     page = source("qml/pages/settings/SettingsPage.qml")
     problems: List[str] = []
-    if "self.last_error: str = \"\"" not in core:
+    if 'self.last_error: str = ""' not in core:
         problems.append("核心层没有 last_error（界面拿不到失败原因）")
     if "def login_error_detail(" not in service:
         problems.append("服务层没有 login_error_detail()")
     if "def _fail(" not in bridge:
         problems.append("桥没有登录失败的专用收尾（状态 + 带原因的提示）")
     else:
-        fail_block = bridge[bridge.index("def _fail("):]
+        fail_block = bridge[bridge.index("def _fail(") :]
         fail_block = fail_block[: fail_block.index("def _status(")]
         #: 顺序：先发状态栏那句（它只是 emit，绝不会被后面的取原因/刷首页弄丢）
         if fail_block.index("self._status(title") > fail_block.index("login_error_detail"):
@@ -1822,13 +1837,13 @@ def _d189_settings_draft_is_rebased() -> Tuple[bool, str]:
     config.language = "en_US"
     service = SettingsService(launcher=launcher, config=config, i18n=i18n)
     service.begin_draft()
-    service.set_draft("theme_name", "ocean")     # 草稿里 language 仍是 en_US
-    launcher.set_language("zh_CN")               # 顶栏地球切到中文（改的是已保存值）
+    service.set_draft("theme_name", "ocean")  # 草稿里 language 仍是 en_US
+    launcher.set_language("zh_CN")  # 顶栏地球切到中文（改的是已保存值）
     i18n.current = "zh_CN"
-    service.begin_draft()                        # 进设置页 → 重定基线
+    service.begin_draft()  # 进设置页 → 重定基线
     if service.current_draft().get("language") != "zh_CN":
         return False, f"草稿没有重定基线：{service.current_draft().get('language')!r}"
-    service.set_draft("theme_name", "forest")    # 任意一次主题预览
+    service.set_draft("theme_name", "forest")  # 任意一次主题预览
     if i18n.current != "zh_CN":
         return False, f"预览把过期的语言按回了内存：{i18n.current!r}"
     result = service.commit()
@@ -1876,455 +1891,710 @@ def _d188_locale_values_have_no_decorative_emoji() -> Tuple[bool, str]:
 LEDGER: Dict[str, Entry] = {
     # ─── 返工 E 组本轮修好的（正向断言） ───────────────────────────
     "D-04": Entry(
-        defect="D-04", state="已修",
+        defect="D-04",
+        state="已修",
         summary="隐私弹窗的「拒绝」按钮文案写着「确定 / OK / 確定」",
-        where="ui/app_crash.py", check=_d04_cancel_button),
+        where="ui/app_crash.py",
+        check=_d04_cancel_button,
+    ),
     "D-10": Entry(
-        defect="D-10", state="已修",
+        defect="D-10",
+        state="已修",
         summary="歌词解析在 worker 里 clear()/parse() 写共享列表，主线程同时读（无同步）",
-        where="services/music_lyrics.py", check=_d10_snapshot_is_immutable),
+        where="services/music_lyrics.py",
+        check=_d10_snapshot_is_immutable,
+    ),
     "D-17": Entry(
-        defect="D-17", state="已修",
+        defect="D-17",
+        state="已修",
         summary="`get_line_at` 是「读路径写共享 LRU 缓存」的非纯函数（旧缓存还会返回上一行）",
-        where="services/music_lyrics.py", check=_d17_lookup_is_pure),
+        where="services/music_lyrics.py",
+        check=_d17_lookup_is_pure,
+    ),
     "D-18": Entry(
-        defect="D-18", state="已修",
+        defect="D-18",
+        state="已修",
         summary="`_lines` 稳定时不可达的越界纠正分支 + 两处二分语义分叉",
-        where="services/music_lyrics.py", check=_d18_boundaries),
+        where="services/music_lyrics.py",
+        check=_d18_boundaries,
+    ),
     "D-20": Entry(
-        defect="D-20", state="已修",
+        defect="D-20",
+        state="已修",
         summary="写 `music.json` 前的建目录没有保护，调用方又吞异常 → 歌单静默不落盘",
-        where="services/music_playlist.py", check=_d20_writable_dir_fallback),
+        where="services/music_playlist.py",
+        check=_d20_writable_dir_fallback,
+    ),
     "D-22": Entry(
-        defect="D-22", state="已修",
+        defect="D-22",
+        state="已修",
         summary="歌单去重判定里每首歌反复 `normpath`（点名的两个函数无生产调用点）",
-        where="services/music_playlist.py", check=_d22_single_normalisation),
+        where="services/music_playlist.py",
+        check=_d22_single_normalisation,
+    ),
     "D-28": Entry(
-        defect="D-28", state="已修",
+        defect="D-28",
+        state="已修",
         summary="`server_join_done` 分支里的 `self._running = True` 是恒真的空操作",
-        where="ui/app_handlers.py", check=_d28_no_redundant_flag),
+        where="ui/app_handlers.py",
+        check=_d28_no_redundant_flag,
+    ),
     "D-11": Entry(
-        defect="D-11", state="已修",
+        defect="D-11",
+        state="已修",
         summary="GPU 缓存被工作线程整体替换后再连读（TOCTOU），`_gpu_detector` 也被主线程写",
-        where="services/monitor_service.py", check=_d11_published_cache_only),
+        where="services/monitor_service.py",
+        check=_d11_published_cache_only,
+    ),
     "D-19": Entry(
-        defect="D-19", state="已修",
+        defect="D-19",
+        state="已修",
         summary="`_music_duration` 取原文件时长而播的是变速后文件 → 进度/seek/预取判据全偏",
-        where="ui/app_music.py", check=_d19_duration_delegates),
+        where="ui/app_music.py",
+        check=_d19_duration_delegates,
+    ),
     "D-23": Entry(
-        defect="D-23", state="已修",
+        defect="D-23",
+        state="已修",
         summary="桌面歌词的 docstring 在说谎（写着有 `-transparentcolor` 与穿透）",
-        where="ui/music_desktop_lyric.py", check=_d23_docstring_tells_the_truth),
+        where="ui/music_desktop_lyric.py",
+        check=_d23_docstring_tells_the_truth,
+    ),
     "D-24": Entry(
-        defect="D-24", state="已修",
+        defect="D-24",
+        state="已修",
         summary="多个模块的死导入 / 死状态 / 死字段",
-        where="ui/app_monitor.py", check=_d24_dead_code_removed),
+        where="ui/app_monitor.py",
+        check=_d24_dead_code_removed,
+    ),
     "D-25": Entry(
-        defect="D-25", state="已修",
+        defect="D-25",
+        state="已修",
         summary="`_apply_speed` 的形参未使用、`_apply_reverb` 有赋值后无人读的 `dry_audio`",
-        where="services/music_effects.py", check=_d25_no_dead_assignment),
+        where="services/music_effects.py",
+        check=_d25_no_dead_assignment,
+    ),
     "D-27": Entry(
-        defect="D-27", state="已修",
+        defect="D-27",
+        state="已修",
         summary="`_format_bytes` 在监控与工具两个服务里各有一份同构实现",
-        where="services/tool_service.py", check=_d27_single_formatter),
+        where="services/tool_service.py",
+        check=_d27_single_formatter,
+    ),
     "D-146": Entry(
-        defect="D-146", state="已修",
+        defect="D-146",
+        state="已修",
         summary="`_music_cleanup()` 是死代码 →「退出前强制写盘」从来没有执行过",
-        where="ui/app_music.py", check=_d146_cleanup_wired),
+        where="ui/app_music.py",
+        check=_d146_cleanup_wired,
+    ),
     "D-147": Entry(
-        defect="D-147", state="已修",
+        defect="D-147",
+        state="已修",
         summary="音效链依赖外部 ffmpeg 却没声明、失败被静默吞掉（设了没反应）",
-        where="services/music_effects.py", check=_d147_ffmpeg_declared),
-
+        where="services/music_effects.py",
+        check=_d147_ffmpeg_declared,
+    ),
     # ─── 阶段 3 首轮修好的（正向判据，用户裁决的方案 a） ────────────
     "D-153": Entry(
-        defect="D-153", state="已修",
+        defect="D-153",
+        state="已修",
         summary="FluentUI 模块目录的查找靠 `gc` 取「最后一个引擎」 —— 进程里有游离引擎时取错，"
-                "`fluentAvailable` 变 False（阶段 1 证据脚本第 5 节红灯的成因）",
-        where="app/bridges/theme_bridge.py", check=_d153_engine_comes_only_from_injection),
+        "`fluentAvailable` 变 False（阶段 1 证据脚本第 5 节红灯的成因）",
+        where="app/bridges/theme_bridge.py",
+        check=_d153_engine_comes_only_from_injection,
+    ),
     "D-154": Entry(
-        defect="D-154", state="已修",
+        defect="D-154",
+        state="已修",
         summary="进度回调被 `if elapsed > 0:`（防除零那层）一起挡住 —— 一个时钟刻度内跑完的下载"
-                "一次回调都不发（界面进度条不动），并让 `probe_tool_parity.py` 与已入库的"
-                " `test_download_multi_segmented` 时红时绿（约 0.5%~5%）",
-        where="services/tool_service.py", check=_d154_progress_is_not_behind_the_clock_guard),
-
+        "一次回调都不发（界面进度条不动），并让 `probe_tool_parity.py` 与已入库的"
+        " `test_download_multi_segmented` 时红时绿（约 0.5%~5%）",
+        where="services/tool_service.py",
+        check=_d154_progress_is_not_behind_the_clock_guard,
+    ),
     # ─── 挂账（钉住现状 + 理由 + 排期） ─────────────────────────────
     "D-13": Entry(
-        defect="D-13", state="挂账",
+        defect="D-13",
+        state="挂账",
         summary="音效处理仍在主线程同步跑（开启音效后切歌卡住界面数秒）",
         where="ui/app_music.py",
         reason="用户已裁决方案 A（投给 TaskRunner 异步化），**排期阶段 3.18**；"
-               "异步化时必须保住：设置快照 / 临时文件所有权与清理 / 失败降级为播原文件 / "
-               "处理期间界面进入「音效处理中」态 + 代际守卫。",
-        files=("ui/app_music.py",)),
+        "异步化时必须保住：设置快照 / 临时文件所有权与清理 / 失败降级为播原文件 / "
+        "处理期间界面进入「音效处理中」态 + 代际守卫。",
+        files=("ui/app_music.py",),
+    ),
     "D-16": Entry(
-        defect="D-16", state="挂账",
+        defect="D-16",
+        state="挂账",
         summary="逐字歌词时序偏移一个 duration（但 words / is_word_based / end_time 全仓零消费者）",
         where="services/music_lyrics.py",
         markers=("end_time", "is_word_based"),
         reason="与「逐字渲染」一起做（**阶段 3.18**）；现在只补注释说明偏移，不改行为。",
-        files=("services/music_lyrics.py",)),
+        files=("services/music_lyrics.py",),
+    ),
     "D-21": Entry(
-        defect="D-21", state="挂账",
+        defect="D-21",
+        state="挂账",
         summary="歌单 JSON 里的私有字段 `_id` 会写进磁盘（现有测试钉住这个现状）",
         where="services/music_playlist.py",
         markers=("_id",),
         reason="用户已裁决转**阶段 3.16**：换格式时**必须带迁移方案**（老文件要能读进来）。",
-        files=("services/music_playlist.py",)),
+        files=("services/music_playlist.py",),
+    ),
     "D-26": Entry(
-        defect="D-26", state="挂账",
+        defect="D-26",
+        state="挂账",
         summary="两处独立二分（find_current_line / get_line_at）语义分叉（-1 vs None）",
         where="services/desktop_lyric.py",
         reason="不单独做；若做则「抽纯函数 + 薄封装」并保住现有用例 —— 随**阶段 3.16/3.18** 一起。",
-        files=("services/desktop_lyric.py",)),
+        files=("services/desktop_lyric.py",),
+    ),
     "D-05": Entry(
-        defect="D-05", state="挂账",
+        defect="D-05",
+        state="挂账",
         summary="语言文件里有零引用的历史键（其中 2 个已被新界面复用）",
         where="ui/locales/zh_CN.json",
         reason="**记录现状、不要删**（零引用不等于没用：`nav_bridge` 与 QML 歌词窗已经在复用）；"
-               "等**阶段 3** 把界面文案钉完再统一清理。",
-        files=("ui/locales/zh_CN.json",)),
+        "等**阶段 3** 把界面文案钉完再统一清理。",
+        files=("ui/locales/zh_CN.json",),
+    ),
     "D-150": Entry(
-        defect="D-150", state="挂账",
+        defect="D-150",
+        state="挂账",
         summary="QML 磁盘缓存的异步取编译单元与主题切换竞态（对象建一半：刷 TypeError）",
-        where="main_qml.py", check=_d150_product_disables_disk_cache,
+        where="main_qml.py",
+        check=_d150_product_disables_disk_cache,
         reason="产品侧已**规避**（不是修根因）：`main_qml` 在建任何引擎之前 `setdefault` 关掉 "
-               "QML 磁盘缓存 —— 实测缓存开着时主题段稳定 10 条报错、关掉 0 条，而打包产物冷启动"
-               "差值落在 400 ms 采样精度内（`poc/_measure_d150.py`、`poc/_smoke_packaged.py`）。"
-               "正解（升级 Qt，或打包时预编译 QML 后再打开缓存）排期**阶段 4.3** 的打包重做；"
-               "`tests/_smoke_driver.py` 自己那份规避保留（同一条路径的双保险）。"
-               "**2026-10-06 补充（3.2 验收轮实测）**：这条竞态**仍在**，只是触发概率随界面"
-               "复杂度漂移 —— 版本页（25 行 × 6 个图标）上线后，同一份 `tests/ui_smoke.py`"
-               "「跑 3 次里 2 次」在主题段刷出 4 条 `QML FmIcon: Cannot find member data`"
-               "（判据把它算失败）；换成阶段 2 的占位版本页则不复现。**没有放宽判据**"
-               "（曾试过在 IGNORED_PATTERNS 登记，被 `test_ignored_patterns_are_registered_and_few`"
-               "的「放行 ≤ 5 条」当场驳回）—— 根因仍是本条，排期不变。",
-        files=("main_qml.py", "tests/_smoke_driver.py")),
+        "QML 磁盘缓存 —— 实测缓存开着时主题段稳定 10 条报错、关掉 0 条，而打包产物冷启动"
+        "差值落在 400 ms 采样精度内（`poc/_measure_d150.py`、`poc/_smoke_packaged.py`）。"
+        "正解（升级 Qt，或打包时预编译 QML 后再打开缓存）排期**阶段 4.3** 的打包重做；"
+        "`tests/_smoke_driver.py` 自己那份规避保留（同一条路径的双保险）。"
+        "**2026-10-06 补充（3.2 验收轮实测）**：这条竞态**仍在**，只是触发概率随界面"
+        "复杂度漂移 —— 版本页（25 行 × 6 个图标）上线后，同一份 `tests/ui_smoke.py`"
+        "「跑 3 次里 2 次」在主题段刷出 4 条 `QML FmIcon: Cannot find member data`"
+        "（判据把它算失败）；换成阶段 2 的占位版本页则不复现。**没有放宽判据**"
+        "（曾试过在 IGNORED_PATTERNS 登记，被 `test_ignored_patterns_are_registered_and_few`"
+        "的「放行 ≤ 5 条」当场驳回）—— 根因仍是本条，排期不变。",
+        files=("main_qml.py", "tests/_smoke_driver.py"),
+    ),
     "D-151": Entry(
-        defect="D-151", state="挂账",
+        defect="D-151",
+        state="挂账",
         summary="pydub 0.25.1 里没有 `effects.speed_change` → `_pydub_available` 恒为 False，"
-                "音效链**任何机器都不跑**（与有没有 ffmpeg 无关）",
-        where="services/music_effects.py", check=_d151_pydub_symbol_still_missing,
+        "音效链**任何机器都不跑**（与有没有 ffmpeg 无关）",
+        where="services/music_effects.py",
+        check=_d151_pydub_symbol_still_missing,
         reason="修复很小（改用本文件已有的 `_spawn(...).set_frame_rate()` 惯用法），但**必须与 "
-               "D-13 一起做**：今天音效链是死的，所以「主线程同步处理会卡住界面」这个问题"
-               "一直没被触发；先修 D-151 再谈 D-13，等于把那处卡顿立刻放到用户面前。"
-               "两条一起排**阶段 3.18**。",
-        files=("services/music_effects.py",)),
+        "D-13 一起做**：今天音效链是死的，所以「主线程同步处理会卡住界面」这个问题"
+        "一直没被触发；先修 D-151 再谈 D-13，等于把那处卡顿立刻放到用户面前。"
+        "两条一起排**阶段 3.18**。",
+        files=("services/music_effects.py",),
+    ),
     "D-152": Entry(
-        defect="D-152", state="挂账",
+        defect="D-152",
+        state="挂账",
         summary="QML 监控悬浮窗从不 `shutdown_gpu()`（GPU 检测器/线程不会随窗口收尾）",
-        where="app/bridges/overlay_bridge.py", check=_d152_qml_overlay_never_shuts_down_gpu,
+        where="app/bridges/overlay_bridge.py",
+        check=_d152_qml_overlay_never_shuts_down_gpu,
         reason="QML 侧的收尾钩子属于**阶段 3** 的悬浮窗接线（Tk 版有 `init_gpu/shutdown_gpu` "
-               "配对，QML 版只接了 init）。",
-        files=("app/bridges/overlay_bridge.py",)),
-
+        "配对，QML 版只接了 init）。",
+        files=("app/bridges/overlay_bridge.py",),
+    ),
     # ─── 阶段 3 首轮（3.1 首页与启动流程）新登记的 ─────────────────
     "D-155": Entry(
-        defect="D-155", state="已修",
-        summary="每日签到的「连续 N 天」提示是死代码（`result.get(\"success\")` 的键根本不存在）",
-        where="services/achievement_service.py", check=_d155_checkin_streak_is_really_read,
-        files=("services/achievement_service.py", "services/achievement_engine.py", "app/startup.py")),
+        defect="D-155",
+        state="已修",
+        summary='每日签到的「连续 N 天」提示是死代码（`result.get("success")` 的键根本不存在）',
+        where="services/achievement_service.py",
+        check=_d155_checkin_streak_is_really_read,
+        files=("services/achievement_service.py", "services/achievement_engine.py", "app/startup.py"),
+    ),
     "D-156": Entry(
-        defect="D-156", state="已修",
+        defect="D-156",
+        state="已修",
         summary="成就云同步不看返回值：同步失败也提示「同步完成」",
-        where="app/startup.py", check=_d156_cloud_sync_result_is_checked),
+        where="app/startup.py",
+        check=_d156_cloud_sync_result_is_checked,
+    ),
     "D-157": Entry(
-        defect="D-157", state="已修",
+        defect="D-157",
+        state="已修",
         summary="用户强杀游戏后紧跟着又显示「游戏已正常退出」（两句话自相矛盾）",
-        where="app/bridges/home_bridge.py", check=_d157_killed_game_is_not_reported_as_normal_exit),
+        where="app/bridges/home_bridge.py",
+        check=_d157_killed_game_is_not_reported_as_normal_exit,
+    ),
     "D-158": Entry(
-        defect="D-158", state="挂账",
+        defect="D-158",
+        state="挂账",
         summary="旧 Tk 启动流程（`ui/app_handlers.py`）与 `services/game_service.py` 并存 —— "
-                "同一件事有两份实现（红线 2 的分叉）",
+        "同一件事有两份实现（红线 2 的分叉）",
         where="ui/app_handlers.py",
         markers=("def _watch_game_stdout", "def _collect_crash_info"),
         reason="随旧界面一起消失：排期**阶段 4** 的 4.2（删除 CustomTkinter 模块）。"
-               "现在把它改成调服务，等于在「当前唯一发布的界面」上做一次无收益的重构 —— "
-               "风险落在用户手里，收益只有 4.2 之前的那几周。**本轮新增的规则只写在新服务上**，"
-               "旧界面一行不改（`docs/refactor/16-phase3-execution-log.md` 记了这条裁决）。",
-        files=("ui/app_handlers.py", "services/game_service.py")),
+        "现在把它改成调服务，等于在「当前唯一发布的界面」上做一次无收益的重构 —— "
+        "风险落在用户手里，收益只有 4.2 之前的那几周。**本轮新增的规则只写在新服务上**，"
+        "旧界面一行不改（`docs/refactor/16-phase3-execution-log.md` 记了这条裁决）。",
+        files=("ui/app_handlers.py", "services/game_service.py"),
+    ),
     "D-159": Entry(
-        defect="D-159", state="挂账",
+        defect="D-159",
+        state="挂账",
         summary="「启动前自动备份」与启动**并发**（备份可能还没写完，游戏已经起来了）",
         where="services/game_service.py",
-        markers=('self._auto_backup("launch")',
-                 "self.tasks.submit(self.auto_backup_sync"),
+        markers=('self._auto_backup("launch")', "self.tasks.submit(self.auto_backup_sync"),
         reason="**保持旧行为**是刻意的：旧实现（`ui/app_handlers.py:944` + "
-               "`ui/app_backup.py:646`）就是「再开一个线程去备份、不等它」，改成串行会让"
-               "大存档的启动明显变慢。两种取舍都说得通，属**待裁决**（用户要选「启动快但备份可能不完整」"
-               "还是「备份完整但启动变慢」）；在裁决之前按红线 1 保持原样。",
-        files=("services/game_service.py", "ui/app_backup.py")),
-
+        "`ui/app_backup.py:646`）就是「再开一个线程去备份、不等它」，改成串行会让"
+        "大存档的启动明显变慢。两种取舍都说得通，属**待裁决**（用户要选「启动快但备份可能不完整」"
+        "还是「备份完整但启动变慢」）；在裁决之前按红线 1 保持原样。",
+        files=("services/game_service.py", "ui/app_backup.py"),
+    ),
     # ─── 3.1 人工验收（用户实测）发现并当场修掉的三条 ──────────────
     "D-160": Entry(
-        defect="D-160", state="已修",
+        defect="D-160",
+        state="已修",
         summary="`config.json` 里选的语言不生效（QML 界面永远跟着系统语言走）",
-        where="app/bridges/tr_bridge.py", check=_d160_language_comes_from_the_config,
-        files=("app/bridges/tr_bridge.py", "tests/test_tr_bridge.py")),
+        where="app/bridges/tr_bridge.py",
+        check=_d160_language_comes_from_the_config,
+        files=("app/bridges/tr_bridge.py", "tests/test_tr_bridge.py"),
+    ),
     "D-161": Entry(
-        defect="D-161", state="已修",
+        defect="D-161",
+        state="已修",
         summary="`FmCard` 的页脚被当成可拉伸项，与正文**平分**卡片高度 —— 首页四张卡只看得见前两张",
-        where="qml/components/FmCard.qml", check=_d161_card_footer_does_not_steal_height,
-        files=("qml/components/FmCard.qml", "qml/pages/home/HomePage.qml",
-               "tests/test_home_page_qml.py")),
+        where="qml/components/FmCard.qml",
+        check=_d161_card_footer_does_not_steal_height,
+        files=("qml/components/FmCard.qml", "qml/pages/home/HomePage.qml", "tests/test_home_page_qml.py"),
+    ),
     "D-162": Entry(
-        defect="D-162", state="已修",
+        defect="D-162",
+        state="已修",
         summary="协议弹窗只显示语言文件里的一句摘要，没有显示 `TERMS_OF_USE.md` 全文（旧弹窗显示全文）",
-        where="services/legal_service.py", check=_d162_terms_full_text_is_wired,
-        files=("services/legal_service.py", "app/startup.py", "qml/StartupDialogs.qml")),
+        where="services/legal_service.py",
+        check=_d162_terms_full_text_is_wired,
+        files=("services/legal_service.py", "app/startup.py", "qml/StartupDialogs.qml"),
+    ),
     "D-163": Entry(
-        defect="D-163", state="已修",
+        defect="D-163",
+        state="已修",
         summary="`FmButton` 的绑定在对象销毁那一刻会抛 `TypeError: Property 'borderColor' … is not a function`",
-        where="qml/components/FmButton.qml", check=_d163_component_bindings_survive_teardown,
-        files=("qml/components/FmButton.qml", "tests/test_visual_regression.py")),
-
+        where="qml/components/FmButton.qml",
+        check=_d163_component_bindings_survive_teardown,
+        files=("qml/components/FmButton.qml", "tests/test_visual_regression.py"),
+    ),
     # ─── 3.2（版本列表与详情）新登记的五条 ────────────────────────
     "D-164": Entry(
-        defect="D-164", state="已修",
+        defect="D-164",
+        state="已修",
         summary="装配期扫描时启动器核心还没注册 → 版本页整页「出错」（磁盘上的版本其实看得见）",
-        where="services/version_service.py", check=_d164_scan_survives_a_missing_core,
-        files=("services/version_service.py", "app/bridges/version_bridge.py",
-               "tests/test_version_service.py", "tests/test_version_bridge.py")),
+        where="services/version_service.py",
+        check=_d164_scan_survives_a_missing_core,
+        files=(
+            "services/version_service.py",
+            "app/bridges/version_bridge.py",
+            "tests/test_version_service.py",
+            "tests/test_version_bridge.py",
+        ),
+    ),
     "D-165": Entry(
-        defect="D-165", state="已修",
+        defect="D-165",
+        state="已修",
         summary="错误态的「重试」是次按钮 → 整块错误态没有强调色（视觉判据在错误态判红）",
-        where="qml/components/FmErrorState.qml", check=_d165_error_state_retry_is_primary,
-        files=("qml/components/FmErrorState.qml", "tests/test_visual_regression.py")),
+        where="qml/components/FmErrorState.qml",
+        check=_d165_error_state_retry_is_primary,
+        files=("qml/components/FmErrorState.qml", "tests/test_visual_regression.py"),
+    ),
     "D-166": Entry(
-        defect="D-166", state="已修",
+        defect="D-166",
+        state="已修",
         summary="真装配的模块级 fixture 不还原界面语言 → 后续模块的中文断言随用户 `config.json` 变红",
-        where="tests/test_main_qml_entry.py", check=_d166_test_assembly_restores_the_language,
-        files=("tests/test_main_qml_entry.py", "tests/test_music_service.py")),
+        where="tests/test_main_qml_entry.py",
+        check=_d166_test_assembly_restores_the_language,
+        files=("tests/test_main_qml_entry.py", "tests/test_music_service.py"),
+    ),
     "D-167": Entry(
-        defect="D-167", state="已修",
+        defect="D-167",
+        state="已修",
         summary="版本「校验修复」只兑现了**校验**：核心只算哈希、不重下文件，「修复」没做",
         where="launcher/core.py",
         markers=("def repair_installed_version", "def expected_version_files"),
         check=_d167_repair_reuses_the_install_chain,
-        files=("launcher/core.py", "services/version_service.py",
-               "qml/pages/versions/VersionsPage.qml")),
+        files=("launcher/core.py", "services/version_service.py", "qml/pages/versions/VersionsPage.qml"),
+    ),
     "D-172": Entry(
-        defect="D-172", state="已修",
+        defect="D-172",
+        state="已修",
         summary="给 `_set_status` 加了一个参数 → 多继承下被混入类的一元同名方法遮住，"
-                "装带加载器的版本必失败（`TypeError: _set_status() takes 2 positional arguments but 3 were given`）",
+        "装带加载器的版本必失败（`TypeError: _set_status() takes 2 positional arguments but 3 were given`）",
         where="launcher/core.py",
         markers=("def _emit_status", "def _emit_progress", "legacy_status = self._set_status"),
         check=_d172_callbacks_survive_the_mro,
-        files=("launcher/core.py", "tests/test_version_paths.py")),
+        files=("launcher/core.py", "tests/test_version_paths.py"),
+    ),
     "D-173": Entry(
-        defect="D-173", state="已修",
+        defect="D-173",
+        state="已修",
         summary="QML 侧除首次启动外**没有切换界面语言的入口**，用户只能手改 `config.json` —— "
-                "而改完会被下一次 `save_config()` 整份覆盖回去，表现为「每次启动都回英文」",
+        "而改完会被下一次 `save_config()` 整份覆盖回去，表现为「每次启动都回英文」",
         where="qml/shell/AppBar.qml",
         markers=("languageButton", "Shell.requestLanguage()"),
         check=_d173_language_can_be_switched_in_app,
-        files=("qml/shell/AppBar.qml", "qml/StartupDialogs.qml", "app/bridges/shell_bridge.py")),
+        files=("qml/shell/AppBar.qml", "qml/StartupDialogs.qml", "app/bridges/shell_bridge.py"),
+    ),
     "D-175": Entry(
-        defect="D-175", state="已修",
+        defect="D-175",
+        state="已修",
         summary="`tests/test_startup.py` 的 `FakeContext` 没提供 `config` → 启动链条读的是**开发机**的 "
-                "`config.json`，动一次真配置就红两条（与 D-166 同一类：测试依赖用户配置）",
+        "`config.json`，动一次真配置就红两条（与 D-166 同一类：测试依赖用户配置）",
         where="tests/test_startup.py",
         markers=("class PinnedConfig", "self.config = PinnedConfig()"),
         check=_d175_startup_reads_the_pinned_config,
-        files=("tests/test_startup.py", "app/startup.py")),
+        files=("tests/test_startup.py", "app/startup.py"),
+    ),
     "D-176": Entry(
-        defect="D-176", state="已修",
+        defect="D-176",
+        state="已修",
         summary="测试与探针走生产装配路径时**改写了开发机的真 `config.json`**"
-                "（并行跑一轮全量之后 `language` 变成 zh_CN、`accent_color` 被清空）",
+        "（并行跑一轮全量之后 `language` 变成 zh_CN、`accent_color` 被清空）",
         where="tests/config_isolation.py",
         markers=("def isolate_config_writes", "def restore_config_writes"),
         check=_d176_tests_never_write_the_real_config,
-        files=("tests/config_isolation.py", "tests/conftest.py", "tests/_smoke_driver.py",
-               "tests/visual_probe.py")),
+        files=("tests/config_isolation.py", "tests/conftest.py", "tests/_smoke_driver.py", "tests/visual_probe.py"),
+    ),
     "D-168": Entry(
-        defect="D-168", state="挂账",
+        defect="D-168",
+        state="挂账",
         summary="`rename_instance` 的两个失败分支返回**硬编码中文**，非中文界面下会露出中文句子",
         where="launcher/core.py",
-        markers=('return False, f"实例 \'{old_name}\' 不存在"', 'return False, "找不到实例 JSON 文件"'),
+        markers=("return False, f\"实例 '{old_name}' 不存在\"", 'return False, "找不到实例 JSON 文件"'),
         reason="旧界面就是这么显示的（`ui/app_handlers.py:1138-1139` 把核心返回的原文塞进 "
-               "`rename_instance_error` 的 `{error}`），属**原样保留**（红线 1）。改成返回 i18n 键"
-               "会动到核心的返回契约（`rename_instance` 的调用点不止一处），排在**阶段 4** 的"
-               "i18n 收尾一起做：那时把这两个分支改成键名，界面侧映射成新键。",
-        files=("launcher/core.py", "services/version_service.py")),
-
+        "`rename_instance_error` 的 `{error}`），属**原样保留**（红线 1）。改成返回 i18n 键"
+        "会动到核心的返回契约（`rename_instance` 的调用点不止一处），排在**阶段 4** 的"
+        "i18n 收尾一起做：那时把这两个分支改成键名，界面侧映射成新键。",
+        files=("launcher/core.py", "services/version_service.py"),
+    ),
     # ─── 3.2 人工验收当场发现的三条（D-169 ~ D-171）──────────────
     "D-169": Entry(
-        defect="D-169", state="已修",
+        defect="D-169",
+        state="已修",
         summary="`rename_instance()` 用 `item.name` 搬文件（`item` 是字符串）→ 重命名 100% 失败",
-        where="launcher/core.py", check=_d169_rename_moves_files_that_exist,
-        files=("launcher/core.py", "tests/test_version_paths.py")),
+        where="launcher/core.py",
+        check=_d169_rename_moves_files_that_exist,
+        files=("launcher/core.py", "tests/test_version_paths.py"),
+    ),
     "D-170": Entry(
-        defect="D-170", state="已修",
+        defect="D-170",
+        state="已修",
         summary="版本 JSON 与主程序 jar 的查找散在两处各认一半 → 列表里看得见、一校验就说版本 JSON 不存在",
-        where="launcher/core.py", check=_d170_one_place_finds_the_version_json,
-        files=("launcher/core.py", "services/version_service.py", "tests/test_version_paths.py")),
+        where="launcher/core.py",
+        check=_d170_one_place_finds_the_version_json,
+        files=("launcher/core.py", "services/version_service.py", "tests/test_version_paths.py"),
+    ),
     "D-171": Entry(
-        defect="D-171", state="已修",
-        summary="两个\"打开公告\"的按钮都点不了（Startup 注册晚于桥注册 + 铃铛发的信号没人接）",
-        where="main_qml.py", check=_d171_late_bridges_get_the_startup_controller,
-        files=("main_qml.py", "app/bridges/shell_bridge.py", "qml/shell/AppBar.qml",
-               "qml/App.qml", "tests/test_main_qml_entry.py")),
-
+        defect="D-171",
+        state="已修",
+        summary='两个"打开公告"的按钮都点不了（Startup 注册晚于桥注册 + 铃铛发的信号没人接）',
+        where="main_qml.py",
+        check=_d171_late_bridges_get_the_startup_controller,
+        files=(
+            "main_qml.py",
+            "app/bridges/shell_bridge.py",
+            "qml/shell/AppBar.qml",
+            "qml/App.qml",
+            "tests/test_main_qml_entry.py",
+        ),
+    ),
     # ─── 3.4（设置页）的九条 ────────────────────────────────────
     "D-177": Entry(
-        defect="D-177", state="已修",
-        summary="**行为变更**（M-Q1 选项 B）：设置项从\"改即写盘、无取消\"改成\"草稿 + 保存/取消\""
-                "（旧实现 `ui/windows/launcher_settings.py:989-1125`）",
-        where="services/settings_service.py", check=_d177_settings_are_a_draft_until_saved,
-        files=("services/settings_service.py", "app/bridges/settings_bridge.py",
-               "qml/pages/settings/SettingsPage.qml")),
+        defect="D-177",
+        state="已修",
+        summary='**行为变更**（M-Q1 选项 B）：设置项从"改即写盘、无取消"改成"草稿 + 保存/取消"'
+        "（旧实现 `ui/windows/launcher_settings.py:989-1125`）",
+        where="services/settings_service.py",
+        check=_d177_settings_are_a_draft_until_saved,
+        files=("services/settings_service.py", "app/bridges/settings_bridge.py", "qml/pages/settings/SettingsPage.qml"),
+    ),
     "D-178": Entry(
-        defect="D-178", state="已修",
-        summary="**行为变更**：语言切换当场生效（旧提示\"重启启动器后生效\"已删）+ 成就改到"
-                "「保存」时统一触发（旧实现是改动瞬间触发，M-Q2 / M-Q1 的 B3）",
-        where="qml/pages/settings/SettingsPage.qml", check=_d178_language_and_achievements_land_on_commit,
-        files=("qml/pages/settings/SettingsPage.qml", "services/settings_service.py")),
+        defect="D-178",
+        state="已修",
+        summary='**行为变更**：语言切换当场生效（旧提示"重启启动器后生效"已删）+ 成就改到'
+        "「保存」时统一触发（旧实现是改动瞬间触发，M-Q2 / M-Q1 的 B3）",
+        where="qml/pages/settings/SettingsPage.qml",
+        check=_d178_language_and_achievements_land_on_commit,
+        files=("qml/pages/settings/SettingsPage.qml", "services/settings_service.py"),
+    ),
     "D-179": Entry(
-        defect="D-179", state="已修",
+        defect="D-179",
+        state="已修",
         summary="**行为变更**：「保存并重启」拉不起新进程时**不再退出**启动器"
-                "（旧实现 spawn 失败照样 `parent.quit()`，用户被关在门外）",
-        where="services/settings_service.py", check=_d179_restart_keeps_the_app_alive_on_failure,
-        files=("services/settings_service.py", "app/bridges/settings_bridge.py")),
+        "（旧实现 spawn 失败照样 `parent.quit()`，用户被关在门外）",
+        where="services/settings_service.py",
+        check=_d179_restart_keeps_the_app_alive_on_failure,
+        files=("services/settings_service.py", "app/bridges/settings_bridge.py"),
+    ),
     "D-180": Entry(
-        defect="D-180", state="已修",
+        defect="D-180",
+        state="已修",
         summary="离开守卫里点「确定」不导航（撤销守卫时把待裁决的那次导航一起清掉了）",
-        where="app/bridges/nav_bridge.py", check=_d180_confirm_leave_actually_navigates,
-        files=("app/bridges/nav_bridge.py", "qml/App.qml", "tests/test_nav_bridge.py")),
+        where="app/bridges/nav_bridge.py",
+        check=_d180_confirm_leave_actually_navigates,
+        files=("app/bridges/nav_bridge.py", "qml/App.qml", "tests/test_nav_bridge.py"),
+    ),
     "D-181": Entry(
-        defect="D-181", state="已修",
+        defect="D-181",
+        state="已修",
         summary="`StackView.push(item, {routeId: …})` 写属性时依赖它的**只读绑定不失效** → "
-                "点「主题」分区页面停在启动器分区",
-        where="qml/pages/settings/SettingsPage.qml", check=_d181_section_survives_the_stackview_property_write,
-        files=("qml/pages/settings/SettingsPage.qml", "tests/qml_settings_probe.py")),
+        "点「主题」分区页面停在启动器分区",
+        where="qml/pages/settings/SettingsPage.qml",
+        check=_d181_section_survives_the_stackview_property_write,
+        files=("qml/pages/settings/SettingsPage.qml", "tests/qml_settings_probe.py"),
+    ),
     "D-182": Entry(
-        defect="D-182", state="已修",
+        defect="D-182",
+        state="已修",
         summary="`Tr.refresh()` 只重抓键值表、不重读语言代码 → 语言预览后 `Tr.language` 停在旧值",
-        where="app/bridges/tr_bridge.py", check=_d182_tr_refresh_syncs_the_language_code,
-        files=("app/bridges/tr_bridge.py", "app/bridges/settings_bridge.py")),
+        where="app/bridges/tr_bridge.py",
+        check=_d182_tr_refresh_syncs_the_language_code,
+        files=("app/bridges/tr_bridge.py", "app/bridges/settings_bridge.py"),
+    ),
     "D-183": Entry(
-        defect="D-183", state="已修",
+        defect="D-183",
+        state="已修",
         summary="壳层确认框的回调式答案回不来（函数跨 `property var` 存储不可靠）→ 点「确定」毫无反应",
-        where="qml/components/dialogs/DialogHost.qml", check=_d183_prompt_dialog_answers_back,
-        files=("qml/components/dialogs/DialogHost.qml", "qml/components/dialogs/ConfirmDialog.qml",
-               "qml/App.qml")),
+        where="qml/components/dialogs/DialogHost.qml",
+        check=_d183_prompt_dialog_answers_back,
+        files=("qml/components/dialogs/DialogHost.qml", "qml/components/dialogs/ConfirmDialog.qml", "qml/App.qml"),
+    ),
     "D-184": Entry(
-        defect="D-184", state="已修",
+        defect="D-184",
+        state="已修",
         summary="日志导出遇到非法路径抛 `ValueError`（只接了 `OSError`）→ 异常穿到界面调用方",
-        where="services/log_service.py", check=_d184_export_survives_a_bad_path,
-        files=("services/log_service.py", "app/bridges/log_bridge.py")),
+        where="services/log_service.py",
+        check=_d184_export_survives_a_bad_path,
+        files=("services/log_service.py", "app/bridges/log_bridge.py"),
+    ),
     "D-185": Entry(
-        defect="D-185", state="挂账",
+        defect="D-185",
+        state="挂账",
         summary="主题导入的结果文案是 `ThemeEngine` 里的**中文句子**（桥原样透出），"
-                "非中文界面下会露中文 —— 与 D-168 同一类（原样保留旧实现）",
-        where="services/theme_service.py", check=_d185_theme_engine_messages_are_still_chinese,
+        "非中文界面下会露中文 —— 与 D-168 同一类（原样保留旧实现）",
+        where="services/theme_service.py",
+        check=_d185_theme_engine_messages_are_still_chinese,
         reason="旧界面就是这么显示的（`launcher_settings.py:1055-1076` 把引擎消息直接丢进状态栏），"
-               "属**原样保留**（红线 1）。改成 i18n 键要动 `ThemeEngine.import_theme_from_file` 的"
-               "返回契约（Tk 界面与 QML 界面共用同一份），排在**阶段 4** 的 i18n 收尾一起做："
-               "那时让引擎返回键名 + 参数，界面侧映射成新键。",
-        files=("services/theme_service.py", "app/bridges/settings_bridge.py")),
-
+        "属**原样保留**（红线 1）。改成 i18n 键要动 `ThemeEngine.import_theme_from_file` 的"
+        "返回契约（Tk 界面与 QML 界面共用同一份），排在**阶段 4** 的 i18n 收尾一起做："
+        "那时让引擎返回键名 + 参数，界面侧映射成新键。",
+        files=("services/theme_service.py", "app/bridges/settings_bridge.py"),
+    ),
     # ─── 3.4 人工验收当场发现的三条（D-186 ~ D-188，2026-10-06）────
     "D-186": Entry(
-        defect="D-186", state="已修",
+        defect="D-186",
+        state="已修",
         summary="日志页/日志服务**取不到**：`LogService` 把 `Service.attach(context)` 覆盖成了 "
-                "`attach(logger=None)` → `AppContext` 解析时抛 TypeError 被吞 → 界面永远「已捕获 0 / 0 行」",
-        where="services/log_service.py", check=_d186_log_service_resolves_from_the_context,
-        files=("services/log_service.py", "app/bridges/log_bridge.py",
-               "tests/test_app_context_wiring.py")),
+        "`attach(logger=None)` → `AppContext` 解析时抛 TypeError 被吞 → 界面永远「已捕获 0 / 0 行」",
+        where="services/log_service.py",
+        check=_d186_log_service_resolves_from_the_context,
+        files=("services/log_service.py", "app/bridges/log_bridge.py", "tests/test_app_context_wiring.py"),
+    ),
     "D-187": Entry(
-        defect="D-187", state="已修",
+        defect="D-187",
+        state="已修",
         summary="游戏窗口出现**检测不到**（因此「启动后最小化」不生效）：核心层与界面侧各开一个 "
-                "读取线程抢同一根 stdout 管道，marker 那一行只会落到其中一方手里",
-        where="launcher/core.py", check=_d187_window_detection_has_one_owner,
-        files=("launcher/core.py", "services/game_service.py", "ui/app_handlers.py",
-               "tests/test_game_window_detection.py")),
+        "读取线程抢同一根 stdout 管道，marker 那一行只会落到其中一方手里",
+        where="launcher/core.py",
+        check=_d187_window_detection_has_one_owner,
+        files=(
+            "launcher/core.py",
+            "services/game_service.py",
+            "ui/app_handlers.py",
+            "tests/test_game_window_detection.py",
+        ),
+    ),
     "D-188": Entry(
-        defect="D-188", state="已修",
+        defect="D-188",
+        state="已修",
         summary="语言文件的值里带**装饰性 emoji**（266 个键/语言），新界面把它们当图标显示 —— "
-                "用户 2026-10-06 裁决「emoji 删」",
-        where="ui/locales/zh_CN.json", check=_d188_locale_values_have_no_decorative_emoji,
-        files=("ui/locales/zh_CN.json", "ui/locales/en_US.json", "ui/locales/zh_TW.json",
-               "ui/locales/ja_JP.json")),
+        "用户 2026-10-06 裁决「emoji 删」",
+        where="ui/locales/zh_CN.json",
+        check=_d188_locale_values_have_no_decorative_emoji,
+        files=("ui/locales/zh_CN.json", "ui/locales/en_US.json", "ui/locales/zh_TW.json", "ui/locales/ja_JP.json"),
+    ),
     "D-189": Entry(
-        defect="D-189", state="已修",
+        defect="D-189",
+        state="已修",
         summary="设置草稿用的是**装配期**的基线且从不重定 → 用户在别处改了设置（顶栏地球切语言）之后，"
-                "在设置页改个**主题**就会把过期的语言按回内存：界面自己变英文",
-        where="services/settings_service.py", check=_d189_settings_draft_is_rebased,
-        files=("services/settings_service.py", "app/bridges/settings_bridge.py",
-               "qml/pages/settings/SettingsPage.qml", "tests/test_settings_service.py")),
+        "在设置页改个**主题**就会把过期的语言按回内存：界面自己变英文",
+        where="services/settings_service.py",
+        check=_d189_settings_draft_is_rebased,
+        files=(
+            "services/settings_service.py",
+            "app/bridges/settings_bridge.py",
+            "qml/pages/settings/SettingsPage.qml",
+            "tests/test_settings_service.py",
+        ),
+    ),
     "D-190": Entry(
-        defect="D-190", state="已修",
+        defect="D-190",
+        state="已修",
         summary="旧账号窗口的主题**从来不跟随切换**：`account_manager.py:191,197` 建了 `_theme_refs` "
-                "却从未被消费（对照表 M-Q3 的原文）。新界面按新架构天然响应式 —— 本条钉住"
-                "「不许退回去」：账号页与三个通用对话框里出现任何一个字面量颜色即失败",
-        where="qml/pages/settings/SettingsPage.qml", check=_d190_account_page_theme_is_reactive,
-        files=("qml/pages/settings/SettingsPage.qml", "qml/components/dialogs/AddAccountDialog.qml",
-               "qml/components/dialogs/PasswordDialog.qml", "qml/components/dialogs/ExportResultDialog.qml")),
+        "却从未被消费（对照表 M-Q3 的原文）。新界面按新架构天然响应式 —— 本条钉住"
+        "「不许退回去」：账号页与三个通用对话框里出现任何一个字面量颜色即失败",
+        where="qml/pages/settings/SettingsPage.qml",
+        check=_d190_account_page_theme_is_reactive,
+        files=(
+            "qml/pages/settings/SettingsPage.qml",
+            "qml/components/dialogs/AddAccountDialog.qml",
+            "qml/components/dialogs/PasswordDialog.qml",
+            "qml/components/dialogs/ExportResultDialog.qml",
+        ),
+    ),
     "D-191": Entry(
-        defect="D-191", state="已修",
+        defect="D-191",
+        state="已修",
         summary="账户分区内联进 `SettingsPage.qml` 时**装配了两次 id**（`Component { id: accountSection }` "
-                "里还留着原根节点的 `id: section`）→ QML 报 `Property value set multiple times`，"
-                "**整个设置页建不出来**，现象却只是「点设置没反应」；后来搬尾部时又复制出第二份占位分区",
-        where="qml/pages/settings/SettingsPage.qml", check=_d191_account_section_is_wired_once,
-        files=("qml/pages/settings/SettingsPage.qml", "tests/qml_account_probe.py")),
+        "里还留着原根节点的 `id: section`）→ QML 报 `Property value set multiple times`，"
+        "**整个设置页建不出来**，现象却只是「点设置没反应」；后来搬尾部时又复制出第二份占位分区",
+        where="qml/pages/settings/SettingsPage.qml",
+        check=_d191_account_section_is_wired_once,
+        files=("qml/pages/settings/SettingsPage.qml", "tests/qml_account_probe.py"),
+    ),
     "D-192": Entry(
-        defect="D-192", state="已修",
+        defect="D-192",
+        state="已修",
         summary="账号页要「取消」就必须动核心层的等待循环（微软浏览器回调最长 180 秒，旧实现只能干等）；"
-                "本轮给它加了**可选**的协作式取消口，本条钉住「三种登录都认它、且默认 None 时与旧实现逐字一致」",
-        where="launcher/account.py", check=_d192_core_layer_login_accepts_cancel,
-        files=("launcher/account.py", "services/account_service.py", "app/bridges/accounts_bridge.py",
-               "tests/test_account_manager_service.py", "tests/test_account_bridge.py",
-               "tests/qml_account_probe.py")),
+        "本轮给它加了**可选**的协作式取消口，本条钉住「三种登录都认它、且默认 None 时与旧实现逐字一致」",
+        where="launcher/account.py",
+        check=_d192_core_layer_login_accepts_cancel,
+        files=(
+            "launcher/account.py",
+            "services/account_service.py",
+            "app/bridges/accounts_bridge.py",
+            "tests/test_account_manager_service.py",
+            "tests/test_account_bridge.py",
+            "tests/qml_account_probe.py",
+        ),
+    ),
     "D-193": Entry(
-        defect="D-193", state="已修",
+        defect="D-193",
+        state="已修",
         summary="微软登录的**进度条上直接显示出 i18n 键名** `account_ms_verifying`（用户 2026-10-06 "
-                "验收当场报的）：服务层把\"界面要翻的键\"塞进了 `message` 字段（那本该放已经成句的中文），"
-                "页面又把 `message` 原样当文案印",
-        where="services/account_service.py", check=_d193_progress_keys_are_not_shown_as_text,
-        files=("services/account_service.py", "app/bridges/accounts_bridge.py",
-               "qml/pages/settings/SettingsPage.qml", "tests/test_account_manager_service.py",
-               "tests/test_account_bridge.py", "tests/qml_account_probe.py")),
+        '验收当场报的）：服务层把"界面要翻的键"塞进了 `message` 字段（那本该放已经成句的中文），'
+        "页面又把 `message` 原样当文案印",
+        where="services/account_service.py",
+        check=_d193_progress_keys_are_not_shown_as_text,
+        files=(
+            "services/account_service.py",
+            "app/bridges/accounts_bridge.py",
+            "qml/pages/settings/SettingsPage.qml",
+            "tests/test_account_manager_service.py",
+            "tests/test_account_bridge.py",
+            "tests/qml_account_probe.py",
+        ),
+    ),
     "D-194": Entry(
-        defect="D-194", state="已修",
+        defect="D-194",
+        state="已修",
         summary="按钮文字看不清（用户 2026-10-06 实测）：危险按钮未悬停态的面板是 `bgMedium`、"
-                "标签却是**错误色红字**，像素实测对比度 **3.91:1**（低于 WCAG AA 的 4.5:1）；"
-                "浅色面板配白字则更低",
-        where="qml/components/FmButton.qml", check=_d194_button_label_adapts_to_its_face,
-        files=("qml/components/FmButton.qml",
-               "tests/qml_account_probe.py")),
+        "标签却是**错误色红字**，像素实测对比度 **3.91:1**（低于 WCAG AA 的 4.5:1）；"
+        "浅色面板配白字则更低",
+        where="qml/components/FmButton.qml",
+        check=_d194_button_label_adapts_to_its_face,
+        files=("qml/components/FmButton.qml", "tests/qml_account_probe.py"),
+    ),
     "D-195": Entry(
-        defect="D-195", state="已修",
+        defect="D-195",
+        state="已修",
         summary="登录失败**静默**（用户 2026-10-06 实测，原话「登录失败不要静默」）：核心层只写日志"
-                "（`Failed to resolve 'xsts.auth.xboxlive.com'`），界面什么都不显示；"
-                "而这个表现与「该微软账号没有购买 Minecraft」等价，两者处置完全不同",
-        where="launcher/account.py", check=_d195_login_failure_is_not_silent,
-        files=("launcher/account.py", "services/account_service.py", "app/bridges/accounts_bridge.py",
-               "qml/pages/settings/SettingsPage.qml", "tests/qml_account_probe.py")),
+        "（`Failed to resolve 'xsts.auth.xboxlive.com'`），界面什么都不显示；"
+        "而这个表现与「该微软账号没有购买 Minecraft」等价，两者处置完全不同",
+        where="launcher/account.py",
+        check=_d195_login_failure_is_not_silent,
+        files=(
+            "launcher/account.py",
+            "services/account_service.py",
+            "app/bridges/accounts_bridge.py",
+            "qml/pages/settings/SettingsPage.qml",
+            "tests/qml_account_probe.py",
+        ),
+    ),
     "D-196": Entry(
-        defect="D-196", state="已修",
+        defect="D-196",
+        state="已修",
         summary="`FmButton` 的两种写法会让**真 App.qml** 里新建的按钮刷 "
-                "`QML FmButton: Cannot find member data`：① 把三处配色都做成 `readonly property`；"
-                "② 再引入 JS 模块（`import \"Contrast.js\" as Contrast`）跨文件调用。真冒烟逐条对照过"
-                "（committed 0 命中 / 只读属性 15 / 加 JS 模块 15~21），最终回到"
-                "「两个普通函数 + 文字色只读属性」= **0**；QML 磁盘缓存只是掩盖了它",
-        where="qml/components/FmButton.qml", check=_d196_button_binding_form_is_safe,
-        files=("qml/components/FmButton.qml", "tests/qml_account_probe.py",
-               "tests/test_visual_regression.py")),
+        "`QML FmButton: Cannot find member data`：① 把三处配色都做成 `readonly property`；"
+        '② 再引入 JS 模块（`import "Contrast.js" as Contrast`）跨文件调用。真冒烟逐条对照过'
+        "（committed 0 命中 / 只读属性 15 / 加 JS 模块 15~21），最终回到"
+        "「两个普通函数 + 文字色只读属性」= **0**；QML 磁盘缓存只是掩盖了它",
+        where="qml/components/FmButton.qml",
+        check=_d196_button_binding_form_is_safe,
+        files=("qml/components/FmButton.qml", "tests/qml_account_probe.py", "tests/test_visual_regression.py"),
+    ),
 }
 
 #: 台账必须覆盖的缺陷号（防"悄悄少一条"）：18 条欠账 + 后续几轮新登记的。
 REQUIRED_IDS = (
-    "D-04", "D-05", "D-10", "D-11", "D-13", "D-16", "D-17", "D-18", "D-19", "D-20",
-    "D-21", "D-22", "D-23", "D-24", "D-25", "D-26", "D-27", "D-28",
-    "D-146", "D-147", "D-150", "D-151", "D-152", "D-153", "D-154",
-    "D-155", "D-156", "D-157", "D-158", "D-159",
-    "D-160", "D-161", "D-162", "D-163",
-    "D-164", "D-165", "D-166", "D-167", "D-168",
-    "D-169", "D-170", "D-171",
-    "D-177", "D-178", "D-179", "D-180", "D-181", "D-182", "D-183", "D-184", "D-185",
-    "D-186", "D-187", "D-188", "D-189",
-    "D-190", "D-191", "D-192", "D-193", "D-194", "D-195", "D-196",
+    "D-04",
+    "D-05",
+    "D-10",
+    "D-11",
+    "D-13",
+    "D-16",
+    "D-17",
+    "D-18",
+    "D-19",
+    "D-20",
+    "D-21",
+    "D-22",
+    "D-23",
+    "D-24",
+    "D-25",
+    "D-26",
+    "D-27",
+    "D-28",
+    "D-146",
+    "D-147",
+    "D-150",
+    "D-151",
+    "D-152",
+    "D-153",
+    "D-154",
+    "D-155",
+    "D-156",
+    "D-157",
+    "D-158",
+    "D-159",
+    "D-160",
+    "D-161",
+    "D-162",
+    "D-163",
+    "D-164",
+    "D-165",
+    "D-166",
+    "D-167",
+    "D-168",
+    "D-169",
+    "D-170",
+    "D-171",
+    "D-177",
+    "D-178",
+    "D-179",
+    "D-180",
+    "D-181",
+    "D-182",
+    "D-183",
+    "D-184",
+    "D-185",
+    "D-186",
+    "D-187",
+    "D-188",
+    "D-189",
+    "D-190",
+    "D-191",
+    "D-192",
+    "D-193",
+    "D-194",
+    "D-195",
+    "D-196",
 )
 
 
@@ -2354,9 +2624,14 @@ def test_entries_are_well_formed() -> None:
 
 #: 4.2 退役 Tk 时删除的路径：台账保留历史条目，但不再要求文件存在。
 RETIRED_FILES = {
-    "ui/app_crash.py", "ui/app_handlers.py", "ui/app_music.py", "ui/app_monitor.py",
+    "ui/app_crash.py",
+    "ui/app_handlers.py",
+    "ui/app_music.py",
+    "ui/app_monitor.py",
     "ui/music_desktop_lyric.py",
-    "services/music_effects.py", "services/music_lyrics.py", "services/music_playlist.py",
+    "services/music_effects.py",
+    "services/music_lyrics.py",
+    "services/music_playlist.py",
 }
 
 
@@ -2366,8 +2641,11 @@ def _retired(path: str) -> bool:
 
 
 def test_referenced_files_exist() -> None:
-    problems = [f"{key}: {entry.where}" for key, entry in LEDGER.items()
-                if not _retired(entry.where) and not (REPO_ROOT / entry.where).is_file()]
+    problems = [
+        f"{key}: {entry.where}"
+        for key, entry in LEDGER.items()
+        if not _retired(entry.where) and not (REPO_ROOT / entry.where).is_file()
+    ]
     assert problems == [], f"台账指向的文件不存在：{problems}"
 
 
@@ -2388,9 +2666,9 @@ def test_fixed_defects_show_the_fix(defect: str) -> None:
         assert ok, f"{defect} 的修复不见了：{detail}（{entry.summary}）"
         return
     text = source(entry.where)
-    assert has(text, *entry.markers), (
-        f"{defect} 的修复不见了：{entry.where} 里找不到 {entry.markers}（{entry.summary}）"
-    )
+    assert has(
+        text, *entry.markers
+    ), f"{defect} 的修复不见了：{entry.where} 里找不到 {entry.markers}（{entry.summary}）"
 
 
 @pytest.mark.parametrize("defect", sorted(k for k, e in LEDGER.items() if e.state == "挂账"))
@@ -2423,94 +2701,154 @@ def test_check_based_probes_are_not_empty_assertions() -> None:
     """
     cases: List[Tuple[str, Callable[[Optional[str]], Tuple[bool, str]], str, str]] = [
         # (缺陷号, 判据, 改坏之后的源码应当长什么样, 说明)
-        ("D-150", _d150_product_disables_disk_cache,
-         source("main_qml.py").replace("QML_DISABLE_DISK_CACHE", "已删掉的开关"),
-         "删掉关闭磁盘缓存那一行"),
-        ("D-153", _d153_engine_comes_only_from_injection,
-         'import gc\n'
-         '\n'
-         'from PySide6.QtQml import QQmlEngine\n'
-         '\n'
-         '\n'
-         'def _discover_engine():\n'
-         '    """在进程里找引擎。"""\n'
-         '    found = [obj for obj in gc.get_objects() if isinstance(obj, QQmlEngine)]\n'
-         '    return found[-1] if found else None\n',
-         "把 gc 堆扫描的引擎发现加回去"),
-        ("D-154", _d154_progress_is_not_behind_the_clock_guard,
-         'def download_multi():\n'
-         '    emit(1, 2, 3)\n'
-         '\n'
-         '\n'
-         'def _dl_part():\n'
-         '    if elapsed > 0:\n'
-         '        emit(downloaded, total_size, speed)\n',
-         "把进度回调挪回 `if elapsed > 0` 里面"),
-        ("D-155", _d155_checkin_streak_is_really_read,
-         'def checkin(self):\n'
-         '    engine = self.engine()\n'
-         '    return engine.checkin()\n',
-         "退回到「直接返回引擎结果」那种读不到天数的写法"),
-        ("D-156", _d156_cloud_sync_result_is_checked,
-         source("app/startup.py").replace("startup_ach_sync_failed", "startup_ach_synced"),
-         "把失败那条提示改回成功"),
-        ("D-157", _d157_killed_game_is_not_reported_as_normal_exit,
-         source("app/bridges/home_bridge.py").replace("if not crashed and not killed:", "if not crashed:"),
-         "让强杀也走「正常退出」那句"),
-        ("D-161", _d161_card_footer_does_not_steal_height,
-         (REPO_ROOT / "qml/components/FmCard.qml").read_text(encoding="utf-8")
-         .replace("Layout.fillHeight: false", ""),
-         "把页脚的 fillHeight: false 删掉（退回与正文平分高度）"),
-        ("D-163", _d163_component_bindings_survive_teardown,
-         (REPO_ROOT / "qml/components/FmButton.qml").read_text(encoding="utf-8")
-         .replace("color: control.face", "color: control.faceColor()")
-         .replace("border.color: control.borderColor", "border.color: control.borderColor()"),
-         "把配色改回绑定里裸调函数（析构期会抛 TypeError 的那个写法）"),
-        ("D-164", _d164_scan_survives_a_missing_core,
-         source("services/version_service.py").replace("rows = self._scan_folders()", "rows = []"),
-         "核心缺席时不再降级列目录"),
-        ("D-165", _d165_error_state_retry_is_primary,
-         (REPO_ROOT / "qml/components/FmErrorState.qml").read_text(encoding="utf-8")
-         .replace("primary: true", "primary: false"),
-         "把重试按钮退回次按钮"),
-        ("D-166", _d166_test_assembly_restores_the_language,
-         (REPO_ROOT / "tests/test_main_qml_entry.py").read_text(encoding="utf-8")
-         .replace("i18n_service._current_language = saved_lang", ""),
-         "把界面语言还原那一行删掉"),
-        ("D-172", _d172_callbacks_survive_the_mro,
-         source("launcher/core.py").replace(
-             "self._emit_status(status, sink)", "self._set_status(status, sink)"
-         ),
-         "把「本次调用的出口」改回给被混入类遮住的那个方法传第二个实参"),
-        ("D-173", _d173_language_can_be_switched_in_app,
-         (REPO_ROOT / "qml/shell/AppBar.qml").read_text(encoding="utf-8")
-         .replace("Shell.requestLanguage()", "Shell.nothingHere()"),
-         "把顶栏语言入口的落点改掉"),
-        ("D-175", _d175_startup_reads_the_pinned_config,
-         (REPO_ROOT / "tests/test_startup.py").read_text(encoding="utf-8")
-         .replace("self.config = PinnedConfig()", "self.config = None"),
-         "把注入的那份配置去掉（退回读开发机的 config.json）"),
-        ("D-176", _d176_tests_never_write_the_real_config,
-         (REPO_ROOT / "tests/config_isolation.py").read_text(encoding="utf-8")
-         .replace("config.save_config = blocked", "pass"),
-         "让守卫不真的替换 save_config（写盘照旧）"),
-        ("D-167", _d167_repair_reuses_the_install_chain,
-         source("launcher/core.py").replace(
-             "self.expected_version_files(version_data, versions_dir, version_id)",
-             "self._own_file_list()",
-         ),
-         "让修复自己另写一份文件清单（退回两处各说各话）"),
-        ("D-169", _d169_rename_moves_files_that_exist,
-         source("launcher/core.py").replace("dst = new_dir / item\n", "dst = new_dir / item.name\n"),
-         "把搬文件那一行改回 item.name"),
-        ("D-170", _d170_one_place_finds_the_version_json,
-         source("launcher/core.py").replace(
-             "version_json = self.find_version_json(version_id)",
-             'version_json = versions_dir / f"{version_id}.json"'),
-         "让校验退回只看顶层 JSON"),
-        ("D-171", _d171_late_bridges_get_the_startup_controller,
-         source("main_qml.py").replace('for name in ("Home", "Versions"):', 'for name in ():'),
-         "把后注册 Startup 的二次注入去掉"),
+        (
+            "D-150",
+            _d150_product_disables_disk_cache,
+            source("main_qml.py").replace("QML_DISABLE_DISK_CACHE", "已删掉的开关"),
+            "删掉关闭磁盘缓存那一行",
+        ),
+        (
+            "D-153",
+            _d153_engine_comes_only_from_injection,
+            "import gc\n"
+            "\n"
+            "from PySide6.QtQml import QQmlEngine\n"
+            "\n"
+            "\n"
+            "def _discover_engine():\n"
+            '    """在进程里找引擎。"""\n'
+            "    found = [obj for obj in gc.get_objects() if isinstance(obj, QQmlEngine)]\n"
+            "    return found[-1] if found else None\n",
+            "把 gc 堆扫描的引擎发现加回去",
+        ),
+        (
+            "D-154",
+            _d154_progress_is_not_behind_the_clock_guard,
+            "def download_multi():\n"
+            "    emit(1, 2, 3)\n"
+            "\n"
+            "\n"
+            "def _dl_part():\n"
+            "    if elapsed > 0:\n"
+            "        emit(downloaded, total_size, speed)\n",
+            "把进度回调挪回 `if elapsed > 0` 里面",
+        ),
+        (
+            "D-155",
+            _d155_checkin_streak_is_really_read,
+            "def checkin(self):\n" "    engine = self.engine()\n" "    return engine.checkin()\n",
+            "退回到「直接返回引擎结果」那种读不到天数的写法",
+        ),
+        (
+            "D-156",
+            _d156_cloud_sync_result_is_checked,
+            source("app/startup.py").replace("startup_ach_sync_failed", "startup_ach_synced"),
+            "把失败那条提示改回成功",
+        ),
+        (
+            "D-157",
+            _d157_killed_game_is_not_reported_as_normal_exit,
+            source("app/bridges/home_bridge.py").replace("if not crashed and not killed:", "if not crashed:"),
+            "让强杀也走「正常退出」那句",
+        ),
+        (
+            "D-161",
+            _d161_card_footer_does_not_steal_height,
+            (REPO_ROOT / "qml/components/FmCard.qml")
+            .read_text(encoding="utf-8")
+            .replace("Layout.fillHeight: false", ""),
+            "把页脚的 fillHeight: false 删掉（退回与正文平分高度）",
+        ),
+        (
+            "D-163",
+            _d163_component_bindings_survive_teardown,
+            (REPO_ROOT / "qml/components/FmButton.qml")
+            .read_text(encoding="utf-8")
+            .replace("color: control.face", "color: control.faceColor()")
+            .replace("border.color: control.borderColor", "border.color: control.borderColor()"),
+            "把配色改回绑定里裸调函数（析构期会抛 TypeError 的那个写法）",
+        ),
+        (
+            "D-164",
+            _d164_scan_survives_a_missing_core,
+            source("services/version_service.py").replace("rows = self._scan_folders()", "rows = []"),
+            "核心缺席时不再降级列目录",
+        ),
+        (
+            "D-165",
+            _d165_error_state_retry_is_primary,
+            (REPO_ROOT / "qml/components/FmErrorState.qml")
+            .read_text(encoding="utf-8")
+            .replace("primary: true", "primary: false"),
+            "把重试按钮退回次按钮",
+        ),
+        (
+            "D-166",
+            _d166_test_assembly_restores_the_language,
+            (REPO_ROOT / "tests/test_main_qml_entry.py")
+            .read_text(encoding="utf-8")
+            .replace("i18n_service._current_language = saved_lang", ""),
+            "把界面语言还原那一行删掉",
+        ),
+        (
+            "D-172",
+            _d172_callbacks_survive_the_mro,
+            source("launcher/core.py").replace("self._emit_status(status, sink)", "self._set_status(status, sink)"),
+            "把「本次调用的出口」改回给被混入类遮住的那个方法传第二个实参",
+        ),
+        (
+            "D-173",
+            _d173_language_can_be_switched_in_app,
+            (REPO_ROOT / "qml/shell/AppBar.qml")
+            .read_text(encoding="utf-8")
+            .replace("Shell.requestLanguage()", "Shell.nothingHere()"),
+            "把顶栏语言入口的落点改掉",
+        ),
+        (
+            "D-175",
+            _d175_startup_reads_the_pinned_config,
+            (REPO_ROOT / "tests/test_startup.py")
+            .read_text(encoding="utf-8")
+            .replace("self.config = PinnedConfig()", "self.config = None"),
+            "把注入的那份配置去掉（退回读开发机的 config.json）",
+        ),
+        (
+            "D-176",
+            _d176_tests_never_write_the_real_config,
+            (REPO_ROOT / "tests/config_isolation.py")
+            .read_text(encoding="utf-8")
+            .replace("config.save_config = blocked", "pass"),
+            "让守卫不真的替换 save_config（写盘照旧）",
+        ),
+        (
+            "D-167",
+            _d167_repair_reuses_the_install_chain,
+            source("launcher/core.py").replace(
+                "self.expected_version_files(version_data, versions_dir, version_id)", "self._own_file_list()"
+            ),
+            "让修复自己另写一份文件清单（退回两处各说各话）",
+        ),
+        (
+            "D-169",
+            _d169_rename_moves_files_that_exist,
+            source("launcher/core.py").replace("dst = new_dir / item\n", "dst = new_dir / item.name\n"),
+            "把搬文件那一行改回 item.name",
+        ),
+        (
+            "D-170",
+            _d170_one_place_finds_the_version_json,
+            source("launcher/core.py").replace(
+                "version_json = self.find_version_json(version_id)",
+                'version_json = versions_dir / f"{version_id}.json"',
+            ),
+            "让校验退回只看顶层 JSON",
+        ),
+        (
+            "D-171",
+            _d171_late_bridges_get_the_startup_controller,
+            source("main_qml.py").replace('for name in ("Home", "Versions"):', "for name in ():"),
+            "把后注册 Startup 的二次注入去掉",
+        ),
     ]
     problems = []
     for defect, probe, mutated, note in cases:

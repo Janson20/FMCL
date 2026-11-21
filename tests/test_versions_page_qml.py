@@ -50,7 +50,7 @@ def probe() -> Dict[str, Any]:
     payload = None
     for line in completed.stdout.splitlines():
         if PROBE_MARKER in line:
-            payload = json.loads(line[line.index(PROBE_MARKER) + len(PROBE_MARKER):])
+            payload = json.loads(line[line.index(PROBE_MARKER) + len(PROBE_MARKER) :])
     assert payload is not None, (
         f"探针没有输出结果（exit={completed.returncode}）：\n"
         f"stdout={completed.stdout[-2000:]!r}\nstderr={completed.stderr[-2000:]!r}"
@@ -195,9 +195,7 @@ def test_detail_route_shows_the_detail_pane() -> None:
 
 def test_detail_fields_come_from_the_bridge() -> None:
     """游戏版本 / 加载器 / 所需 Java / 模组数量 / 路径 —— 五个字段逐个对。"""
-    assert probe()["detail_values"] == [
-        "1.20.4", "forge", "Java 17", "5", "C:/mc/versions/1.20.4-forge",
-    ]
+    assert probe()["detail_values"] == ["1.20.4", "forge", "Java 17", "5", "C:/mc/versions/1.20.4-forge"]
 
 
 def test_detail_warns_when_the_version_is_gone() -> None:

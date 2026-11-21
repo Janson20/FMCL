@@ -73,7 +73,7 @@ class FakeService:
     """`ModBrowserService` 的最小替身：只实现桥会调的那几个入口。"""
 
     def __init__(self) -> None:
-        self.mc = Path(".")   #: 由 fixture 改成 tmp_path 下的目录，避免测试往仓库写
+        self.mc = Path(".")  #: 由 fixture 改成 tmp_path 下的目录，避免测试往仓库写
         self.search_calls: List[tuple] = []
         self.ai_calls: List[tuple] = []
         self.install_calls: List[Dict[str, Any]] = []
@@ -89,10 +89,24 @@ class FakeService:
         self.search_error: Optional[Exception] = None
         self.install_result: tuple = (True, "ok", ["a.jar"])
         self.versions: List[Dict[str, Any]] = [
-            {"id": "v2", "name": "2.0", "game_versions": ["1.20.1"], "loaders": ["fabric"],
-             "filename": "b.jar", "size": 2048, "dependencies": [{"project_id": "dep1", "kind": "required"}]},
-            {"id": "v1", "name": "1.0", "game_versions": ["1.20.1"], "loaders": ["fabric"],
-             "filename": "a.jar", "size": 1024, "dependencies": []},
+            {
+                "id": "v2",
+                "name": "2.0",
+                "game_versions": ["1.20.1"],
+                "loaders": ["fabric"],
+                "filename": "b.jar",
+                "size": 2048,
+                "dependencies": [{"project_id": "dep1", "kind": "required"}],
+            },
+            {
+                "id": "v1",
+                "name": "1.0",
+                "game_versions": ["1.20.1"],
+                "loaders": ["fabric"],
+                "filename": "a.jar",
+                "size": 1024,
+                "dependencies": [],
+            },
         ]
 
     # ── 搜索 ──
@@ -109,14 +123,23 @@ class FakeService:
     # ── 详情 ──
     def project_detail(self, source: str, project_id: str) -> Dict[str, Any]:
         self.detail_calls.append((source, project_id))
-        return {"source": source, "project_id": project_id, "title": "Fancy", "description": "d",
-                "author": "a", "downloads": 42, "icon_url": "", "slug": "fancy"}
+        return {
+            "source": source,
+            "project_id": project_id,
+            "title": "Fancy",
+            "description": "d",
+            "author": "a",
+            "downloads": 42,
+            "icon_url": "",
+            "slug": "fancy",
+        }
 
     def project_versions(self, source: str, project_id: str, game_version=None, mod_loader=None, limit=100):
         return list(self.versions)
 
-    def version_dependency_preview(self, source, project_id, version_id, game_version=None, mod_loader=None,
-                                   name_limit=8):
+    def version_dependency_preview(
+        self, source, project_id, version_id, game_version=None, mod_loader=None, name_limit=8
+    ):
         self.deps_calls.append((source, project_id, version_id))
         return [{"project_id": "dep1", "kind": "required", "name": "Dep One"}]
 
@@ -128,11 +151,20 @@ class FakeService:
         #: 版本隔离目录（与 services.install_dir_for 同形；测试只关心桥有没有用它）
         return Path(mc_dir) / "versions" / str(version_id) / tab_key
 
-    def install_chosen_version(self, source, tab_key, project_id, title, version_id, game_version, mod_loader,
-                               target_dir, status_callback=None):
-        self.install_calls.append({"source": source, "tab": tab_key, "project_id": project_id,
-                                   "version_id": version_id, "game_version": game_version,
-                                   "loader": mod_loader, "target_dir": target_dir})
+    def install_chosen_version(
+        self, source, tab_key, project_id, title, version_id, game_version, mod_loader, target_dir, status_callback=None
+    ):
+        self.install_calls.append(
+            {
+                "source": source,
+                "tab": tab_key,
+                "project_id": project_id,
+                "version_id": version_id,
+                "game_version": game_version,
+                "loader": mod_loader,
+                "target_dir": target_dir,
+            }
+        )
         if status_callback:
             status_callback("正在下载 x.jar...")
         return self.install_result
@@ -155,8 +187,7 @@ class FakeService:
 
 
 class FakeLauncher:
-    def __init__(self, mc: str = "D:/mc", token: Optional[str] = None,
-                 versions: Optional[List[str]] = None) -> None:
+    def __init__(self, mc: str = "D:/mc", token: Optional[str] = None, versions: Optional[List[str]] = None) -> None:
         self.mc = mc
         self.token = token
         self.versions = ["1.20.1-fabric", "1.20.4-forge"] if versions is None else list(versions)
@@ -205,8 +236,13 @@ def harness(tmp_path: Path) -> Any:
     bridge.noticeRequested.connect(lambda t, lv: notices.append((t, lv)))
     bridge.directoryRequested.connect(lambda k, d: directories.append((k, d)))
     yield SimpleNamespace(
-        service=service, launcher=launcher, context=context, bridge=bridge,
-        statuses=statuses, notices=notices, directories=directories,
+        service=service,
+        launcher=launcher,
+        context=context,
+        bridge=bridge,
+        statuses=statuses,
+        notices=notices,
+        directories=directories,
     )
     bridge.detach()
     context.shutdown()
@@ -237,7 +273,7 @@ def test_search_fills_first_page_and_paginates_locally(harness: Any) -> None:
     assert pump(lambda: bridge.loadState == "ready"), bridge.loadState
 
     assert len(bridge.items) == PAGE_SIZE
-    assert bridge.pageCount == 3          # 25 条 / 10 条一页
+    assert bridge.pageCount == 3  # 25 条 / 10 条一页
     assert bridge.rangeStart == 1 and bridge.rangeEnd == 10
     assert bridge.total == 25
     #: 卡片上已装饰好显示文本
@@ -377,7 +413,7 @@ def test_detail_error_when_project_missing(harness: Any) -> None:
 
 def test_install_mods_requires_version_and_loader(harness: Any) -> None:
     bridge = harness.bridge
-    start_search(harness, TAB_MODS, "", "", "")   # 三个筛选都为空
+    start_search(harness, TAB_MODS, "", "", "")  # 三个筛选都为空
     assert pump(lambda: bridge.loadState in ("ready", "empty", "error"))
     harness.service.install_calls.clear()
 

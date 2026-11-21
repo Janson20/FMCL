@@ -342,10 +342,7 @@ def run_predownload_check(ui: UIPort, minecraft_dir: Path, _tr) -> Optional[bool
     # 万一丢了，调用线程也不会被挂死。
     ui.show_progress(
         ProgressReport(
-            title=_tr("predownload_progress_title"),
-            message=_tr("predownload_status_downloading"),
-            current=0,
-            total=100,
+            title=_tr("predownload_progress_title"), message=_tr("predownload_status_downloading"), current=0, total=100
         ),
         heading=_tr("predownload_progress_label"),
         detail="0 MB / 0 MB",
@@ -480,10 +477,7 @@ def _make_progress_callback(ui: UIPort, _tr) -> Callable:
                 detail=f"{mb_current:.1f} MB / {mb_total:.1f} MB",
             )
         elif phase == "merge":
-            ui.show_progress(
-                ProgressReport(message=_tr("predownload_status_merging"), current=1, total=1),
-                detail="",
-            )
+            ui.show_progress(ProgressReport(message=_tr("predownload_status_merging"), current=1, total=1), detail="")
         elif phase == "extract":
             ui.show_progress(
                 ProgressReport(message=_tr("predownload_status_extracting"), current=int(current), total=100),

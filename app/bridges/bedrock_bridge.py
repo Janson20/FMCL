@@ -21,14 +21,7 @@ from typing import Any, Dict, List, Optional
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from services.bedrock_service import BedrockService
-from services.bedrock_session import (
-    FILTER_ALL,
-    STATE_IDLE,
-    STATE_LOADING,
-    STATE_READY,
-    BedrockSession,
-    InstallPlan,
-)
+from services.bedrock_session import FILTER_ALL, STATE_IDLE, STATE_LOADING, STATE_READY, BedrockSession, InstallPlan
 from services.i18n_service import _
 
 logger = logging.getLogger("app.bridges.bedrock_bridge")
@@ -42,11 +35,7 @@ TASK_INSTALL = "bedrock.install"
 TASK_LAUNCH = "bedrock.launch"
 TASK_REMOVE = "bedrock.remove"
 
-TYPE_KEYS = {
-    "release": "bedrock_type_release",
-    "preview": "bedrock_type_preview",
-    "beta": "bedrock_type_beta",
-}
+TYPE_KEYS = {"release": "bedrock_type_release", "preview": "bedrock_type_preview", "beta": "bedrock_type_beta"}
 
 
 class BedrockBridge(QObject):
@@ -429,7 +418,6 @@ class BedrockBridge(QObject):
         if session is not None and session.select_version(version):
             self._sync()
 
-
     # ─── 操作入口 ───────────────────────────────────────────
 
     @Slot()
@@ -688,9 +676,7 @@ class BedrockBridge(QObject):
             except Exception:  # noqa: BLE001
                 pass
         try:
-            self._handles[task_name] = self._tasks.submit(
-                work, name=task_name, on_done=on_done, on_error=on_error
-            )
+            self._handles[task_name] = self._tasks.submit(work, name=task_name, on_done=on_done, on_error=on_error)
         except Exception as e:  # noqa: BLE001
             on_error(e)
 
@@ -858,9 +844,7 @@ class BedrockBridge(QObject):
             self._finish_op()
             version = self._plan_version
             logger.warning("基岩版安装前置检查失败，继续安装: %s", item.get("error", ""))
-            self._status(
-                "bedrock_preflight_failed", {"error": item.get("error", "")}, "warning"
-            )
+            self._status("bedrock_preflight_failed", {"error": item.get("error", "")}, "warning")
             if version:
                 self._start_install(version)
         elif kind == "progress":
@@ -1065,4 +1049,3 @@ class BedrockBridge(QObject):
         self._msa_uri = ""
         if changed:
             self.msaChanged.emit()
-

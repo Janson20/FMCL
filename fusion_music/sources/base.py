@@ -1,6 +1,5 @@
 """音乐源基类 - 所有音源插件必须继承此基类"""
 
-
 # ---------------------------------------------------------------------------
 # Vendored from FMCL (https://github.com/Janson20/FMCL) — ui/music_source/base.py
 # Licensed under GPL-3.0-only, same as this project.

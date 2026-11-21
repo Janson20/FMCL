@@ -92,11 +92,7 @@ def check_dotnet() -> bool:
         return False
     try:
         proc = subprocess.run(
-            [dotnet, "--version"],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            [dotnet, "--version"], capture_output=True, text=True, timeout=30, creationflags=subprocess.CREATE_NO_WINDOW
         )
         version = proc.stdout.strip()
         if not version.startswith(DOTNET_MIN_VERSION):
@@ -112,8 +108,7 @@ def _publish(project_dir: Path, output_dir: Path, exe_path: Path, exe_name: str)
     dotnet = _find_dotnet()
     if not dotnet or not check_dotnet():
         raise RuntimeError(
-            f"需要 .NET 10 SDK 才能构建 {exe_name}，请先安装 "
-            "https://dotnet.microsoft.com/download/dotnet/10.0"
+            f"需要 .NET 10 SDK 才能构建 {exe_name}，请先安装 " "https://dotnet.microsoft.com/download/dotnet/10.0"
         )
     output_dir.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(

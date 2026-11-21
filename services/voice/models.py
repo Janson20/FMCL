@@ -17,18 +17,13 @@ MODEL_DIR_NAME = "sensevoice"
 MODEL_ZIP = "Sensevoice-Small-ONNX.zip"
 
 # 自动下载源（按顺序尝试）
-MODEL_URLS = [
-    "https://github.com/HaujetZhao/CapsWriter-Offline/releases/download/models/Sensevoice-Small-ONNX.zip",
-]
+MODEL_URLS = ["https://github.com/HaujetZhao/CapsWriter-Offline/releases/download/models/Sensevoice-Small-ONNX.zip"]
 
 # 自动下载失败时的手动下载渠道（提示用户从网盘下载后导入）
 MODEL_MANUAL_HINT_URL = "https://1829306915.share.123pan.cn/123pan/xaOZjv-GybQH?pwd=gRP8#"
 
 # 支持的模型压缩包（网盘可选项）
-SUPPORTED_MODEL_ZIPS = [
-    "Sensevoice-Small-ONNX-fp16.zip",
-    "Sensevoice-Small-ONNX-int8.zip",
-]
+SUPPORTED_MODEL_ZIPS = ["Sensevoice-Small-ONNX-fp16.zip", "Sensevoice-Small-ONNX-int8.zip"]
 
 # 模型目录内的目标文件名（支持 fp16 与 int8 两种命名）
 ENCODER_PATTERNS = ("SenseVoice-Encoder*.onnx",)
@@ -54,9 +49,11 @@ def model_dir() -> Path:
 def is_model_ready(model_path: Optional[Path] = None) -> bool:
     """检查模型文件是否完整（可指定目录，默认使用全局模型目录）"""
     d = model_path or model_dir()
-    return bool(list(d.glob("SenseVoice-Encoder*.onnx"))) and bool(
-        list(d.glob("SenseVoice-CTC*.onnx"))
-    ) and (d / "tokenizer.bpe.model").exists()
+    return (
+        bool(list(d.glob("SenseVoice-Encoder*.onnx")))
+        and bool(list(d.glob("SenseVoice-CTC*.onnx")))
+        and (d / "tokenizer.bpe.model").exists()
+    )
 
 
 def model_version() -> str:

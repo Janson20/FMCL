@@ -265,8 +265,7 @@ def click(window: Any, target: Any) -> bool:
         return False
     centre = target.mapToScene(QPointF(target.width() / 2, target.height() / 2))
     global_pos = window.mapToGlobal(centre)
-    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
-                                (QEvent.MouseButtonRelease, Qt.NoButton)):
+    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
         QGuiApplication.instance().sendEvent(
             window, QMouseEvent(event_type, centre, global_pos, Qt.LeftButton, buttons, Qt.NoModifier)
         )
@@ -286,8 +285,9 @@ def settle(root: Any, timeout_ms: int = 1500) -> int:
         return 0
     waited = 0
     while waited < timeout_ms:
-        visible = [child for child in stack.childItems()
-                   if child.objectName().endswith("Page") and child.property("visible")]
+        visible = [
+            child for child in stack.childItems() if child.objectName().endswith("Page") and child.property("visible")
+        ]
         if len(visible) <= 1:
             return waited
         QTest.qWait(50)
@@ -389,10 +389,10 @@ def assemble(smoke: Smoke) -> Any:
         "startupStarted": False,
         "startupAvailable": built.engine._fmcl_bridges.get("Startup") is not None,
     }
-    smoke.check("assemble.rootObjects", len(built.engine.rootObjects()) == 1,
-                f"rootObjects={len(built.engine.rootObjects())}")
-    smoke.check("assemble.bridgesMissing", built.bridges["missing"] == [],
-                f"missing={built.bridges['missing']}")
+    smoke.check(
+        "assemble.rootObjects", len(built.engine.rootObjects()) == 1, f"rootObjects={len(built.engine.rootObjects())}"
+    )
+    smoke.check("assemble.bridgesMissing", built.bridges["missing"] == [], f"missing={built.bridges['missing']}")
     return built
 
 
@@ -419,22 +419,24 @@ def phase_pages(smoke: Smoke, built: Any) -> None:
         "routeCount": nav.property("routeCount"),
     }
     smoke.check("routes.nonEmpty", len(routes) > 0, f"{len(routes)} 项")
-    smoke.check("routes.matchesNavRoutes", sorted(routes) == level0,
-                f"navItems={sorted(routes)} navRoutes={level0}")
+    smoke.check("routes.matchesNavRoutes", sorted(routes) == level0, f"navItems={sorted(routes)} navRoutes={level0}")
     # 一级导航必须**覆盖内置的 12 个领域**。期望值从桥自己的表算出来，而不是写死 12：
     # 并发落地的其它任务会往路由表里加 `dev/gallery` 这类开发页路由
     # （那一行刚落进 `_ROUTE_TABLE`，写死数字就会在别人加一条路由时误报）。
     from app.bridges import nav_bridge as nb  # noqa: PLC0415 - 只在需要时导入
 
     builtin = [
-        route.id for route in nb.build_default_routes()
+        route.id
+        for route in nb.build_default_routes()
         if route.level == 0 and (not route.platform or route.platform == nb.host_platform())
     ]
     missing = [route_id for route_id in builtin if route_id not in routes]
-    smoke.check("routes.coversBuiltinDomains", not missing,
-                f"内置一级领域缺 {missing}（navItems={routes}）")
-    smoke.check("routes.count", len(routes) >= len(builtin),
-                f"{len(routes)} 项（内置 {len(builtin)} 项，多出来的是插件/开发页路由）")
+    smoke.check("routes.coversBuiltinDomains", not missing, f"内置一级领域缺 {missing}（navItems={routes}）")
+    smoke.check(
+        "routes.count",
+        len(routes) >= len(builtin),
+        f"{len(routes)} 项（内置 {len(builtin)} 项，多出来的是插件/开发页路由）",
+    )
 
     rows: List[Dict[str, Any]] = []
     for index, entry in enumerate(entries, start=1):
@@ -452,15 +454,15 @@ def phase_pages(smoke: Smoke, built: Any) -> None:
         row["pushed"] = pushed
         row["currentRoute"] = str(nav.property("currentRoute"))
         smoke.check(f"page.{route}.pushed", pushed, "push 返回 False")
-        smoke.check(f"page.{route}.route", row["currentRoute"] == route,
-                    f"currentRoute={row['currentRoute']!r} 期望 {route!r}")
+        smoke.check(
+            f"page.{route}.route", row["currentRoute"] == route, f"currentRoute={row['currentRoute']!r} 期望 {route!r}"
+        )
 
         # ② 页面根对象：从栈上取当前页 → **按 objectName 找回来** → 页码要对得上
         page = stack.property("currentItem") if stack is not None else None
         name = page.objectName() if page is not None else ""
         matches = find_all_visual(visual, name) if name else []
-        same_frame = [entry_item for entry_item in matches
-                      if str(entry_item.property("routeId")) == route]
+        same_frame = [entry_item for entry_item in matches if str(entry_item.property("routeId")) == route]
         row["pageObjectName"] = name
         row["matchesByName"] = len(matches)
         row["foundByName"] = bool(matches) and bool(same_frame)
@@ -477,11 +479,15 @@ def phase_pages(smoke: Smoke, built: Any) -> None:
         # 另外 `findChild` 走的是 **QObject 树**，而 StackView 的页面是
         # `createObject(null)` 建的（没有 QObject 父对象），只有视觉树找得到它们。
         smoke.check(f"page.{route}.objectName", bool(name), "页面根对象没有 objectName")
-        smoke.check(f"page.{route}.foundByName", row["foundByName"],
-                    f"按 {name!r} 找到 {len(matches)} 个对象，其中 routeId=={route!r} 的 {len(same_frame)} 个")
+        smoke.check(
+            f"page.{route}.foundByName",
+            row["foundByName"],
+            f"按 {name!r} 找到 {len(matches)} 个对象，其中 routeId=={route!r} 的 {len(same_frame)} 个",
+        )
         smoke.check(f"page.{route}.visible", row["pageVisible"], "前台页面不可见")
-        smoke.check(f"page.{route}.frame", row["routeIdOnPage"] == route,
-                    f"页面拿到的 routeId={row['routeIdOnPage']!r}")
+        smoke.check(
+            f"page.{route}.frame", row["routeIdOnPage"] == route, f"页面拿到的 routeId={row['routeIdOnPage']!r}"
+        )
         row["stackError"] = str(stack.property("lastError")) if stack is not None else ""
         smoke.check(f"page.{route}.stackError", row["stackError"] == "", row["stackError"])
 
@@ -500,33 +506,46 @@ def phase_pages(smoke: Smoke, built: Any) -> None:
                 page.setProperty("contentState", state)
                 QTest.qWait(SETTLE_MS)
                 shown = state_parts(page, state)
-                states.append({
-                    "state": state,
-                    "got": str(page.property("contentState")),
-                    "shown": shown["shown"],
-                    "icon": shown["icon"],
-                    "label": shown["label"],
-                })
+                states.append(
+                    {
+                        "state": state,
+                        "got": str(page.property("contentState")),
+                        "shown": shown["shown"],
+                        "icon": shown["icon"],
+                        "label": shown["label"],
+                    }
+                )
             icons = {entry["icon"] for entry in states}
             labels_ok = all(entry["label"].strip() for entry in states)
-            smoke.check(f"page.{route}.states", all(entry["got"] == entry["state"] for entry in states),
-                        f"{[(e['state'], e['got']) for e in states]}")
-            smoke.check(f"page.{route}.stateShown",
-                        all(entry["shown"] == entry["state"] for entry in states),
-                        f"状态件没跟着 contentState 换：{[(e['state'], e['shown']) for e in states]}")
-            smoke.check(f"page.{route}.stateIcons", len(icons) == len(STATES),
-                        f"三态图标应各不相同，实际 {sorted(icons)}")
-            smoke.check(f"page.{route}.stateLabels", labels_ok,
-                        f"{[e['label'] for e in states]}")
+            smoke.check(
+                f"page.{route}.states",
+                all(entry["got"] == entry["state"] for entry in states),
+                f"{[(e['state'], e['got']) for e in states]}",
+            )
+            smoke.check(
+                f"page.{route}.stateShown",
+                all(entry["shown"] == entry["state"] for entry in states),
+                f"状态件没跟着 contentState 换：{[(e['state'], e['shown']) for e in states]}",
+            )
+            smoke.check(
+                f"page.{route}.stateIcons", len(icons) == len(STATES), f"三态图标应各不相同，实际 {sorted(icons)}"
+            )
+            smoke.check(f"page.{route}.stateLabels", labels_ok, f"{[e['label'] for e in states]}")
             # 三个演示按钮必须在**还开着演示的页面**上（阶段 3 的真实页面关掉了它们，
             # 那种页面改用下面 clickStates 之外的判据：三态渲染已经在本条上面强制验过）
             if row["demoControlsVisible"]:
                 buttons = [item(page, f"demo{state.capitalize()}Button") for state in STATES]
-                smoke.check(f"page.{route}.stateButtons", all(b is not None for b in buttons),
-                            f"{[b is not None for b in buttons]}")
+                smoke.check(
+                    f"page.{route}.stateButtons",
+                    all(b is not None for b in buttons),
+                    f"{[b is not None for b in buttons]}",
+                )
             else:
-                smoke.check(f"page.{route}.stateButtons", True,
-                            "真实页面（阶段 3）没有演示按钮，本次跳过 —— 三态渲染已在 stateShown 里验过")
+                smoke.check(
+                    f"page.{route}.stateButtons",
+                    True,
+                    "真实页面（阶段 3）没有演示按钮，本次跳过 —— 三态渲染已在 stateShown 里验过",
+                )
         else:
             smoke.check(f"page.{route}.states", True, "页面没有 contentState（阶段 3 的真实页），本次跳过")
         row["states"] = states
@@ -563,13 +582,15 @@ def phase_pages(smoke: Smoke, built: Any) -> None:
                 clicked.append(str(page.property("contentState")))
         smoke.payload["clickStates"] = clicked
         smoke.payload["clickStatesRoute"] = target
-        smoke.check("pages.clickStates", clicked == ["empty", "error", "loading"],
-                    f"在 {target} 上点按钮后 contentState = {clicked}")
+        smoke.check(
+            "pages.clickStates",
+            clicked == ["empty", "error", "loading"],
+            f"在 {target} 上点按钮后 contentState = {clicked}",
+        )
     else:
         smoke.payload["clickStates"] = []
         smoke.payload["clickStatesRoute"] = ""
-        smoke.check("pages.clickStates", True,
-                    "所有一级页面都已是阶段 3 的真实页面（没有演示按钮），本次跳过")
+        smoke.check("pages.clickStates", True, "所有一级页面都已是阶段 3 的真实页面（没有演示按钮），本次跳过")
 
 
 def phase_theme_language(smoke: Smoke, built: Any) -> None:
@@ -609,14 +630,20 @@ def phase_theme_language(smoke: Smoke, built: Any) -> None:
         }
         row["messageCount"] = len(row["messages"])
         smoke.check(f"theme.{name}", row["current"] == name, f"currentTheme={row['current']!r}")
-        smoke.check(f"theme.{name}.revision", row["revisionAfter"] > revision_before,
-                    f"{revision_before} -> {row['revisionAfter']}（主题切换必须自增 revision）")
+        smoke.check(
+            f"theme.{name}.revision",
+            row["revisionAfter"] > revision_before,
+            f"{revision_before} -> {row['revisionAfter']}（主题切换必须自增 revision）",
+        )
         rows.append(row)
     theme.setTheme(theme_before)  # 还原（setTheme 会写配置，测试不该改用户的选择）
     QTest.qWait(SETTLE_MS)
     smoke.payload["themeRows"] = rows
-    smoke.check("theme.restored", str(theme.property("currentTheme")) == theme_before,
-                f"{theme.property('currentTheme')!r} != {theme_before!r}")
+    smoke.check(
+        "theme.restored",
+        str(theme.property("currentTheme")) == theme_before,
+        f"{theme.property('currentTheme')!r} != {theme_before!r}",
+    )
 
     languages = [str(entry.get("code", "")) for entry in (tr.property("availableLanguages") or [])]
     languages = [c for c in languages if c]
@@ -643,8 +670,11 @@ def phase_theme_language(smoke: Smoke, built: Any) -> None:
     tr.setLanguage(lang_before)
     QTest.qWait(SETTLE_MS)
     smoke.payload["languageRows"] = lang_rows
-    smoke.check("language.restored", str(tr.property("language")) == lang_before,
-                f"{tr.property('language')!r} != {lang_before!r}")
+    smoke.check(
+        "language.restored",
+        str(tr.property("language")) == lang_before,
+        f"{tr.property('language')!r} != {lang_before!r}",
+    )
 
 
 # ─── 组件（LogView / LogDemo，任务 2.18）───────────────────────
@@ -667,8 +697,7 @@ def _harness(engine: Any, smoke: Smoke, name: str, body: str) -> Any:
     directory = Path(tempfile.mkdtemp(prefix="fmcl_smoke_"))
     path = directory / f"{name}.qml"
     path.write_text(
-        f'import QtQuick\nimport "{components}"\nimport "{pages_dev}"\n\n{body}\n',
-        encoding="utf-8", newline="\n",
+        f'import QtQuick\nimport "{components}"\nimport "{pages_dev}"\n\n{body}\n', encoding="utf-8", newline="\n"
     )
     component = QQmlComponent(engine, QUrl.fromLocalFile(str(path)))
     if component.isError():
@@ -687,9 +716,7 @@ def _call(obj: Any, name: str, *args: Any) -> bool:
     """调 QML 函数。QML 没有默认参数：实参个数必须与签名一致，否则报 No such method。"""
     from PySide6.QtCore import Q_ARG, QMetaObject
 
-    return bool(QMetaObject.invokeMethod(
-        obj, name, Qt.DirectConnection, *[Q_ARG("QVariant", a) for a in args]
-    ))
+    return bool(QMetaObject.invokeMethod(obj, name, Qt.DirectConnection, *[Q_ARG("QVariant", a) for a in args]))
 
 
 def _drag(window: Any, target: Any, dy: float, steps: int = 6) -> None:
@@ -697,23 +724,32 @@ def _drag(window: Any, target: Any, dy: float, steps: int = 6) -> None:
     start = target.mapToScene(QPointF(target.width() / 2, target.height() * 0.8))
     global_start = window.mapToGlobal(start)
     app = QGuiApplication.instance()
-    app.sendEvent(window, QMouseEvent(QEvent.MouseButtonPress, start, global_start,
-                                      Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+    app.sendEvent(
+        window, QMouseEvent(QEvent.MouseButtonPress, start, global_start, Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+    )
     for step in range(1, steps + 1):
         pos = QPointF(start.x(), start.y() + dy * step / steps)
-        app.sendEvent(window, QMouseEvent(QEvent.MouseMove, pos, window.mapToGlobal(pos),
-                                          Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+        app.sendEvent(
+            window,
+            QMouseEvent(QEvent.MouseMove, pos, window.mapToGlobal(pos), Qt.NoButton, Qt.LeftButton, Qt.NoModifier),
+        )
         QTest.qWait(15)
     end = QPointF(start.x(), start.y() + dy)
-    app.sendEvent(window, QMouseEvent(QEvent.MouseButtonRelease, end, window.mapToGlobal(end),
-                                      Qt.LeftButton, Qt.NoButton, Qt.NoModifier))
+    app.sendEvent(
+        window,
+        QMouseEvent(QEvent.MouseButtonRelease, end, window.mapToGlobal(end), Qt.LeftButton, Qt.NoButton, Qt.NoModifier),
+    )
     QTest.qWait(200)
 
 
 def phase_logview(smoke: Smoke, built: Any) -> None:
     """LogView 的 API、上限、搜索高亮、自动滚动、复制 —— 全部在真引擎里跑一遍。"""
     engine = built.engine
-    window = _harness(engine, smoke, "LogViewProbe", """Window {
+    window = _harness(
+        engine,
+        smoke,
+        "LogViewProbe",
+        """Window {
     objectName: "logViewProbe"
     width: 900
     height: 520
@@ -722,13 +758,13 @@ def phase_logview(smoke: Smoke, built: Any) -> None:
         objectName: "probePanel"
         anchors.fill: parent
     }
-}""")
+}""",
+    )
     if window is None:
         return
     panel = window.findChild(QQuickItem, "probePanel")
     listing = window.findChild(QQuickItem, "logList")
-    smoke.check("logview.found", panel is not None and listing is not None,
-                f"panel={panel} list={listing}")
+    smoke.check("logview.found", panel is not None and listing is not None, f"panel={panel} list={listing}")
     if panel is None or listing is None:
         return
 
@@ -737,8 +773,7 @@ def phase_logview(smoke: Smoke, built: Any) -> None:
     result["invokeAppend"] = _call(panel, "append", "hello from python", "warning")
     QTest.qWait(SETTLE_MS)
     result["lineCountAfterAppend"] = int(panel.property("lineCount"))
-    smoke.check("logview.invokeAppend", result["invokeAppend"] and result["lineCountAfterAppend"] == 1,
-                f"{result}")
+    smoke.check("logview.invokeAppend", result["invokeAppend"] and result["lineCountAfterAppend"] == 1, f"{result}")
 
     # 2) 逐行追加速率（同步循环，不含事件循环 → 纯模型插入成本）
     total = 4000
@@ -746,8 +781,7 @@ def phase_logview(smoke: Smoke, built: Any) -> None:
     for index in range(total):
         _call(panel, "append", f"[rate] line {index}", "info")
     elapsed = time.perf_counter() - started
-    result["appendPerLine"] = {"lines": total, "ms": round(elapsed * 1000, 1),
-                               "perSecond": round(total / elapsed, 1)}
+    result["appendPerLine"] = {"lines": total, "ms": round(elapsed * 1000, 1), "perSecond": round(total / elapsed, 1)}
     QTest.qWait(200)
     result["lineCountAfterRate"] = int(panel.property("lineCount"))
 
@@ -756,15 +790,17 @@ def phase_logview(smoke: Smoke, built: Any) -> None:
     started = time.perf_counter()
     worst_wait_ms = 0.0
     for batch in range(paced // 100):
-        _call(panel, "appendLines", [{"text": f"[paced] {batch * 100 + i}", "level": "success"}
-                                     for i in range(100)])
+        _call(panel, "appendLines", [{"text": f"[paced] {batch * 100 + i}", "level": "success"} for i in range(100)])
         tick = time.perf_counter()
         QTest.qWait(10)
         worst_wait_ms = max(worst_wait_ms, (time.perf_counter() - tick) * 1000 - 10)
     paced_elapsed = time.perf_counter() - started
-    result["paced"] = {"lines": paced, "ms": round(paced_elapsed * 1000, 1),
-                       "perSecond": round(paced / paced_elapsed, 1),
-                       "worstEventLoopOvershootMs": round(worst_wait_ms, 1)}
+    result["paced"] = {
+        "lines": paced,
+        "ms": round(paced_elapsed * 1000, 1),
+        "perSecond": round(paced / paced_elapsed, 1),
+        "worstEventLoopOvershootMs": round(worst_wait_ms, 1),
+    }
     QTest.qWait(300)
 
     # 4) 上限行为：maxLines=200 / trimChunk=32 → 瞬态 ≤ 200+32-1，安静下来恰好 200
@@ -776,13 +812,17 @@ def phase_logview(smoke: Smoke, built: Any) -> None:
     for index in range(1000):
         _call(panel, "append", f"[cap] {index}", "warning")
         peak = max(peak, int(panel.property("lineCount")))
-    result["cap"] = {"peak": peak, "immediate": int(panel.property("lineCount")),
-                     "maxLines": int(panel.property("maxLines"))}
+    result["cap"] = {
+        "peak": peak,
+        "immediate": int(panel.property("lineCount")),
+        "maxLines": int(panel.property("maxLines")),
+    }
     QTest.qWait(300)
     result["cap"]["settled"] = int(panel.property("lineCount"))
     smoke.check("logview.capTransient", peak <= 231, f"瞬态峰值 {peak} > 200+32-1")
-    smoke.check("logview.capSettled", result["cap"]["settled"] == 200,
-                f"安静后应为 200，实际 {result['cap']['settled']}")
+    smoke.check(
+        "logview.capSettled", result["cap"]["settled"] == 200, f"安静后应为 200，实际 {result['cap']['settled']}"
+    )
     smoke.check("logview.capBounded", 0 < peak <= 400, f"峰值 {peak} 越界（有界性被破坏）")
 
     # 5) 搜索高亮：命中处必须真的渲染出一个高亮块
@@ -803,10 +843,16 @@ def phase_logview(smoke: Smoke, built: Any) -> None:
     QTest.qWait(200)
     result["contentYBefore"] = round(content_before, 1)
     result["contentYAfter"] = round(float(listing.property("contentY")), 1)
-    smoke.check("logview.autoScrollOff", result["autoScrollBefore"] and not result["autoScrollAfterDrag"],
-                f"{result['autoScrollBefore']} -> {result['autoScrollAfterDrag']}")
-    smoke.check("logview.noSteal", abs(result["contentYAfter"] - result["contentYBefore"]) < 1.0,
-                f"追加一行后 contentY 从 {result['contentYBefore']} 跳到 {result['contentYAfter']}")
+    smoke.check(
+        "logview.autoScrollOff",
+        result["autoScrollBefore"] and not result["autoScrollAfterDrag"],
+        f"{result['autoScrollBefore']} -> {result['autoScrollAfterDrag']}",
+    )
+    smoke.check(
+        "logview.noSteal",
+        abs(result["contentYAfter"] - result["contentYBefore"]) < 1.0,
+        f"追加一行后 contentY 从 {result['contentYBefore']} 跳到 {result['contentYAfter']}",
+    )
     # 点"到底部"应该重新打开自动滚动
     bottom = window.findChild(QQuickItem, "logBottomButton")
     click(window, bottom)
@@ -819,11 +865,12 @@ def phase_logview(smoke: Smoke, built: Any) -> None:
     started = time.perf_counter()
     _call(panel, "copyAll")
     QTest.qWait(SETTLE_MS)
-    result["copy"] = {"ms": round((time.perf_counter() - started) * 1000, 1),
-                      "clipboardChars": len(QGuiApplication.clipboard().text() or ""),
-                      "lines": expected}
-    smoke.check("logview.copyAll", result["copy"]["clipboardChars"] > 0,
-                f"剪贴板为空：{result['copy']}")
+    result["copy"] = {
+        "ms": round((time.perf_counter() - started) * 1000, 1),
+        "clipboardChars": len(QGuiApplication.clipboard().text() or ""),
+        "lines": expected,
+    }
+    smoke.check("logview.copyAll", result["copy"]["clipboardChars"] > 0, f"剪贴板为空：{result['copy']}")
 
     # 8) 清空 + 截图
     _call(panel, "clear")
@@ -831,9 +878,14 @@ def phase_logview(smoke: Smoke, built: Any) -> None:
     result["lineCountAfterClear"] = int(panel.property("lineCount"))
     smoke.check("logview.clear", result["lineCountAfterClear"] == 0, f"{result}")
     # 截图前放一批可见的内容（空面板的截图证明不了什么）
-    _call(panel, "appendLines", [{"text": f"[shot] level sample {i}", "level": ("info", "success",
-                                                                                 "warning", "error")[i % 4]}
-                                 for i in range(40)])
+    _call(
+        panel,
+        "appendLines",
+        [
+            {"text": f"[shot] level sample {i}", "level": ("info", "success", "warning", "error")[i % 4]}
+            for i in range(40)
+        ],
+    )
     panel.setProperty("searchText", "sample 21")
     QTest.qWait(200)
     result["screenshot"] = smoke.snapshot(window, "logview")
@@ -864,7 +916,11 @@ def _structured_lines(path: Path, limit: int) -> List[Dict[str, str]]:
 def phase_logdemo(smoke: Smoke, built: Any) -> None:
     """LogDemo 页：Python 侧读真实日志 → `loadLines()` 回填（QML 一个字都不碰文件）。"""
     engine = built.engine
-    window = _harness(engine, smoke, "LogDemoProbe", """Window {
+    window = _harness(
+        engine,
+        smoke,
+        "LogDemoProbe",
+        """Window {
     objectName: "logDemoProbe"
     width: 900
     height: 520
@@ -872,13 +928,13 @@ def phase_logdemo(smoke: Smoke, built: Any) -> None:
     LogDemo {
         anchors.fill: parent
     }
-}""")
+}""",
+    )
     if window is None:
         return
     demo = window.findChild(QQuickItem, "logDemoPage")
     panel = window.findChild(QQuickItem, "logDemoPanel")
-    smoke.check("logdemo.found", demo is not None and panel is not None,
-                f"page={demo} panel={panel}")
+    smoke.check("logdemo.found", demo is not None and panel is not None, f"page={demo} panel={panel}")
     if demo is None or panel is None:
         return
 
@@ -886,8 +942,12 @@ def phase_logdemo(smoke: Smoke, built: Any) -> None:
     data_dir = Path(str(built.engine._fmcl_bridges["Runtime"].property("dataDir") or REPO_ROOT))
     structured = data_dir / "latest_structured.log"
     plain = data_dir / "latest.log"
-    result["files"] = {"structured": str(structured), "structuredExists": structured.is_file(),
-                       "plain": str(plain), "plainExists": plain.is_file()}
+    result["files"] = {
+        "structured": str(structured),
+        "structuredExists": structured.is_file(),
+        "plain": str(plain),
+        "plainExists": plain.is_file(),
+    }
 
     # (a) 结构化日志：JSONL → `{text, level}` 直接喂进去（级别着色因此是有意义的）
     entries = _structured_lines(structured, 200)
@@ -897,8 +957,7 @@ def phase_logdemo(smoke: Smoke, built: Any) -> None:
         _call(demo, "loadLines", entries, f"structured_logger: {structured.name} (last {len(entries)})")
         QTest.qWait(150)
     result["linesAfterStructured"] = int(panel.property("lineCount"))
-    smoke.check("logdemo.structured", not entries or result["linesAfterStructured"] >= len(entries),
-                f"{result}")
+    smoke.check("logdemo.structured", not entries or result["linesAfterStructured"] >= len(entries), f"{result}")
 
     # (b) 纯文本日志（`latest.log`）尾部
     plain_lines = tail_lines(plain, 100)
@@ -907,8 +966,9 @@ def phase_logdemo(smoke: Smoke, built: Any) -> None:
         _call(demo, "loadLines", plain_lines, f"latest.log (last {len(plain_lines)})")
         QTest.qWait(150)
     result["linesAfterPlain"] = int(panel.property("lineCount"))
-    smoke.check("logdemo.plain", not plain_lines or result["linesAfterPlain"] > result["linesAfterStructured"],
-                f"{result}")
+    smoke.check(
+        "logdemo.plain", not plain_lines or result["linesAfterPlain"] > result["linesAfterStructured"], f"{result}"
+    )
 
     # (c) 页面上的"读取启动器日志"按钮 → 信号 → Python 读文件 → loadLines 回填（整条链）
     reloads: List[str] = []
@@ -923,17 +983,19 @@ def phase_logdemo(smoke: Smoke, built: Any) -> None:
     before = int(panel.property("lineCount"))
     click(window, window.findChild(QQuickItem, "reloadRealLogButton"))
     QTest.qWait(300)
-    result["reload"] = {"signalCount": len(reloads), "before": before,
-                        "after": int(panel.property("lineCount")),
-                        "statusText": str(built.engine._fmcl_bridges["Shell"].property("statusText"))}
+    result["reload"] = {
+        "signalCount": len(reloads),
+        "before": before,
+        "after": int(panel.property("lineCount")),
+        "statusText": str(built.engine._fmcl_bridges["Shell"].property("statusText")),
+    }
     smoke.check("logdemo.reloadRoundTrip", len(reloads) == 1, f"信号来了 {len(reloads)} 次")
 
     # (d) 生成 5000 行 + 清空（按钮路径）
     click(window, window.findChild(QQuickItem, "generate5000Button"))
     QTest.qWait(400)
     result["afterGenerate5000"] = int(panel.property("lineCount"))
-    smoke.check("logdemo.generate", result["afterGenerate5000"] > 4000,
-                f"生成后 {result['afterGenerate5000']} 行")
+    smoke.check("logdemo.generate", result["afterGenerate5000"] > 4000, f"生成后 {result['afterGenerate5000']} 行")
     click(window, window.findChild(QQuickItem, "clearDemoButton"))
     QTest.qWait(200)
     result["afterClear"] = int(panel.property("lineCount"))
@@ -950,10 +1012,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="UI 冒烟驱动（子进程侧，供 tests/ui_smoke.py 调用）")
     parser.add_argument("--out", required=True, help="截图输出目录")
     parser.add_argument("--json-out", default="", help="结果 JSON 落盘路径")
-    parser.add_argument("--mutation", action="append", default=[],
-                        help="负例自检用的故障注入（bad-route / bad-binding）")
-    parser.add_argument("--skip", default="",
-                        help="跳过的阶段（pages / theme / components 的逗号列表；负例自检用）")
+    parser.add_argument(
+        "--mutation", action="append", default=[], help="负例自检用的故障注入（bad-route / bad-binding）"
+    )
+    parser.add_argument("--skip", default="", help="跳过的阶段（pages / theme / components 的逗号列表；负例自检用）")
     args = parser.parse_args(argv)
 
     started = time.perf_counter()
@@ -1006,7 +1068,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             phase_logdemo(smoke, built)
         if "bad-binding" in smoke.mutations:
             # 负例 ②：临时 QML 里写一个必然报 warning 的绑定（父进程必须能判出来）
-            _harness(built.engine, smoke, "BadBindingProbe", """Window {
+            _harness(
+                built.engine,
+                smoke,
+                "BadBindingProbe",
+                """Window {
     objectName: "badBindingProbe"
     width: 200
     height: 100
@@ -1019,7 +1085,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             console.log("bad binding evaluated: " + probe)
         }
     }
-}""")
+}""",
+            )
             QTest.qWait(300)
         smoke.payload["skipped"] = sorted(smoke.skips)
     except Exception as exc:  # noqa: BLE001 - 走查中断也要把已收集的证据带回去

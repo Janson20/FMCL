@@ -592,9 +592,7 @@ def assemble(
     try:
         from app.startup import StartupController
 
-        startup = StartupController(
-            context, ui_port=getattr(context, "ui", None), splash_expected=start_startup
-        )
+        startup = StartupController(context, ui_port=getattr(context, "ui", None), splash_expected=start_startup)
         engine.rootContext().setContextProperty("Startup", startup)
         engine._fmcl_bridges = getattr(engine, "_fmcl_bridges", {})
         engine._fmcl_bridges["Startup"] = startup
@@ -912,11 +910,7 @@ def assemble(
 
 
 def main(
-    argv: Optional[List[str]] = None,
-    *,
-    run_loop: bool = True,
-    qml: Optional[str] = None,
-    init_logging: bool = True,
+    argv: Optional[List[str]] = None, *, run_loop: bool = True, qml: Optional[str] = None, init_logging: bool = True
 ) -> int:
     """装配并（默认）进入事件循环。返回退出码。
 

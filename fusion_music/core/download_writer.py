@@ -109,13 +109,7 @@ def publish_year(track: Any) -> str:
         return ""
 
 
-def embed_tags(
-    path: str,
-    track: Any,
-    *,
-    cover: Optional[Tuple[bytes, str]] = None,
-    track_number: int = 0,
-) -> None:
+def embed_tags(path: str, track: Any, *, cover: Optional[Tuple[bytes, str]] = None, track_number: int = 0) -> None:
     """把标题 / 歌手 / 专辑 / 年份 / 音轨号写进文件，可选嵌入封面。
 
     写不进去一律抛 :class:`WriteError`（``mutagen`` 没装、格式认不出来、文件损坏）。
@@ -155,8 +149,12 @@ def _write_text_tags(path: str, values: Dict[str, str]) -> None:
             audio.add_tags()
         if isinstance(audio.tags, ID3):
             frames = {
-                "title": TIT2, "artist": TPE1, "album": TALB,
-                "albumartist": TPE2, "date": TDRC, "tracknumber": TRCK,
+                "title": TIT2,
+                "artist": TPE1,
+                "album": TALB,
+                "albumartist": TPE2,
+                "date": TDRC,
+                "tracknumber": TRCK,
             }
             for key, value in values.items():
                 frame = frames.get(key)
@@ -295,12 +293,9 @@ def _embed_mp4_cover(audio: Any, data: bytes, suffix: str) -> bool:
 
 
 def _image_mime(suffix: str) -> str:
-    return {
-        ".png": "image/png",
-        ".webp": "image/webp",
-        ".gif": "image/gif",
-        ".bmp": "image/bmp",
-    }.get(str(suffix or "").lower(), "image/jpeg")
+    return {".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp"}.get(
+        str(suffix or "").lower(), "image/jpeg"
+    )
 
 
 # ──────────────────────────────────────────────────────────────
@@ -317,11 +312,7 @@ EMBED_COVER_QUALITY = 88
 
 
 def prepare_embedded_cover(
-    data: bytes,
-    suffix: str,
-    *,
-    max_bytes: int = EMBED_COVER_MAX_BYTES,
-    max_edge: int = EMBED_COVER_MAX_EDGE,
+    data: bytes, suffix: str, *, max_bytes: int = EMBED_COVER_MAX_BYTES, max_edge: int = EMBED_COVER_MAX_EDGE
 ) -> Tuple[bytes, str]:
     """把要**内嵌**的封面压到合适体积，返回 ``(数据, 扩展名)``。
 
@@ -340,8 +331,7 @@ def prepare_embedded_cover(
             return data, suffix
         if max(image.width(), image.height()) > max_edge > 0:
             image = image.scaled(
-                max_edge, max_edge, Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
+                max_edge, max_edge, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
             )
         buffer = QBuffer()
         buffer.open(QBuffer.OpenModeFlag.WriteOnly)

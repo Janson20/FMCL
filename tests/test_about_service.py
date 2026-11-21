@@ -49,8 +49,15 @@ class TestData:
     def test_nine_acknowledgments_in_order(self) -> None:
         """顺序也不动：旧对话框就是这么从上往下渲染的。"""
         assert [item["name"] for item in ACKNOWLEDGMENTS] == [
-            "PCL-CE", "HMCL", "opencode", "minecraft-launcher-lib", "forgePY",
-            "lx-music-desktop", "auto-mod-classifier", "CapsWriter-Offline", "BedrockBoot",
+            "PCL-CE",
+            "HMCL",
+            "opencode",
+            "minecraft-launcher-lib",
+            "forgePY",
+            "lx-music-desktop",
+            "auto-mod-classifier",
+            "CapsWriter-Offline",
+            "BedrockBoot",
         ]
 
     def test_every_acknowledgment_has_two_links(self) -> None:
@@ -77,8 +84,17 @@ class TestData:
     def test_i18n_keys_exist_in_every_locale(self) -> None:
         import json
 
-        needed = {KEY_ACKNOWLEDGMENTS, KEY_ADDRESS, KEY_LICENSE, KEY_LICENSE_BTN, KEY_DONATE,
-                  KEY_VERSION, KEY_PYTHON, KEY_SYSTEM, KEY_ARCH}
+        needed = {
+            KEY_ACKNOWLEDGMENTS,
+            KEY_ADDRESS,
+            KEY_LICENSE,
+            KEY_LICENSE_BTN,
+            KEY_DONATE,
+            KEY_VERSION,
+            KEY_PYTHON,
+            KEY_SYSTEM,
+            KEY_ARCH,
+        }
         for code in ("zh_CN", "en_US", "zh_TW", "ja_JP"):
             data = json.loads((REPO_ROOT / "ui" / "locales" / f"{code}.json").read_text(encoding="utf-8"))
             missing = sorted(key for key in needed if key not in data)

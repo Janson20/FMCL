@@ -1,6 +1,5 @@
 """酷我音乐 音源插件"""
 
-
 # ---------------------------------------------------------------------------
 # Vendored from FMCL (https://github.com/Janson20/FMCL) — ui/music_source/kw.py
 # Licensed under GPL-3.0-only, same as this project.

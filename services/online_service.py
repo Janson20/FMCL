@@ -482,13 +482,7 @@ class ScaffoldingServer:
             with self._guests_lock:
                 mid_existed = mid in self._guests
                 now = time.monotonic()
-                guest_info = {
-                    "name": name,
-                    "machine_id": mid,
-                    "vendor": vendor,
-                    "kind": "GUEST",
-                    "last_seen": now,
-                }
+                guest_info = {"name": name, "machine_id": mid, "vendor": vendor, "kind": "GUEST", "last_seen": now}
                 self._guests[mid] = guest_info
             if not mid_existed:
                 logger.info("ScaffoldingServer: new player '%s' connected", name)
@@ -575,8 +569,7 @@ class ScaffoldingClient:
             status, body = self._send_request("c:ping", fingerprint)
             if status != 0 or body != fingerprint:
                 logger.warning(
-                    f"ScaffoldingClient: server fingerprint mismatch "
-                    f"(status={status}, body_len={len(body)})"
+                    f"ScaffoldingClient: server fingerprint mismatch " f"(status={status}, body_len={len(body)})"
                 )
                 return False
             return True
@@ -749,9 +742,7 @@ class EasyTierManager:
         self._running = False
         self._scf_server: Optional[ScaffoldingServer] = None
         self._relay_nodes_lock = threading.Lock()
-        self._relay_nodes_cache: Optional[List[str]] = (
-            list(relay_nodes) if relay_nodes is not None else None
-        )
+        self._relay_nodes_cache: Optional[List[str]] = list(relay_nodes) if relay_nodes is not None else None
         self._relay_prefetch_started = False
         #: 上一次 ``download()`` 之后算出来的"看起来是 EasyTier 旧版本"的目录清单。
         #: **服务不删它们**：由调用方（界面，主线程）问过用户之后再调
@@ -833,9 +824,7 @@ class EasyTierManager:
                 with lock:
                     results[index] = (None, url)
 
-        threads = [
-            threading.Thread(target=probe, args=(i, url), daemon=True) for i, url in enumerate(urls)
-        ]
+        threads = [threading.Thread(target=probe, args=(i, url), daemon=True) for i, url in enumerate(urls)]
         for t in threads:
             t.start()
         for t in threads:
@@ -941,8 +930,7 @@ class EasyTierManager:
                     shown = ", ".join(leftovers[:20])
                     more = "" if len(leftovers) <= 20 else f" 等 {len(leftovers)} 项"
                     logger.info(
-                        f"解压子目录 {sub_path} 里还有本次未搬走的内容（{shown}{more}），"
-                        f"按 D-107 修正保留不删"
+                        f"解压子目录 {sub_path} 里还有本次未搬走的内容（{shown}{more}），" f"按 D-107 修正保留不删"
                     )
                 else:
                     try:
@@ -1094,10 +1082,7 @@ class EasyTierManager:
     @staticmethod
     def _fetch_terracotta_nodes(opener=None) -> list:
         try:
-            req = urllib.request.Request(
-                "https://terracotta.glavo.site/nodes",
-                headers={"User-Agent": "FMCL/2.0"},
-            )
+            req = urllib.request.Request("https://terracotta.glavo.site/nodes", headers={"User-Agent": "FMCL/2.0"})
             with (opener or urllib.request.urlopen)(req, timeout=6) as resp:
                 data = json.loads(resp.read())
             if not isinstance(data, list):
@@ -1421,8 +1406,7 @@ class EasyTierManager:
                         host_ip = peer.get("ipv4", "")
                         if not host_ip:
                             logger.warning(
-                                "discover_host: host found but ipv4 is empty, "
-                                "waiting for address assignment"
+                                "discover_host: host found but ipv4 is empty, " "waiting for address assignment"
                             )
                             continue
                         logger.info(f"Discovered host: {host_ip}:{scf_port}")
@@ -1905,9 +1889,7 @@ def format_member_lines(profiles: list) -> List[str]:
     return lines
 
 
-def parse_broadcast_message(
-    message: str, motd_re: Any = MOTD_RE, ad_re: Any = AD_RE
-) -> Optional[Tuple[int, str]]:
+def parse_broadcast_message(message: str, motd_re: Any = MOTD_RE, ad_re: Any = AD_RE) -> Optional[Tuple[int, str]]:
     """解析一条局域网世界广播报文，返回 ``(端口, MOTD)``；没有 ``[AD]`` 段则返回 ``None``。
 
     逐字对应 ``BroadcastListener._listen_loop`` 原先内联的那四行：先取 MOTD、再取
@@ -1990,9 +1972,7 @@ class OnlineService(Service):
         return _sort_player_list(profiles)
 
     @staticmethod
-    def parse_broadcast_message(
-        message: str, motd_re: Any = None, ad_re: Any = None
-    ) -> Optional[Tuple[int, str]]:
+    def parse_broadcast_message(message: str, motd_re: Any = None, ad_re: Any = None) -> Optional[Tuple[int, str]]:
         """转发 :func:`parse_broadcast_message`（正则省略时用模块级默认值）。"""
         if motd_re is None or ad_re is None:
             return parse_broadcast_message(message)
@@ -2064,9 +2044,7 @@ class OnlineService(Service):
         return GameWatcher(port)
 
     @staticmethod
-    def create_tcp_forwarder(
-        listen_port: int, target_host: str, target_port: int
-    ) -> TcpPortForwarder:
+    def create_tcp_forwarder(listen_port: int, target_host: str, target_port: int) -> TcpPortForwarder:
         """建一个本地 TCP 转发器（转发 :class:`TcpPortForwarder`）。"""
         return TcpPortForwarder(listen_port, target_host, target_port)
 

@@ -139,12 +139,9 @@ def test_every_service_class_is_registered_or_explained() -> None:
     """
     classes = _service_subclasses()
     registered_classes = {spec.split(":")[1] for _name, spec in SERVICE_FACTORIES}
-    missing = sorted(
-        name for name in classes if name not in registered_classes and name not in NOT_REGISTERED
-    )
-    assert not missing, (
-        "以下 Service 子类既没注册进 app/bootstrap.py，也没在 NOT_REGISTERED 里写理由：\n"
-        + "\n".join(f"  {n}  ({classes[n]})" for n in missing)
+    missing = sorted(name for name in classes if name not in registered_classes and name not in NOT_REGISTERED)
+    assert not missing, "以下 Service 子类既没注册进 app/bootstrap.py，也没在 NOT_REGISTERED 里写理由：\n" + "\n".join(
+        f"  {n}  ({classes[n]})" for n in missing
     )
 
 
@@ -219,5 +216,3 @@ def test_services_do_not_shadow_lifecycle_hooks() -> None:
                     f"Service.{method}{inspect.signature(base)} 不一致"
                 )
     assert problems == [], "这些服务覆盖了生命周期方法却换了签名：\n" + "\n".join(problems)
-
-

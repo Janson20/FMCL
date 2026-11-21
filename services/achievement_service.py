@@ -277,9 +277,7 @@ class AchievementService(Service):
         """总览统计（原 `_render_achievement_data` 的统计段）。"""
         return summarize(data)
 
-    def category_counts(
-        self, achievements: List[Dict[str, Any]]
-    ) -> Tuple[int, int]:
+    def category_counts(self, achievements: List[Dict[str, Any]]) -> Tuple[int, int]:
         """单个分类的 ``(已解锁数, 总数)``（原 `_render_category_section`）。"""
         return category_counts(achievements)
 
@@ -374,7 +372,7 @@ class AchievementService(Service):
     # ─── 解锁通知：引擎已提供、旧界面没接的 pull 路径 ───────
 
     def pending_unlocks(self) -> List[Dict[str, Any]]:
-        """"已解锁但还没通知过"的记录（`AchievementEngine.get_unnotified_unlocks`）。
+        """ "已解锁但还没通知过"的记录（`AchievementEngine.get_unnotified_unlocks`）。
 
         记录现状：这条路在**旧 Tk 界面里没有任何调用方** —— 界面走的是引擎的
         push 回调（`main.py:393` 把 `_on_achievement_unlock` 注册进引擎）。

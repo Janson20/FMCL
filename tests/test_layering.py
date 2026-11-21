@@ -80,8 +80,7 @@ def test_launcher_core_import_does_not_pull_ui_toolkit():
     而 `ui/__init__.py` 当时 eager import `ui.app`。
     """
     out = _run_probe(
-        "import sys; import launcher.core; "
-        "print('|'.join(m for m in %r if m in sys.modules))" % (TK_MODULES,)
+        "import sys; import launcher.core; " "print('|'.join(m for m in %r if m in sys.modules))" % (TK_MODULES,)
     ).strip()
     assert out == "", f"核心层仍在拖入界面栈: {out}"
 

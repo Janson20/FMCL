@@ -339,15 +339,10 @@ def download_update(
                 if computed_sha256.lower() != expected_sha256.lower():
                     os.unlink(save_path)
                     logger.error(
-                        f"更新文件 SHA-256 校验失败!\n"
-                        f"  期望: {expected_sha256}\n"
-                        f"  实际: {computed_sha256}"
+                        f"更新文件 SHA-256 校验失败!\n" f"  期望: {expected_sha256}\n" f"  实际: {computed_sha256}"
                     )
                     slog.error(
-                        "update_hash_mismatch",
-                        expected=expected_sha256,
-                        actual=computed_sha256,
-                        filename=filename,
+                        "update_hash_mismatch", expected=expected_sha256, actual=computed_sha256, filename=filename
                     )
                     return None
                 logger.info("更新文件 SHA-256 校验通过")
@@ -355,9 +350,7 @@ def download_update(
                 logger.warning("未找到 SHA256SUMS 文件，跳过哈希校验（请手动验证完整性）")
 
         logger.info(f"更新下载完成: {save_path} (SHA256: {computed_sha256})")
-        slog.info(
-            "update_download_complete", installer_path=save_path, size_bytes=downloaded, sha256=computed_sha256
-        )
+        slog.info("update_download_complete", installer_path=save_path, size_bytes=downloaded, sha256=computed_sha256)
         return save_path
 
     except Exception as e:

@@ -24,9 +24,7 @@ from launcher.bedrock.source import USER_AGENT
 PACKAGE_ID = "xuserlauncher.core"
 # NuGet flatcontainer：版本列表 / 包文件下载（官方分发渠道）
 FLATCONTAINER_INDEX_URL = f"https://api.nuget.org/v3-flatcontainer/{PACKAGE_ID}/index.json"
-FLATCONTAINER_NUPKG_URL = (
-    "https://api.nuget.org/v3-flatcontainer/{id}/{version}/{id}.{version}.nupkg"
-)
+FLATCONTAINER_NUPKG_URL = "https://api.nuget.org/v3-flatcontainer/{id}/{version}/{id}.{version}.nupkg"
 PACKAGE_AUTHORS = ("Round-Studio",)
 
 TARGET_FILENAME = "XUserLauncher.Core.dll"
@@ -92,8 +90,7 @@ def _extract_dll(nupkg: bytes) -> bytes:
     try:
         with zipfile.ZipFile(io.BytesIO(nupkg)) as zf:
             candidates = [
-                name for name in zf.namelist()
-                if name.startswith("lib/") and name.endswith("/" + _DLL_IN_PACKAGE)
+                name for name in zf.namelist() if name.startswith("lib/") and name.endswith("/" + _DLL_IN_PACKAGE)
             ]
             if not candidates:
                 raise ComponentError(f"组件包内未找到 {_DLL_IN_PACKAGE}（lib/ 目录缺失）")

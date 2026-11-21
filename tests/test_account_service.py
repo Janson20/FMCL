@@ -85,9 +85,7 @@ class FakeLauncher:
         return str(self.minecraft_dir)
 
 
-def make_service(
-    system: Any = None, launcher: Any = None
-) -> AccountService:
+def make_service(system: Any = None, launcher: Any = None) -> AccountService:
     ctx = AppContext()
     service = AccountService(system=system, launcher=launcher)
     ctx.register(service)

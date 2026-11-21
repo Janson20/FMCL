@@ -98,13 +98,7 @@ class GameDirService(Service):
     name = "game_dir"
     label = "游戏目录管理"
 
-    def __init__(
-        self,
-        context: Any = None,
-        *,
-        config: Any = None,
-        launcher: Any = None,
-    ) -> None:
+    def __init__(self, context: Any = None, *, config: Any = None, launcher: Any = None) -> None:
         super().__init__(context)
         #: 显式注入（测试用）；生产路径从 AppContext 取
         self._config = config

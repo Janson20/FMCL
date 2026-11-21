@@ -28,27 +28,23 @@ from pathlib import Path
 
 import pytest
 
-from version_utils import (
-    FULL_HOUSE_LOADERS,
-    has_all_mod_loaders,
-    parse_mod_loader_from_version,
-    scan_installed_loaders,
-)
+from version_utils import FULL_HOUSE_LOADERS, has_all_mod_loaders, parse_mod_loader_from_version, scan_installed_loaders
 
 
 def _write_version(mc_dir: Path, version_id: str, libraries: list) -> None:
     """按真实布局写一个版本：versions/<id>/<id>.json"""
     vdir = mc_dir / "versions" / version_id
     vdir.mkdir(parents=True, exist_ok=True)
-    (vdir / f"{version_id}.json").write_text(
-        json.dumps({"id": version_id, "libraries": libraries}), encoding="utf-8"
-    )
+    (vdir / f"{version_id}.json").write_text(json.dumps({"id": version_id, "libraries": libraries}), encoding="utf-8")
 
 
 def _lib(name: str) -> dict:
     """构造一条 libraries 条目（真实 JSON 里就是 name 形如 group:artifact:version）"""
     group, artifact, version = name.split(":")
-    return {"name": name, "downloads": {"artifact": {"path": f"{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.jar"}}}
+    return {
+        "name": name,
+        "downloads": {"artifact": {"path": f"{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.jar"}},
+    }
 
 
 def _vanilla_lib() -> dict:

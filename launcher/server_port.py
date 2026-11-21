@@ -66,10 +66,7 @@ def is_port_available(port: int) -> bool:
 
 
 def choose_server_port(
-    server_dir: Any,
-    *,
-    preferred: Optional[int] = None,
-    scan_limit: int = PORT_SCAN_LIMIT,
+    server_dir: Any, *, preferred: Optional[int] = None, scan_limit: int = PORT_SCAN_LIMIT
 ) -> Tuple[Optional[int], bool, str]:
     """为一次启动选端口；配置端口被占用时顺延并回写 server.properties。
 

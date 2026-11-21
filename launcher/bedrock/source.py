@@ -23,7 +23,10 @@ USER_AGENT = (
 # 版本库源（多源自动回退，第一个成功的生效）
 VERSION_DB_SOURCES: List[Dict[str, str]] = [
     {"name": "McAppx 源", "url": "https://data.mcappx.com/v2/bedrock.json"},
-    {"name": "BedrockBoot 源", "url": "https://raw.giteeusercontent.com/minecraftyjq/bedrock-version-db/raw/main/data/bedrock.json"},
+    {
+        "name": "BedrockBoot 源",
+        "url": "https://raw.giteeusercontent.com/minecraftyjq/bedrock-version-db/raw/main/data/bedrock.json",
+    },
     {"name": "BMCBL 源 ①", "url": "https://mcappx.chlna6666.com"},
     {"name": "BMCBL 源 ②", "url": "https://api.chlna6666.com/api/v1/bedrock/mcappx"},
 ]
@@ -124,7 +127,11 @@ def fetch_version_db(timeout: int = 30) -> Dict[str, Any]:
             if not versions:
                 raise ValueError("响应中未找到版本数据")
             logger.info(f"版本库拉取成功: {source['name']} ({len(versions)} 个版本)")
-            return {"CreationTime": time.strftime("%Y-%m-%dT%H:%M:%S"), "Source": source["name"], "From_mcappx.com": versions}
+            return {
+                "CreationTime": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "Source": source["name"],
+                "From_mcappx.com": versions,
+            }
         except Exception as e:
             last_error = e
             logger.warning(f"版本库源 {source['name']} 拉取失败: {e}")
@@ -221,7 +228,8 @@ def _soap_post_powershell(body: str, timeout: int = 30) -> str:
         "$ErrorActionPreference='Stop'; "
         "$body = @'\n" + escaped_body + "\n'@; "
         "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; "
-        "$r = Invoke-WebRequest -Uri '" + SOAP_UPDATE_URI
+        "$r = Invoke-WebRequest -Uri '"
+        + SOAP_UPDATE_URI
         + "' -Method Post -ContentType 'application/soap+xml; charset=utf-8' -Body $body "
         + f"-UseBasicParsing -TimeoutSec {timeout}; "
         "$r.Content"

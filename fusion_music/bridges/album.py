@@ -14,6 +14,7 @@ from typing import Dict
 from ..sources import netease
 from .detail import DetailPageController
 
+
 class AlbumController(DetailPageController):
     """专辑详情页。"""
 

@@ -77,7 +77,9 @@ class FakeAchievementService:
     name = "achievement"
 
     def __init__(self, checkin_result: Optional[Dict[str, Any]] = None, sync_ok: bool = True) -> None:
-        self.checkin_result = checkin_result if checkin_result is not None else {"checked_in": True, "already": False, "streak": 4}
+        self.checkin_result = (
+            checkin_result if checkin_result is not None else {"checked_in": True, "already": False, "streak": 4}
+        )
         self.sync_calls: List[Any] = []
         self.checkin_calls = 0
         self.sync_ok = sync_ok
@@ -191,10 +193,7 @@ def test_post_ready_tasks_are_idempotent() -> None:
 def test_missing_services_are_skipped_silently() -> None:
     ctx = FakeContext(services={})
     controller = StartupController(
-        ctx,
-        ui_port=None,
-        launcher_wiring=lambda _launcher: None,
-        update_checker=lambda: None,
+        ctx, ui_port=None, launcher_wiring=lambda _launcher: None, update_checker=lambda: None
     )
     controller.start_post_ready_tasks()  # 不抛异常即通过
 
@@ -204,8 +203,7 @@ def test_missing_services_are_skipped_silently() -> None:
 
 def test_update_check_is_skipped_when_disabled_in_config() -> None:
     called: List[int] = []
-    controller, _ctx, parts = make(config=FakeConfig(auto_check_update=False),
-                                   update_checker=lambda: called.append(1))
+    controller, _ctx, parts = make(config=FakeConfig(auto_check_update=False), update_checker=lambda: called.append(1))
     controller.start_post_ready_tasks()
     assert called == []
 
@@ -248,8 +246,7 @@ def test_cloud_sync_runs_only_with_a_token() -> None:
 
 
 def test_cloud_sync_failure_is_reported_as_warning() -> None:
-    controller, _ctx, parts = make(config=FakeConfig(jdz_token="tk"),
-                                   achievement=FakeAchievementService(sync_ok=False))
+    controller, _ctx, parts = make(config=FakeConfig(jdz_token="tk"), achievement=FakeAchievementService(sync_ok=False))
     controller.start_post_ready_tasks()
     assert ("startup_ach_sync_failed", "warning") in parts["statuses"]
 
@@ -325,6 +322,7 @@ def test_terms_text_is_read_once() -> None:
 
 def test_terms_text_is_empty_when_the_loader_fails() -> None:
     """读不到时返回空串（QML 侧退回语言文件里的摘要），不抛异常。"""
+
     def boom() -> str:
         raise RuntimeError("磁盘坏了")
 
@@ -405,6 +403,7 @@ def test_choosing_a_language_with_consent_already_given_goes_to_the_notice() -> 
 
 def test_language_step_survives_a_broken_config() -> None:
     """配置坏掉时按"已选过"处理 —— 宁可少问一次，也不能把启动卡住。"""
+
     class Broken:
         @property
         def language_chosen(self) -> Any:
@@ -418,7 +417,7 @@ def test_language_step_survives_a_broken_config() -> None:
     controller.agreementRequired.connect(lambda: agreed.append(1))
 
     controller._check_agreement()  # 读坏了 → 跳过语言这一步（按"已选过"处理，不打扰用户）
-    controller.chooseLanguage()    # 写坏了也不该抛
+    controller.chooseLanguage()  # 写坏了也不该抛
 
     assert agreed == [1]
 

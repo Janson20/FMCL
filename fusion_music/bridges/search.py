@@ -10,8 +10,10 @@ from typing import Dict, List
 try:
     from shiboken6 import isValid as _qt_valid
 except Exception:  # pragma: no cover - 非 PySide 环境仅用于静态检查
+
     def _qt_valid(_obj):
         return True
+
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
@@ -24,11 +26,13 @@ logger = logging.getLogger(__name__)
 #: 搜索每页条数（与各音源 limits 的上限取小，界面分页按它算）
 SEARCH_PAGE_SIZE = 20
 
+
 class _Emitter(QObject):
     #: 单音源完成（seq, {source, results, total}）—— 每回来一个就刷一次列表。
     groupDone = Signal(int, object)
     suggestions = Signal(int, object)
     tops = Signal(int, object)
+
 
 class SearchController(QObject):
     """并发搜索全部音源，并把结果按来源分页展示。"""
@@ -169,12 +173,14 @@ class SearchController(QObject):
 
     @Property("QVariantList", notify=sourceChanged)
     def sourceTabs(self):  # noqa: N802
-        tabs = [{
-            "id": "all",
-            "name": "全部",
-            "nameKey": "music_source_all",
-            "count": self._total_available or self._total_count(),
-        }]
+        tabs = [
+            {
+                "id": "all",
+                "name": "全部",
+                "nameKey": "music_source_all",
+                "count": self._total_available or self._total_count(),
+            }
+        ]
         for meta in SOURCE_META:
             sid = meta["id"]
             tracks = self._by_source.get(sid) or []
@@ -182,12 +188,14 @@ class SearchController(QObject):
             # 已经从标签条上消失的音源里（切不回去，也看不出为什么空）。
             if not tracks and sid != self._current_source:
                 continue
-            tabs.append({
-                "id": sid,
-                "name": meta["short"],
-                "nameKey": "music_source_" + sid,
-                "count": int(self._totals.get(sid, len(tracks)) or len(tracks)),
-            })
+            tabs.append(
+                {
+                    "id": sid,
+                    "name": meta["short"],
+                    "nameKey": "music_source_" + sid,
+                    "count": int(self._totals.get(sid, len(tracks)) or len(tracks)),
+                }
+            )
         return tabs
 
     def _total_count(self) -> int:
@@ -286,7 +294,7 @@ class SearchController(QObject):
         if keyword in self._history:
             self._history.remove(keyword)
         self._history.insert(0, keyword)
-        del self._history[self.MAX_HISTORY:]
+        del self._history[self.MAX_HISTORY :]
         self._config.set("search_history", self._history)
         self.historyChanged.emit()
 
@@ -330,15 +338,10 @@ class SearchController(QObject):
             return
         for sid in ids:
             threading.Thread(
-                target=self._source_worker,
-                args=(seq, sid, keyword, page),
-                daemon=True,
-                name="search-" + sid,
+                target=self._source_worker, args=(seq, sid, keyword, page), daemon=True, name="search-" + sid
             ).start()
         if first_page:
-            threading.Thread(
-                target=self._top_worker, args=(seq, keyword), daemon=True, name="search-top"
-            ).start()
+            threading.Thread(target=self._top_worker, args=(seq, keyword), daemon=True, name="search-top").start()
 
     def _top_worker(self, seq: int, keyword: str) -> None:
         """置顶的歌手 / 歌单卡片（只有网易云有这类「歌手实体」）。"""
@@ -385,9 +388,7 @@ class SearchController(QObject):
             logger.debug("[%s] 搜索失败: %s", source_id, e)
         if self._alive and _qt_valid(self._emitter):
             try:
-                self._emitter.groupDone.emit(
-                    seq, {"source": source_id, "results": items, "total": total}
-                )
+                self._emitter.groupDone.emit(seq, {"source": source_id, "results": items, "total": total})
             except RuntimeError:
                 pass
 
@@ -424,9 +425,7 @@ class SearchController(QObject):
         self._last_error = "" if self._by_source else "no_results"
         # 接口不给总数时，用「是否有满页」判断还能不能翻页。
         if not self._totals or max(self._totals.values(), default=0) <= 0:
-            self._has_more = any(
-                len(v) >= SEARCH_PAGE_SIZE - 5 for v in self._by_source.values()
-            )
+            self._has_more = any(len(v) >= SEARCH_PAGE_SIZE - 5 for v in self._by_source.values())
         self._recompute_pages(self._page)
         self.loadingChanged.emit()
         self.resultsChanged.emit()
@@ -490,7 +489,7 @@ class SearchController(QObject):
     def clearSuggestions(self) -> None:  # noqa: N802
         """收起联想（搜索发起、按 Esc、点空白处都走这里）。"""
         self._suggest_timer.stop()
-        self._suggest_seq += 1        # 让在飞的请求作废
+        self._suggest_seq += 1  # 让在飞的请求作废
         self._suggest_query = ""
         self._suggest_remote = []
         self._publish_suggestions()
@@ -501,9 +500,7 @@ class SearchController(QObject):
             return
         self._suggest_seq += 1
         seq = self._suggest_seq
-        threading.Thread(
-            target=self._suggest_worker, args=(seq, query), daemon=True, name="search-suggest"
-        ).start()
+        threading.Thread(target=self._suggest_worker, args=(seq, query), daemon=True, name="search-suggest").start()
 
     def _suggest_worker(self, seq: int, query: str) -> None:
         try:
@@ -519,7 +516,7 @@ class SearchController(QObject):
             return
         query = str(payload.get("query") or "")
         if query != self._suggest_query:
-            return                     # 用户又敲了别的字，这份结果已经过期
+            return  # 用户又敲了别的字，这份结果已经过期
         items = [str(x) for x in (payload.get("items") or [])]
         self._remember_suggestions(query, items)
         self._suggest_remote = items

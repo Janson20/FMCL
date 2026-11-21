@@ -170,8 +170,7 @@ def test_literal_trigger_call_sites_exist_for_the_bulk(achievement_audit) -> Non
             if isinstance(first, ast.Constant) and isinstance(first.value, str):
                 literal_call_ids.add(str(first.value))
     assert len(literal_call_ids) >= 20, (
-        f"直接传字面量 id 的触发点只剩 {len(literal_call_ids)} 个（期望 ≥20）；"
-        "触发点可能被成批删掉了"
+        f"直接传字面量 id 的触发点只剩 {len(literal_call_ids)} 个（期望 ≥20）；" "触发点可能被成批删掉了"
     )
     assert literal_call_ids <= set(defined), "有触发点用了未定义的 id（拼写错误）"
 
@@ -196,9 +195,9 @@ def test_bulk_trigger_sites_pass_defined_ids(achievement_audit) -> None:
     assert not unknown, "以下 id 被触发但未定义（拼写错误，那次触发是空操作）：\n" + "\n".join(
         f"  {aid}  <- {', '.join(literal_calls[aid][:4])}" for aid in unknown
     )
-    assert len(literal_calls) >= 20, (
-        f"直接传字面量 id 的触发点只剩 {len(literal_calls)} 个（期望 ≥20）；触发点可能被成批删掉了"
-    )
+    assert (
+        len(literal_calls) >= 20
+    ), f"直接传字面量 id 的触发点只剩 {len(literal_calls)} 个（期望 ≥20）；触发点可能被成批删掉了"
 
 
 # ── D-109 / D-110 的定点回归 ────────────────────────────────────────────
@@ -254,6 +253,4 @@ def test_player_name_i18n_keys_are_still_orphaned_or_used() -> None:
         if pattern.search(src):
             used = True
             break
-    assert used is False, (
-        "有人又开始引用 player_name i18n 键了 —— 请核对 D-110 的触发路径是否仍然正确"
-    )
+    assert used is False, "有人又开始引用 player_name i18n 键了 —— 请核对 D-110 的触发路径是否仍然正确"

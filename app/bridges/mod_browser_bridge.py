@@ -54,20 +54,9 @@ from typing import Any, Dict, List, Optional
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
-from services.browse_common import (
-    DEFAULT_PAGE_SIZE,
-    browsable_count,
-    format_downloads,
-    loader_tags_text,
-)
+from services.browse_common import DEFAULT_PAGE_SIZE, browsable_count, format_downloads, loader_tags_text
 from services.i18n_service import _
-from services.mod_browser_service import (
-    CLIENT_TABS,
-    MOD_LOADER_COMPAT_MAP,
-    TAB_MODS,
-    TAB_RESOURCE_PACKS,
-    TAB_SHADERS,
-)
+from services.mod_browser_service import CLIENT_TABS, MOD_LOADER_COMPAT_MAP, TAB_MODS, TAB_RESOURCE_PACKS, TAB_SHADERS
 
 logger = logging.getLogger("app.bridges.mod_browser_bridge")
 
@@ -83,11 +72,7 @@ TASK_INSTALL = "mod_browser.install"
 PAGE_SIZE = DEFAULT_PAGE_SIZE
 
 #: 标签页 → 图标名（`qml/assets/icons/*.svg` 里**存在**的名字；与 3.6 资源页同一套）。
-TAB_ICONS: Dict[str, str] = {
-    TAB_MODS: "mods",
-    TAB_RESOURCE_PACKS: "resourcepack",
-    TAB_SHADERS: "shaderpack",
-}
+TAB_ICONS: Dict[str, str] = {TAB_MODS: "mods", TAB_RESOURCE_PACKS: "resourcepack", TAB_SHADERS: "shaderpack"}
 
 #: 标签页 → 文案键（页签条与空态用）。
 TAB_LABEL_KEYS: Dict[str, str] = {
@@ -105,11 +90,7 @@ TAB_EMPTY_KEYS: Dict[str, str] = {
 
 #: 标签页 → 安装子目录（与 `services.mod_browser_service.INSTALL_SUBDIRS` 同值；
 #: 这里只用于给目录选择框一个默认路径）。
-TAB_SUBDIRS: Dict[str, str] = {
-    TAB_MODS: "mods",
-    TAB_RESOURCE_PACKS: "resourcepacks",
-    TAB_SHADERS: "shaderpacks",
-}
+TAB_SUBDIRS: Dict[str, str] = {TAB_MODS: "mods", TAB_RESOURCE_PACKS: "resourcepacks", TAB_SHADERS: "shaderpacks"}
 
 #: 加载器筛选的候选（旧 `loader_options`）：`(文案键, 值)`，值 `None` = 全部。
 LOADER_CHOICES: tuple = (
@@ -181,9 +162,7 @@ class ModBrowserBridge(QObject):
 
         #: 当前标签页（结果页/详情页共用）
         self._tab = TAB_MODS
-        self._states: Dict[str, Dict[str, Any]] = {
-            key: _new_tab_state(None, None) for key in CLIENT_TABS
-        }
+        self._states: Dict[str, Dict[str, Any]] = {key: _new_tab_state(None, None) for key in CLIENT_TABS}
         #: 游戏版本筛选候选（后台加载一次；空列表时下拉只有"全部版本"）
         self._game_versions: List[str] = []
         self._versions_loaded = False
@@ -321,12 +300,7 @@ class ModBrowserBridge(QObject):
     def tabs(self) -> List[Dict[str, Any]]:
         """页签条数据源：`[{key, labelKey, icon, active}]`。"""
         return [
-            {
-                "key": key,
-                "labelKey": TAB_LABEL_KEYS[key],
-                "icon": TAB_ICONS[key],
-                "active": key == self._tab,
-            }
+            {"key": key, "labelKey": TAB_LABEL_KEYS[key], "icon": TAB_ICONS[key], "active": key == self._tab}
             for key in CLIENT_TABS
         ]
 
@@ -501,6 +475,7 @@ class ModBrowserBridge(QObject):
     @Property(str, notify=detailChanged)
     def detailSource(self) -> str:  # noqa: N802
         return str(self._detail["source"])
+
     # ─── 槽：进入页面 ───────────────────────────────────────
 
     @Slot(str, str)
@@ -690,11 +665,7 @@ class ModBrowserBridge(QObject):
             versions = self._service.project_versions(source, projectId, game_version, loader)
             return {"project": project, "versions": versions}
 
-        self._submit(
-            work,
-            {"kind": "detail", "source": source or "modrinth", "seq": seq},
-            name=TASK_DETAIL,
-        )
+        self._submit(work, {"kind": "detail", "source": source or "modrinth", "seq": seq}, name=TASK_DETAIL)
 
     @Slot(str)
     def selectVersion(self, versionId: str) -> None:  # noqa: N802
@@ -714,15 +685,9 @@ class ModBrowserBridge(QObject):
         selected = str(versionId)
 
         def work() -> List[Dict[str, Any]]:
-            return self._service.version_dependency_preview(
-                source, project, selected, game_version, loader
-            )
+            return self._service.version_dependency_preview(source, project, selected, game_version, loader)
 
-        self._submit(
-            work,
-            {"kind": "deps", "selected": selected},
-            name=TASK_DETAIL + ".deps",
-        )
+        self._submit(work, {"kind": "deps", "selected": selected}, name=TASK_DETAIL + ".deps")
 
     @Slot()
     def retryDetail(self) -> None:
@@ -823,9 +788,7 @@ class ModBrowserBridge(QObject):
                 logger.warning("加载器兼容映射失败: %s", e)
         default_loader = self._search_loader if self._search_loader in LOADER_VALUES else None
         self._states = {
-            key: _new_tab_state(
-                self._default_game_version, default_loader if key == TAB_MODS else None
-            )
+            key: _new_tab_state(self._default_game_version, default_loader if key == TAB_MODS else None)
             for key in CLIENT_TABS
         }
         self._tab = TAB_MODS
@@ -915,11 +878,7 @@ class ModBrowserBridge(QObject):
                 return self._service.search_ai_merged_tab(tab, query, token, game_version, loader)
             return self._service.search_client_tab(tab, query, game_version, loader)
 
-        self._submit(
-            work,
-            {"kind": "search", "tab": tab, "seq": seq, "ai": bool(ai)},
-            name=TASK_SEARCH,
-        )
+        self._submit(work, {"kind": "search", "tab": tab, "seq": seq, "ai": bool(ai)}, name=TASK_SEARCH)
 
     def _apply_search(self, payload: Dict[str, Any]) -> None:
         tab = str(payload.get("tab", TAB_MODS))
@@ -956,9 +915,7 @@ class ModBrowserBridge(QObject):
         if tab == self._tab:
             if ai:
                 kw_text = ", ".join(state["keywords"]) or str(state["query"] or "")
-                self._set_status(
-                    "ai_search_done", {"keywords": kw_text, "total": len(state["hits"])}
-                )
+                self._set_status("ai_search_done", {"keywords": kw_text, "total": len(state["hits"])})
             elif not state["hits"]:
                 self._set_status("mod_browser_no_results", {})
             else:
@@ -1122,14 +1079,7 @@ class ModBrowserBridge(QObject):
         return Path(os.path.abspath(".minecraft"))
 
     def _submit_install(
-        self,
-        *,
-        source: str,
-        project_id: str,
-        title: str,
-        version_id: Optional[str],
-        tab: str,
-        target_dir: str,
+        self, *, source: str, project_id: str, title: str, version_id: Optional[str], tab: str, target_dir: str
     ) -> None:
         if self._service is None or self._tasks is None:
             return

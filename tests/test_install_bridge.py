@@ -259,10 +259,7 @@ def finish(tasks: FakeTasks, task_id: int, **fields: Any) -> None:
 
 
 def feed(
-    bridge: InstallBridge,
-    service: FakeInstallService,
-    versions: Optional[List[Dict[str, Any]]] = None,
-    error: str = "",
+    bridge: InstallBridge, service: FakeInstallService, versions: Optional[List[Dict[str, Any]]] = None, error: str = ""
 ) -> None:
     """模拟一次真实返回：假服务手里的清单与桥收到的通知**必须一致**。
 
@@ -616,9 +613,9 @@ class TestForm:
 
         assert [item["value"] for item in options] == list(LOADER_IDS)
         assert [item["labelKey"] for item in options] == [LOADER_LABEL_KEYS[item] for item in LOADER_IDS]
-        assert all(str(item["labelKey"]).startswith("mod_loader_") for item in options), (
-            "标签是 i18n 键（页面自己翻），这样切语言时下拉会跟着走"
-        )
+        assert all(
+            str(item["labelKey"]).startswith("mod_loader_") for item in options
+        ), "标签是 i18n 键（页面自己翻），这样切语言时下拉会跟着走"
 
     def test_changing_the_form_clears_the_old_compat_hint(self) -> None:
         """表单改了，上一条兼容提示就不再属于当前选择 —— 必须当场作废。"""

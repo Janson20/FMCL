@@ -49,7 +49,6 @@ from services.agent.tool_registry import ToolRegistry, get_registry  # noqa: E40
 from services.agent.tools.base import ToolInfo  # noqa: E402
 from services.errors import ServiceNotAvailable  # noqa: E402
 
-
 #: 搬家完成之后**已登记**的行数变化：``{新文件相对路径: (行数增量, 理由)}``。
 #:
 #: 与 `tests/test_services_relocation.py::REGISTERED_LINE_DELTAS` 同一套路：
@@ -58,16 +57,13 @@ from services.errors import ServiceNotAvailable  # noqa: E402
 REGISTERED_LINE_DELTAS: dict[str, tuple[int, str]] = {
     "services/agent/tools/system.py": (
         1,
-        "第 12 轮：读子进程文本输出的调用补 `errors=\"replace\"`。`subprocess.run(..., text=True)` "
+        '第 12 轮：读子进程文本输出的调用补 `errors="replace"`。`subprocess.run(..., text=True)` '
         "不指定 encoding 时用 `locale.getpreferredencoding(False)`，而项目自己的文档命令是 "
         "`python -X utf8 -m pytest` —— UTF-8 模式下子进程按 OEM 码页输出的中文会在 "
         "subprocess 的 reader 线程里抛 UnicodeDecodeError（实测 byte 0xd0）。补这个 kwarg "
         "让那处调用多占一行。",
     ),
-    "services/agent/engine.py": (
-        1,
-        "同上（agent 执行 shell 命令的那条路径）。",
-    ),
+    "services/agent/engine.py": (1, "同上（agent 执行 shell 命令的那条路径）。"),
     "services/agent/tools/mods.py": (
         6,
         "3.22 工具测试反馈：search_mods 的版本字段原本只输出“(支持 N 个版本)”，"
@@ -110,8 +106,7 @@ class FakeLabel:
 class FakeProvider:
     """脚本化假 provider：按 `turns` 依次吐出事件流；可指定抛异常。"""
 
-    def __init__(self, turns, stream_raises=False, chat_response=None, chat_raises=False,
-                 stream_fail_times=0):
+    def __init__(self, turns, stream_raises=False, chat_response=None, chat_raises=False, stream_fail_times=0):
         self.turns = list(turns)
         self.stream_raises = stream_raises
         self.stream_fail_times = stream_fail_times
@@ -145,7 +140,9 @@ class FakeRegistry:
 
     def __init__(self, results=None, definitions=None):
         self.results = dict(results or {})
-        self.definitions = definitions if definitions is not None else [{"type": "function", "function": {"name": "fake"}}]
+        self.definitions = (
+            definitions if definitions is not None else [{"type": "function", "function": {"name": "fake"}}]
+        )
         self.calls = []
 
     def get_definitions(self):
@@ -321,8 +318,10 @@ def test_ask_rule_must_come_before_the_allow_wildcard():
 
     # 反过来，deny 放在通配符之前是生效的
     pm2 = agent_permission.PermissionManager(
-        rules=[agent_permission.PermissionRule(action="danger", resource="*", effect="deny"),
-               agent_permission.PermissionRule(action="*", resource="*", effect="allow")]
+        rules=[
+            agent_permission.PermissionRule(action="danger", resource="*", effect="deny"),
+            agent_permission.PermissionRule(action="*", resource="*", effect="allow"),
+        ]
     )
     assert pm2.check("danger") == "deny"
     assert pm2.check("other") == "allow"
@@ -330,8 +329,10 @@ def test_ask_rule_must_come_before_the_allow_wildcard():
 
 def test_deny_wins_and_remove_rule_reverts_to_wildcard():
     pm = agent_permission.PermissionManager(
-        rules=[agent_permission.PermissionRule(action="write_file", resource="*", effect="deny"),
-               agent_permission.PermissionRule(action="*", resource="*", effect="allow")]
+        rules=[
+            agent_permission.PermissionRule(action="write_file", resource="*", effect="deny"),
+            agent_permission.PermissionRule(action="*", resource="*", effect="allow"),
+        ]
     )
     assert pm.check("write_file") == "deny"
     pm.remove_rule("write_file", "*")
@@ -340,8 +341,10 @@ def test_deny_wins_and_remove_rule_reverts_to_wildcard():
 
 def test_rule_resource_matching_is_exact_or_star():
     pm = agent_permission.PermissionManager(
-        rules=[agent_permission.PermissionRule(action="exec_command", resource="/tmp/a", effect="deny"),
-               agent_permission.PermissionRule(action="*", resource="*", effect="allow")]
+        rules=[
+            agent_permission.PermissionRule(action="exec_command", resource="/tmp/a", effect="deny"),
+            agent_permission.PermissionRule(action="*", resource="*", effect="allow"),
+        ]
     )
     assert pm.check("exec_command", "/tmp/a") == "deny"
     assert pm.check("exec_command", "/tmp/b") == "allow"
@@ -356,9 +359,13 @@ def test_empty_rule_list_falls_back_to_ask():
 def test_load_rules_ignores_unknown_effects_and_to_config_roundtrips(monkeypatch):
     monkeypatch.setattr(agent_permission, "_permission_manager", None)
     pm = agent_permission.PermissionManager(rules=[])
-    pm.load_rules([{"action": "a", "resource": "*", "effect": "allow"},
-                   {"action": "b", "resource": "*", "effect": "乱写的效果"},
-                   {}])
+    pm.load_rules(
+        [
+            {"action": "a", "resource": "*", "effect": "allow"},
+            {"action": "b", "resource": "*", "effect": "乱写的效果"},
+            {},
+        ]
+    )
     rules = pm.get_rules()
     assert {"action": "a", "resource": "*", "effect": "allow"} in rules
     assert all(r["action"] != "b" for r in rules), "非法 effect 必须被忽略"
@@ -612,12 +619,15 @@ def test_resolve_provider_id_defaults_to_jingdu():
     assert SVC.resolve_provider_id("查无此名") == "jingdu"
 
 
-@pytest.mark.parametrize("pid,cls_name", [
-    ("jingdu", "JingduProvider"),
-    ("openai", "OpenAIProvider"),
-    ("anthropic", "AnthropicProvider"),
-    ("custom", "CustomProvider"),
-])
+@pytest.mark.parametrize(
+    "pid,cls_name",
+    [
+        ("jingdu", "JingduProvider"),
+        ("openai", "OpenAIProvider"),
+        ("anthropic", "AnthropicProvider"),
+        ("custom", "CustomProvider"),
+    ],
+)
 def test_build_provider_branches(pid, cls_name):
     pc = agent_config.ProviderConfig(api_key="k", api_url="http://example.invalid/v1", custom_models=["m"])
     provider = SVC.build_provider(pid, pc, thinking_enabled=True, reasoning_effort="high")
@@ -690,8 +700,17 @@ def test_registry_is_a_singleton_and_registers_builtins():
     assert ToolRegistry() is ToolRegistry()
     reg = get_registry()
     names = reg.get_tool_names()
-    for expected in ("get_installed_versions", "install_version", "exec_command",
-                     "ask_user", "skill", "todo_write", "web_fetch", "web_search", "read_file"):
+    for expected in (
+        "get_installed_versions",
+        "install_version",
+        "exec_command",
+        "ask_user",
+        "skill",
+        "todo_write",
+        "web_fetch",
+        "web_search",
+        "read_file",
+    ):
         assert expected in names, f"内置工具 {expected} 未注册"
     assert reg.get("不存在的工具") is None
     assert reg.has_tool("exec_command") is True
@@ -726,8 +745,14 @@ def test_execute_swallows_tool_exceptions_into_error_text():
     """记录现状、疑为缺陷：工具抛异常时 `execute` 返回"❌ ..."字符串而不是抛出，
     调用方无法区分"工具失败"与"工具正常返回了这段文本"（只在开头 emoji 上区分）。"""
     reg = get_registry()
-    boom = ToolInfo(name="_t_boom", description="d", parameters={}, category="system",
-                    permission_action="_t_boom", execute=lambda params, cbs: (_ for _ in ()).throw(RuntimeError("炸了")))
+    boom = ToolInfo(
+        name="_t_boom",
+        description="d",
+        parameters={},
+        category="system",
+        permission_action="_t_boom",
+        execute=lambda params, cbs: (_ for _ in ()).throw(RuntimeError("炸了")),
+    )
     reg.register(boom)
     try:
         out = reg.execute("_t_boom", {}, {})
@@ -739,7 +764,11 @@ def test_execute_swallows_tool_exceptions_into_error_text():
 def test_execute_with_result_detects_ask_user_marker():
     reg = get_registry()
     tool = ToolInfo(
-        name="_t_ask", description="d", parameters={}, category="user", permission_action="_t_ask",
+        name="_t_ask",
+        description="d",
+        parameters={},
+        category="user",
+        permission_action="_t_ask",
         execute=lambda params, cbs: "__ASK_USER__|" + json.dumps([{"question": "q", "options": []}]),
     )
     reg.register(tool)
@@ -754,10 +783,22 @@ def test_execute_with_result_detects_ask_user_marker():
 
 def test_execute_with_result_detects_legacy_ask_user_and_dangerous_marker():
     reg = get_registry()
-    legacy = ToolInfo(name="_t_legacy", description="d", parameters={}, category="user", permission_action="_t_legacy",
-                      execute=lambda params, cbs: "__ASK_USER__|请选择|" + json.dumps(["A", "B"]))
-    danger = ToolInfo(name="_t_danger", description="d", parameters={}, category="system", permission_action="_t_danger",
-                      execute=lambda params, cbs: "__DANGEROUS__|" + json.dumps({"path": "/p", "command": "rm -rf"}))
+    legacy = ToolInfo(
+        name="_t_legacy",
+        description="d",
+        parameters={},
+        category="user",
+        permission_action="_t_legacy",
+        execute=lambda params, cbs: "__ASK_USER__|请选择|" + json.dumps(["A", "B"]),
+    )
+    danger = ToolInfo(
+        name="_t_danger",
+        description="d",
+        parameters={},
+        category="system",
+        permission_action="_t_danger",
+        execute=lambda params, cbs: "__DANGEROUS__|" + json.dumps({"path": "/p", "command": "rm -rf"}),
+    )
     reg.register(legacy)
     reg.register(danger)
     try:
@@ -776,8 +817,14 @@ def test_execute_with_result_detects_legacy_ask_user_and_dangerous_marker():
 def test_success_flag_uses_the_chinese_error_prefix():
     """记录现状、疑为缺陷：成功与否靠**文本前缀**判断（"❌"/"错误"）。"""
     reg = get_registry()
-    bad = ToolInfo(name="_t_bad", description="d", parameters={}, category="system", permission_action="_t_bad",
-                   execute=lambda params, cbs: "错误: 参数不对")
+    bad = ToolInfo(
+        name="_t_bad",
+        description="d",
+        parameters={},
+        category="system",
+        permission_action="_t_bad",
+        execute=lambda params, cbs: "错误: 参数不对",
+    )
     reg.register(bad)
     try:
         assert reg.execute_with_result("_t_bad", {}, {}).success is False
@@ -808,11 +855,9 @@ def _run(tmp_path, monkeypatch, sink):
 
 
 def test_loop_single_turn_without_tools(tmp_path, monkeypatch):
-    provider = FakeProvider([[
-        {"type": "text_delta", "text": "你好"},
-        {"type": "usage", "usage": {"total_tokens": 42}},
-        {"type": "done"},
-    ]])
+    provider = FakeProvider(
+        [[{"type": "text_delta", "text": "你好"}, {"type": "usage", "usage": {"total_tokens": 42}}, {"type": "done"}]]
+    )
     sink = _run(tmp_path, monkeypatch, FakeSink(provider=provider))
 
     assert provider.stream_calls == 1
@@ -834,10 +879,12 @@ def test_loop_single_turn_without_tools(tmp_path, monkeypatch):
 
 def test_loop_executes_tool_calls_then_finishes(tmp_path, monkeypatch):
     registry = FakeRegistry(results={"read_file": "文件内容"})
-    provider = FakeProvider([
-        _tool_call_event("call_1", "read_file", '{"filePath": "a.txt"}') + [{"type": "done"}],
-        [{"type": "text_delta", "text": "读完了"}, {"type": "done"}],
-    ])
+    provider = FakeProvider(
+        [
+            _tool_call_event("call_1", "read_file", '{"filePath": "a.txt"}') + [{"type": "done"}],
+            [{"type": "text_delta", "text": "读完了"}, {"type": "done"}],
+        ]
+    )
     sink = _run(tmp_path, monkeypatch, FakeSink(registry=registry, provider=provider))
 
     assert provider.stream_calls == 2
@@ -870,18 +917,19 @@ def test_loop_waits_for_user_on_dangerous_command(tmp_path, monkeypatch):
 def test_execute_tool_call_denied_by_policy(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
-        agent_permission, "_permission_manager",
-        agent_permission.PermissionManager(rules=[
-            agent_permission.PermissionRule(action="danger_tool", resource="*", effect="deny"),
-            agent_permission.PermissionRule(action="*", resource="*", effect="allow"),
-        ]),
+        agent_permission,
+        "_permission_manager",
+        agent_permission.PermissionManager(
+            rules=[
+                agent_permission.PermissionRule(action="danger_tool", resource="*", effect="deny"),
+                agent_permission.PermissionRule(action="*", resource="*", effect="allow"),
+            ]
+        ),
     )
     registry = FakeRegistry(results={"danger_tool": "不该被调到"})
     sink = FakeSink(registry=registry)
 
-    assert SVC.execute_tool_call(
-        {"id": "c9", "function": {"name": "danger_tool", "arguments": "{}"}}, sink
-    ) is True
+    assert SVC.execute_tool_call({"id": "c9", "function": {"name": "danger_tool", "arguments": "{}"}}, sink) is True
     assert registry.calls == [], "deny 必须早于工具执行"
     assert sink.system_messages == ["🔒 工具 danger_tool 被策略禁止"]
     assert sink._session.messages[-1]["content"] == "工具 danger_tool 被权限策略禁止"
@@ -893,9 +941,12 @@ def test_execute_tool_call_ask_path_falls_through_when_not_a_marker(tmp_path, mo
     registry = FakeRegistry(results={"exec_command": "命令已执行"})
     sink = FakeSink(registry=registry)
 
-    assert SVC.execute_tool_call(
-        {"id": "c2", "function": {"name": "exec_command", "arguments": '{"command": "ls"}'}}, sink
-    ) is True
+    assert (
+        SVC.execute_tool_call(
+            {"id": "c2", "function": {"name": "exec_command", "arguments": '{"command": "ls"}'}}, sink
+        )
+        is True
+    )
     assert sink._pending_dangerous is None
     assert sink.tool_results == [("exec_command", "命令已执行")]
 
@@ -906,9 +957,7 @@ def test_execute_tool_call_ask_user_marker_waits(tmp_path, monkeypatch):
     registry = FakeRegistry(results={"ask_user": "__ASK_USER__|" + json.dumps(questions)})
     sink = FakeSink(registry=registry)
 
-    out = SVC.execute_tool_call(
-        {"id": "c3", "function": {"name": "ask_user", "arguments": "{}"}}, sink
-    )
+    out = SVC.execute_tool_call({"id": "c3", "function": {"name": "ask_user", "arguments": "{}"}}, sink)
     assert out == "WAIT_USER"
     assert sink._pending_ask_user == (questions, "c3")
     assert sink.dialog_calls == [("ask_user", questions)]
@@ -924,10 +973,7 @@ def test_execute_tool_call_bad_json_arguments_becomes_empty_params(tmp_path, mon
 
 
 def test_loop_stops_on_stream_error_event(tmp_path, monkeypatch):
-    provider = FakeProvider([[
-        {"type": "text_delta", "text": "半句"},
-        {"type": "error", "message": "上游 500"},
-    ]])
+    provider = FakeProvider([[{"type": "text_delta", "text": "半句"}, {"type": "error", "message": "上游 500"}]])
     sink = _run(tmp_path, monkeypatch, FakeSink(provider=provider))
 
     assert sink.system_messages == ["❌ 上游 500"]
@@ -937,8 +983,7 @@ def test_loop_stops_on_stream_error_event(tmp_path, monkeypatch):
 
 
 def test_loop_falls_back_to_non_stream_when_stream_start_fails(tmp_path, monkeypatch):
-    provider = FakeProvider([], stream_fail_times=1,
-                            chat_response={"role": "assistant", "content": "非流式回答"})
+    provider = FakeProvider([], stream_fail_times=1, chat_response={"role": "assistant", "content": "非流式回答"})
     sink = _run(tmp_path, monkeypatch, FakeSink(provider=provider))
 
     assert provider.stream_calls == 2  # 第一次失败 → 回退；第二轮重新尝试流式
@@ -983,13 +1028,17 @@ def test_loop_compacts_long_context_every_ten_iterations(tmp_path, monkeypatch):
     session = AgentSession.create_new(system_prompt="sys")
     calls = []
     session.compact = lambda *a, **k: calls.append(1)
-    sink = _run(tmp_path, monkeypatch, FakeSink(registry=FakeRegistry(), provider=FakeProvider(turns),
-                                                session=session, max_iterations=5))
+    sink = _run(
+        tmp_path,
+        monkeypatch,
+        FakeSink(registry=FakeRegistry(), provider=FakeProvider(turns), session=session, max_iterations=5),
+    )
     assert calls == []
 
 
 def test_loop_reports_exception_from_the_body(tmp_path, monkeypatch):
     """循环体内部抛异常 → 记日志 + 走失败通知，且 `finally` 仍会收尾。"""
+
     class BoomRegistry(FakeRegistry):
         def get_definitions(self):
             raise RuntimeError("注册表坏了")

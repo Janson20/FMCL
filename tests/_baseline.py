@@ -44,9 +44,7 @@ PRISTINE_PROBES = (
 def git_show(path: str, *, commit: str = PRISTINE_COMMIT, repo_root: Optional[Path] = None) -> str:
     """取 ``path`` 在指定提交里的原文（默认基线提交）。取不到返回空串。"""
     root = repo_root or REPO_ROOT
-    out = subprocess.run(
-        ["git", "show", f"{commit}:{path}"], capture_output=True, cwd=str(root)
-    )
+    out = subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True, cwd=str(root))
     if out.returncode != 0:
         return ""
     return out.stdout.decode("utf-8", "replace")
@@ -55,25 +53,14 @@ def git_show(path: str, *, commit: str = PRISTINE_COMMIT, repo_root: Optional[Pa
 def git_has(spec: str, *, repo_root: Optional[Path] = None) -> bool:
     """``git cat-file -e <spec>`` 是否成功。"""
     root = repo_root or REPO_ROOT
-    return subprocess.run(
-        ["git", "cat-file", "-e", spec], capture_output=True, cwd=str(root)
-    ).returncode == 0
+    return subprocess.run(["git", "cat-file", "-e", spec], capture_output=True, cwd=str(root)).returncode == 0
 
 
 def git_rev_parse(rev: str, *, repo_root: Optional[Path] = None) -> str:
     """解析一个 revision 为完整 SHA（失败返回空串）。"""
     root = repo_root or REPO_ROOT
-    out = subprocess.run(
-        ["git", "rev-parse", rev], capture_output=True, cwd=str(root)
-    )
+    out = subprocess.run(["git", "rev-parse", rev], capture_output=True, cwd=str(root))
     return out.stdout.decode("utf-8", "replace").strip() if out.returncode == 0 else ""
 
 
-__all__ = [
-    "PRISTINE_COMMIT",
-    "PRISTINE_PROBES",
-    "REPO_ROOT",
-    "git_has",
-    "git_rev_parse",
-    "git_show",
-]
+__all__ = ["PRISTINE_COMMIT", "PRISTINE_PROBES", "REPO_ROOT", "git_has", "git_rev_parse", "git_show"]

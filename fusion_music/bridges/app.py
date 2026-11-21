@@ -50,6 +50,7 @@ def fit_window(want: int, available: int, floor: int, margin: int = SCREEN_MARGI
     limit = max(1, available - max(0, int(margin)))
     return max(min(floor, limit), min(want, limit))
 
+
 PAGES: List[Dict[str, str]] = [
     {"id": "discover", "name": "发现音乐", "icon": "Globe", "desc": "推荐歌单与排行榜"},
     {"id": "roam", "name": "漫游", "icon": "MapCompassTop", "desc": "按口味持续推荐的流"},
@@ -126,7 +127,7 @@ class AppController(QObject):
     pageChanged = Signal()
     expandedChanged = Signal()
     queuePanelChanged = Signal()
-    notify = Signal(str, str)   # level, message
+    notify = Signal(str, str)  # level, message
     sourceMetaChanged = Signal()
     loginRequested = Signal()
     settingsRequested = Signal()
@@ -308,9 +309,7 @@ class AppController(QObject):
             if path.is_dir():
                 return path
         try:
-            pictures = QStandardPaths.writableLocation(
-                QStandardPaths.StandardLocation.PicturesLocation
-            )
+            pictures = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation)
         except Exception as e:  # pragma: no cover - 依赖运行环境
             logger.debug("取系统图片目录失败: %s", e)
             pictures = ""
@@ -343,10 +342,7 @@ class AppController(QObject):
         if not info:
             self.error("没有可保存的封面")
             return
-        threading.Thread(
-            target=self._cover_worker, args=(info, str(url or "")),
-            daemon=True, name="save-cover",
-        ).start()
+        threading.Thread(target=self._cover_worker, args=(info, str(url or "")), daemon=True, name="save-cover").start()
 
     def _cover_worker(self, info: Dict[str, Any], url: str) -> None:
         """（工作线程）只做下载与落盘，结果用信号投回主线程。"""
@@ -464,17 +460,13 @@ class AppController(QObject):
     @Slot(result=int)
     def initialWidth(self) -> int:  # noqa: N802
         return fit_window(
-            self._read_size("window.width", WINDOW_DEFAULT_W),
-            self._available_size()[0],
-            self.minimumWidth(),
+            self._read_size("window.width", WINDOW_DEFAULT_W), self._available_size()[0], self.minimumWidth()
         )
 
     @Slot(result=int)
     def initialHeight(self) -> int:  # noqa: N802
         return fit_window(
-            self._read_size("window.height", WINDOW_DEFAULT_H),
-            self._available_size()[1],
-            self.minimumHeight(),
+            self._read_size("window.height", WINDOW_DEFAULT_H), self._available_size()[1], self.minimumHeight()
         )
 
     @Slot(int, int, int, int, result="QVariant")
@@ -487,8 +479,10 @@ class AppController(QObject):
         avail_w, avail_h = self._available_size()
         w = fit_window(want_w, avail_w, floor_w)
         h = fit_window(want_h, avail_h, floor_h)
-        return {"width": min(w, max(1, avail_w)) if avail_w > 0 else w,
-                "height": min(h, max(1, avail_h)) if avail_h > 0 else h}
+        return {
+            "width": min(w, max(1, avail_w)) if avail_w > 0 else w,
+            "height": min(h, max(1, avail_h)) if avail_h > 0 else h,
+        }
 
     @Slot(str, "QVariant")
     def savePref(self, key: str, value: Any) -> None:  # noqa: N802
@@ -501,5 +495,3 @@ class AppController(QObject):
     @Slot()
     def flush(self) -> None:
         self._config.save()
-
-

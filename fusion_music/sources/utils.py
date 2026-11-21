@@ -1,6 +1,5 @@
 """音乐源通用工具 - 加密/签名/HTTP会话"""
 
-
 # ---------------------------------------------------------------------------
 # Vendored from FMCL (https://github.com/Janson20/FMCL) — ui/music_source/utils.py
 # Licensed under GPL-3.0-only, same as this project.

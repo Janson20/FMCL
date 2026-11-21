@@ -95,8 +95,7 @@ def _safe_members(archive: zipfile.ZipFile, root: Path) -> List[zipfile.ZipInfo]
     return safe
 
 
-def stage_zip(zip_path: Path, staging_dir: Path,
-              progress: Optional[Callable[[int, int], None]] = None) -> Path:
+def stage_zip(zip_path: Path, staging_dir: Path, progress: Optional[Callable[[int, int], None]] = None) -> Path:
     """把便携版压缩包解压到暂存目录，返回解压根。"""
     zip_path, staging_dir = Path(zip_path), Path(staging_dir)
     if not zip_path.exists():
@@ -127,8 +126,9 @@ def find_staged_exe(staging_dir: Path, preferred: str = STAGED_EXE_NAME) -> Opti
     return exes[0] if exes else None
 
 
-def stage_release(asset_path: Path, kind: str, staging_dir: Path,
-                  progress: Optional[Callable[[int, int], None]] = None) -> Path:
+def stage_release(
+    asset_path: Path, kind: str, staging_dir: Path, progress: Optional[Callable[[int, int], None]] = None
+) -> Path:
     """把下载好的资产准备成「可以直接覆盖过去」的目录。"""
     asset_path, staging_dir = Path(asset_path), Path(staging_dir)
     if staging_dir.exists():
@@ -329,27 +329,49 @@ def write_script(content: str, path: Optional[Path] = None) -> Path:
     """把脚本写到 ``data/updates/`` 下（不是程序目录：它不会被更新覆盖）。"""
     target = Path(path) if path else paths.updates_dir() / SCRIPT_NAME
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, encoding="utf-8-sig")   # 带 BOM：PS 5.1 才认 UTF-8
+    target.write_text(content, encoding="utf-8-sig")  # 带 BOM：PS 5.1 才认 UTF-8
     return target
 
 
-def launch_script(script_path: Path, *, kind: str, pid: int, install_dir: Path,
-                  staging_dir: Path, exe_name: str, backup_dir: Path,
-                  log_path: Path, data_dir: Path) -> None:
+def launch_script(
+    script_path: Path,
+    *,
+    kind: str,
+    pid: int,
+    install_dir: Path,
+    staging_dir: Path,
+    exe_name: str,
+    backup_dir: Path,
+    log_path: Path,
+    data_dir: Path,
+) -> None:
     """后台启动替换脚本（不等待），调用方随后应当立刻退出程序。"""
     if sys.platform != "win32":
         raise RuntimeError("自动安装目前只支持 Windows")
     args = [
-        "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-        "-File", str(script_path),
-        "-AppPid", str(int(pid)),
-        "-InstallDir", str(install_dir),
-        "-StagingDir", str(staging_dir),
-        "-ExeName", str(exe_name),
-        "-BackupDir", str(backup_dir),
-        "-LogFile", str(log_path),
-        "-Mode", str(kind),
-        "-DataDir", str(data_dir),
+        "powershell.exe",
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(script_path),
+        "-AppPid",
+        str(int(pid)),
+        "-InstallDir",
+        str(install_dir),
+        "-StagingDir",
+        str(staging_dir),
+        "-ExeName",
+        str(exe_name),
+        "-BackupDir",
+        str(backup_dir),
+        "-LogFile",
+        str(log_path),
+        "-Mode",
+        str(kind),
+        "-DataDir",
+        str(data_dir),
     ]
     creation = 0
     for flag in ("DETACHED_PROCESS", "CREATE_NEW_PROCESS_GROUP", "CREATE_NO_WINDOW"):
@@ -398,7 +420,7 @@ def read_log_tail(lines: int = 12) -> str:
         if not path.exists():
             return ""
         content = path.read_text(encoding="utf-8", errors="replace").splitlines()
-        return "\n".join(content[-max(1, int(lines)):])
+        return "\n".join(content[-max(1, int(lines)) :])
     except OSError:
         return ""
 
@@ -411,9 +433,7 @@ def prune_stale() -> None:
     for prefix, keep in ((STAGING_PREFIX, 0), (BACKUP_PREFIX, KEEP_BACKUPS)):
         try:
             items = sorted(
-                (p for p in base.glob(prefix + "*") if p.is_dir()),
-                key=lambda p: p.stat().st_mtime,
-                reverse=True,
+                (p for p in base.glob(prefix + "*") if p.is_dir()), key=lambda p: p.stat().st_mtime, reverse=True
             )
         except OSError:
             continue

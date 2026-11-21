@@ -121,9 +121,7 @@ class PageSlice:
     total_pages: int
 
 
-def paginate(
-    filtered: List[Dict[str, Any]], page: int, page_size: int = DEFAULT_PAGE_SIZE
-) -> PageSlice:
+def paginate(filtered: List[Dict[str, Any]], page: int, page_size: int = DEFAULT_PAGE_SIZE) -> PageSlice:
     """原 `_render_bedrock_available` 的"算总页数 → 夹紧页码 → 切片"三步（`:322-336`）。
 
     原文把这三步夹在两次控件操作之间（先清空列表、再配置页码标签、最后切片
@@ -136,10 +134,7 @@ def paginate(
 
 
 def filter_versions(
-    available: List[Dict[str, Any]],
-    keyword: str,
-    build_filter: str,
-    all_label: str,
+    available: List[Dict[str, Any]], keyword: str, build_filter: str, all_label: str
 ) -> List[Dict[str, Any]]:
     """原 `_on_bedrock_filter_change`（`:300-308`）的列表推导逐字搬出。
 
@@ -167,9 +162,7 @@ def count_release(available: List[Dict[str, Any]]) -> int:
     return len([v for v in available if v.get("type") == TYPE_RELEASE])
 
 
-def find_installed(
-    installed: List[Dict[str, Any]], name: str
-) -> Optional[Dict[str, Any]]:
+def find_installed(installed: List[Dict[str, Any]], name: str) -> Optional[Dict[str, Any]]:
     """原 `_on_bedrock_launch` / `_launch_bedrock_worker` 里的 ``next(...)``（`:504`、`:548`）。
 
     找不到返回 None（原文用 ``next(gen, None)``）。
@@ -349,21 +342,12 @@ class BedrockService(Service):
         """总页数（原 `_get_bedrock_total_pages`）。"""
         return total_pages(count, page_size)
 
-    def paginate(
-        self,
-        filtered: List[Dict[str, Any]],
-        page: int,
-        page_size: int = DEFAULT_PAGE_SIZE,
-    ) -> PageSlice:
+    def paginate(self, filtered: List[Dict[str, Any]], page: int, page_size: int = DEFAULT_PAGE_SIZE) -> PageSlice:
         """当前页的切片（页码已夹紧）。"""
         return paginate(filtered, page, page_size)
 
     def filter_versions(
-        self,
-        available: List[Dict[str, Any]],
-        keyword: str,
-        build_filter: str,
-        all_label: str,
+        self, available: List[Dict[str, Any]], keyword: str, build_filter: str, all_label: str
     ) -> List[Dict[str, Any]]:
         """关键字 + UWP/GDK 过滤（原 `_on_bedrock_filter_change`）。"""
         return filter_versions(available, keyword, build_filter, all_label)
@@ -387,9 +371,7 @@ class BedrockService(Service):
         """
         return callbacks.get("bedrock_get_installed_versions", lambda: [])()
 
-    def load_available(
-        self, callbacks: Dict[str, Callable], refresh: bool = False
-    ) -> List[Dict[str, Any]]:
+    def load_available(self, callbacks: Dict[str, Callable], refresh: bool = False) -> List[Dict[str, Any]]:
         """原 `_load_bedrock_available` 的取值部分（`:294`）。异常不翻译。
 
         ``refresh=True`` 透传给核心的 `bedrock_get_available_versions(refresh=True)`，
@@ -453,9 +435,7 @@ class BedrockService(Service):
             logger.warning(f"获取 .NET SDK 下载直链失败（改用下载页）: {e}")
         return DotnetCheck(False, url)
 
-    def component_setup_needed(
-        self, callbacks: Dict[str, Callable], name: str
-    ) -> bool:
+    def component_setup_needed(self, callbacks: Dict[str, Callable], name: str) -> bool:
         """启动前是否需要先征得"下载闭源认证组件"的同意（原 `_on_bedrock_launch`，`:502-509`）。
 
         仅当该版本存在、且是 GDK 版、且组件未就绪时返回 True。
@@ -469,9 +449,7 @@ class BedrockService(Service):
 
     # ─── 安装 / 删除编排 ────────────────────────────────────
 
-    def install_version(
-        self, callbacks: Dict[str, Callable], version: str, name: str = ""
-    ) -> InstallOutcome:
+    def install_version(self, callbacks: Dict[str, Callable], version: str, name: str = "") -> InstallOutcome:
         """调一次 ``bedrock_install_version`` 并归一化结果（原 `_install_bedrock_worker`）。
 
         原文的硬下标访问 ``callbacks["bedrock_install_version"]`` 一字不改
@@ -486,9 +464,7 @@ class BedrockService(Service):
             return InstallOutcome(version, True, info.get("name", version))
         return InstallOutcome(version, False, str(info))
 
-    def remove_version(
-        self, callbacks: Dict[str, Callable], name: str
-    ) -> RemoveOutcome:
+    def remove_version(self, callbacks: Dict[str, Callable], name: str) -> RemoveOutcome:
         """调一次 ``bedrock_remove_version`` 并归一化结果（原 `_remove_bedrock_worker`）。"""
         success, msg = callbacks["bedrock_remove_version"](name)
         return RemoveOutcome(name, success, msg)
@@ -564,9 +540,7 @@ class BedrockService(Service):
                     signed_in = self._resolve_signed_in()
                     if not signed_in():
                         access_token = self.msa_login_flow(
-                            status_cb=login_status_cb,
-                            code_cb=login_code_cb,
-                            done_cb=login_done_cb,
+                            status_cb=login_status_cb, code_cb=login_code_cb, done_cb=login_done_cb
                         )
                 except ImportError:
                     pass
@@ -621,13 +595,9 @@ class BedrockService(Service):
             if code_cb is not None:
                 code_cb(code, uri)
             token = msauth.poll_device_code(
-                device["device_code"],
-                interval=int(device.get("interval", 5)),
-                status_cb=_status,
+                device["device_code"], interval=int(device.get("interval", 5)), status_cb=_status
             )
-            msauth.save_credentials(
-                token.get("access_token", ""), token.get("refresh_token", "")
-            )
+            msauth.save_credentials(token.get("access_token", ""), token.get("refresh_token", ""))
             if done_cb is not None:
                 done_cb(token.get("access_token", ""), "")
             return token["access_token"]

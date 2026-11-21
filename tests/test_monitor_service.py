@@ -72,8 +72,12 @@ class TestServiceIsStandalone:
             # 断言恰好只看 ASCII 行，所以测试"通过"了、警告却一直挂着 ——
             # 这属于"绿着但没说真话"，一样要修。
             [sys.executable, "-X", "utf8", "-c", code],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-            cwd=str(REPO_ROOT), timeout=120,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            cwd=str(REPO_ROOT),
+            timeout=120,
         )
         assert out.returncode == 0, out.stderr
         assert "GUI=" in out.stdout
@@ -99,9 +103,9 @@ class TestMetricsCollection:
         """返回键必须与改造前一致 —— 界面渲染代码用这些键取值。"""
         data = svc.MetricsCollector().collect()
         assert isinstance(data, dict)
-        assert set(data) == EXPECTED_METRIC_KEYS, (
-            f"缺失 {EXPECTED_METRIC_KEYS - set(data)}，多出 {set(data) - EXPECTED_METRIC_KEYS}"
-        )
+        assert (
+            set(data) == EXPECTED_METRIC_KEYS
+        ), f"缺失 {EXPECTED_METRIC_KEYS - set(data)}，多出 {set(data) - EXPECTED_METRIC_KEYS}"
 
     @pytest.mark.skipif(not importlib.util.find_spec("psutil"), reason="psutil 不可用")
     def test_collect_produces_plausible_values(self, svc):
@@ -142,9 +146,7 @@ class TestDependencyFlags:
         original = svc._keyboard_available
         try:
             svc._keyboard_available = not original
-            assert svc.keyboard_available is (not original), (
-                "公开标志没有反映底层翻转 —— 说明它是导入时的副本"
-            )
+            assert svc.keyboard_available is (not original), "公开标志没有反映底层翻转 —— 说明它是导入时的副本"
         finally:
             svc._keyboard_available = original
         assert svc.keyboard_available is original
@@ -156,5 +158,3 @@ class TestDependencyFlags:
     def test_unknown_attribute_still_raises(self, svc):
         with pytest.raises(AttributeError):
             _ = svc.definitely_not_a_flag
-
-

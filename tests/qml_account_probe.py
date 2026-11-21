@@ -71,12 +71,7 @@ if "--shots" in sys.argv:
         SHOT_DIR.mkdir(parents=True, exist_ok=True)
 
 QML_ERROR_MARKERS = ("is not defined", "TypeError", "Unable to assign", "Cannot assign", "ReferenceError")
-BENIGN_MARKERS = (
-    "This plugin does not support",
-    "QFont::setPointSize",
-    "propagateSizeHints",
-    "Failed to create",
-)
+BENIGN_MARKERS = ("This plugin does not support", "QFont::setPointSize", "propagateSizeHints", "Failed to create")
 
 TMP_DIR = Path(tempfile.mkdtemp(prefix="fmcl-account-probe-"))
 EXPORT_PATH = TMP_DIR / "exported.fmcl_accounts"
@@ -190,8 +185,10 @@ class FakeAccountSystem:
         if self.ms_login_fails:
             #: 用户 2026-10-06 真机撞到的那种失败：核心层只记日志、界面拿不到原因。
             #: 假系统照核心层的新语义把原因放进 `last_login_error`。
-            self.last_login_error = ("认证失败: HTTPSConnectionPool(host='xsts.auth.xboxlive.com', "
-                                     "port=443): Failed to resolve 'xsts.auth.xboxlive.com'")
+            self.last_login_error = (
+                "认证失败: HTTPSConnectionPool(host='xsts.auth.xboxlive.com', "
+                "port=443): Failed to resolve 'xsts.auth.xboxlive.com'"
+            )
             if status_callback:
                 status_callback(self.last_login_error)
             return None
@@ -211,8 +208,9 @@ class FakeAccountSystem:
         self.set_current_account(account.id)
         return account
 
-    def yggdrasil_login(self, server_url: str, username: str, password: str,
-                        status_callback: Any = None, *, cancel_event: Any = None) -> Optional[Account]:
+    def yggdrasil_login(
+        self, server_url: str, username: str, password: str, status_callback: Any = None, *, cancel_event: Any = None
+    ) -> Optional[Account]:
         self.calls.append(f"yggdrasil_login:{username}")
         if self._wait_cancel(cancel_event):
             return None
@@ -236,8 +234,14 @@ class FakeAccountSystem:
     def refresh_all_account_tokens(self, on_account: Any = None, *, cancel_event: Any = None) -> Dict[str, Any]:
         self.refresh_all_calls += 1
         targets = [a for a in self.accounts if a.account_type == AccountType.MICROSOFT and a.refresh_token]
-        result = {"ok": True, "total": len(targets), "success": 0, "failed": 0,
-                  "skipped": len(self.accounts) - len(targets), "cancelled": False}
+        result = {
+            "ok": True,
+            "total": len(targets),
+            "success": 0,
+            "failed": 0,
+            "skipped": len(self.accounts) - len(targets),
+            "cancelled": False,
+        }
         for index, account in enumerate(targets, start=1):
             if cancel_event is not None and cancel_event.is_set():
                 result["cancelled"] = True
@@ -400,8 +404,7 @@ def settle(timeout_ms: int = 2000) -> None:
     waited = 0
     while waited < timeout_ms:
         pages = [
-            child for child in stack.childItems()
-            if child.objectName().endswith("Page") and child.property("visible")
+            child for child in stack.childItems() if child.objectName().endswith("Page") and child.property("visible")
         ]
         if len(pages) <= 1:
             return
@@ -415,8 +418,7 @@ def click(target: Any) -> None:
     settle()
     centre = target.mapToScene(QPointF(target.width() / 2, target.height() / 2))
     global_pos = ROOT.mapToGlobal(centre)
-    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
-                                (QEvent.MouseButtonRelease, Qt.NoButton)):
+    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
         APP.sendEvent(ROOT, QMouseEvent(event_type, centre, global_pos, Qt.LeftButton, buttons, Qt.NoModifier))
         QTest.qWait(40)
 
@@ -435,9 +437,7 @@ def invoke(target: Any, method: str, value: Any = _MISSING) -> bool:
         return False
     if value is _MISSING:
         return bool(QMetaObject.invokeMethod(target, method, Qt.ConnectionType.DirectConnection))
-    return bool(QMetaObject.invokeMethod(
-        target, method, Qt.ConnectionType.DirectConnection,
-        Q_ARG("QVariant", value)))
+    return bool(QMetaObject.invokeMethod(target, method, Qt.ConnectionType.DirectConnection, Q_ARG("QVariant", value)))
 
 
 def wait_until(predicate: Any, timeout_ms: int = 4000, step_ms: int = 30) -> bool:
@@ -550,8 +550,7 @@ def switch_language(code: str) -> None:
 # ══ 1. 入口：深链进账号分区 ═══════════════════════════════════
 
 goto("home")
-check("首页账号卡片有名字", str(HOME.property("accountName")) == "MainAccount",
-      str(HOME.property("accountName")))
+check("首页账号卡片有名字", str(HOME.property("accountName")) == "MainAccount", str(HOME.property("accountName")))
 
 goto("settings")
 check("设置页默认在启动器分区", item("settingsLauncherSection") is not None)
@@ -560,16 +559,40 @@ check("账户分区此刻没有渲染", item("accountTitle") is None, "accountTi
 goto("settings/account")
 check("深链进入账号分区", item("accountTitle") is not None, "accountTitle")
 record_ok = True
-for name in ("accountTitle", "accountDescription", "accountActionRow", "accountAddMicrosoft",
-             "accountAddOffline", "accountAddYggdrasil", "accountRefreshAll", "accountImport",
-             "accountExport", "accountListView", "accountListCard"):
+for name in (
+    "accountTitle",
+    "accountDescription",
+    "accountActionRow",
+    "accountAddMicrosoft",
+    "accountAddOffline",
+    "accountAddYggdrasil",
+    "accountRefreshAll",
+    "accountImport",
+    "accountExport",
+    "accountListView",
+    "accountListCard",
+):
     record_ok = record_ok and item(name) is not None
 check("账号页主要控件都在树里", record_ok, "见 objectNames 表")
-REPORT["objectNames"] = {name: item(name) is not None for name in (
-    "accountTitle", "accountDescription", "accountActionRow", "accountAddMicrosoft",
-    "accountAddOffline", "accountAddYggdrasil", "accountRefreshAll", "accountImport",
-    "accountExport", "accountListView", "accountListCard", "accountEmptyState",
-    "accountProgressCard", "accountCancel")}
+REPORT["objectNames"] = {
+    name: item(name) is not None
+    for name in (
+        "accountTitle",
+        "accountDescription",
+        "accountActionRow",
+        "accountAddMicrosoft",
+        "accountAddOffline",
+        "accountAddYggdrasil",
+        "accountRefreshAll",
+        "accountImport",
+        "accountExport",
+        "accountListView",
+        "accountListCard",
+        "accountEmptyState",
+        "accountProgressCard",
+        "accountCancel",
+    )
+}
 
 # ══ 2. 列表（M-27）════════════════════════════════════════════
 
@@ -578,20 +601,25 @@ REPORT["row_names"] = names
 check("三个账号各一行（按 id 取）", names == ["\u2605 MainAccount", "OfflineGuy", "YggUser"], str(names))
 check("列表里三行都在（按 accountRow 计）", row_count() >= 3, str(row_count()))
 
-check("当前账号带 ★ 前缀（旧窗口 `account_manager.py:372` 同款）",
-      names[0].startswith("\u2605 "), names[0])
+check("当前账号带 ★ 前缀（旧窗口 `account_manager.py:372` 同款）", names[0].startswith("\u2605 "), names[0])
 check("非当前账号没有 ★", not names[1].startswith("\u2605") and not names[2].startswith("\u2605"), str(names[1:]))
 
 type_tags = [tag_of(account_id) for account_id in KNOWN_IDS]
 REPORT["type_tags"] = type_tags
-check("类型徽标按 i18n 显示且三种互不相同",
-      len(set(type_tags)) == 3 and all(tag != "" for tag in type_tags), str(type_tags))
+check(
+    "类型徽标按 i18n 显示且三种互不相同",
+    len(set(type_tags)) == 3 and all(tag != "" for tag in type_tags),
+    str(type_tags),
+)
 
 uuids = [uuid_of(account_id) for account_id in KNOWN_IDS]
 REPORT["uuids"] = uuids
-check("UUID 行是 `UUID: xxx...` 且截断到 20 字符",
-      all(text.startswith("UUID: ") and text.endswith("...") for text in uuids)
-      and len(uuids[0]) == len("UUID: ") + 20 + 3, str(uuids))
+check(
+    "UUID 行是 `UUID: xxx...` 且截断到 20 字符",
+    all(text.startswith("UUID: ") and text.endswith("...") for text in uuids)
+    and len(uuids[0]) == len("UUID: ") + 20 + 3,
+    str(uuids),
+)
 
 current_tags = [node for node in items_named("accountCurrentTag") if node.property("visible")]
 check("「当前」标签只有一个（在 MainAccount 那行）", len(current_tags) == 1, str(len(current_tags)))
@@ -602,13 +630,18 @@ check("当前账号的强调色指示条只出现一次", len(indicators) == 1, 
 refresh_buttons = [node for node in items_named("accountRefreshToken-MS-A") if node.property("visible")]
 offline_refresh = [node for node in items_named("accountRefreshToken-OFF-B") if node.property("visible")]
 ygg_refresh = [node for node in items_named("accountRefreshToken-YGG-C") if node.property("visible")]
-check("只有微软账号那行有「刷新Token」按钮",
-      len(refresh_buttons) == 1 and len(offline_refresh) == 0 and len(ygg_refresh) == 0,
-      f"ms={len(refresh_buttons)} offline={len(offline_refresh)} ygg={len(ygg_refresh)}")
-check("当前账号那行没有「设为当前」按钮",
-      item("accountSetCurrent-MS-A") is None or not item("accountSetCurrent-MS-A").property("visible"),
-      "当前行不该有设为当前")
+check(
+    "只有微软账号那行有「刷新Token」按钮",
+    len(refresh_buttons) == 1 and len(offline_refresh) == 0 and len(ygg_refresh) == 0,
+    f"ms={len(refresh_buttons)} offline={len(offline_refresh)} ygg={len(ygg_refresh)}",
+)
+check(
+    "当前账号那行没有「设为当前」按钮",
+    item("accountSetCurrent-MS-A") is None or not item("accountSetCurrent-MS-A").property("visible"),
+    "当前行不该有设为当前",
+)
 check("非当前账号那行有「设为当前」按钮", item("accountSetCurrent-OFF-B") is not None)
+
 
 #: **按钮文字自适应的结构判据**（用户 2026-10-06 报"按钮文字看不清"）。
 #: 实测过的两个坏值：错误色红字配深色底 3.91:1；若"浅底白字"则更低。
@@ -687,10 +720,11 @@ for _name in ("accountDelete-OFF-B", "accountSetCurrent-OFF-B", "accountAddMicro
     if _best is not None:
         button_contrasts[_name] = {"best_contrast": round(_best[0], 2), "label": _best[1]}
 REPORT["button_contrasts"] = button_contrasts
-check("按钮文字与候选底色的最好对比度 >= 4.5:1（自适应生效）",
-      len(button_contrasts) >= 2
-      and all(row["best_contrast"] >= 4.5 for row in button_contrasts.values()),
-      json.dumps(button_contrasts, ensure_ascii=False))
+check(
+    "按钮文字与候选底色的最好对比度 >= 4.5:1（自适应生效）",
+    len(button_contrasts) >= 2 and all(row["best_contrast"] >= 4.5 for row in button_contrasts.values()),
+    json.dumps(button_contrasts, ensure_ascii=False),
+)
 
 #: 自适应方向由"最佳对比度 >= 4.5:1"那一条保证（配错边时三种候选底色**全都**不够）。
 #: 深色文字/浅色文字各出现在哪边，见下面浅色强调色那一档的断言。
@@ -702,14 +736,17 @@ before_home = str(HOME.property("accountName"))
 click_named("accountSetCurrent-OFF-B")
 QTest.qWait(200)
 check("服务收到了切换请求", "set_current:OFF-B" in SYSTEM.calls, str(SYSTEM.calls[-3:]))
-check("当前账号换成 OfflineGuy（列表当场刷新）",
-      SYSTEM.current_account_id == "OFF-B", str(SYSTEM.current_account_id))
-check("首页卡片同步（M-13 的『侧边栏同步』在 QML 下的落点）",
-      str(HOME.property("accountName")) == "OfflineGuy",
-      f"{before_home} → {HOME.property('accountName')}")
-check("切换后「★」跟着挪（MainAccount 没了、OfflineGuy 有了）",
-      not name_of("MS-A").startswith("\u2605") and name_of("OFF-B").startswith("\u2605"),
-      str(row_names()))
+check("当前账号换成 OfflineGuy（列表当场刷新）", SYSTEM.current_account_id == "OFF-B", str(SYSTEM.current_account_id))
+check(
+    "首页卡片同步（M-13 的『侧边栏同步』在 QML 下的落点）",
+    str(HOME.property("accountName")) == "OfflineGuy",
+    f"{before_home} → {HOME.property('accountName')}",
+)
+check(
+    "切换后「★」跟着挪（MainAccount 没了、OfflineGuy 有了）",
+    not name_of("MS-A").startswith("\u2605") and name_of("OFF-B").startswith("\u2605"),
+    str(row_names()),
+)
 
 # 切回微软账号（后面的刷新 Token 用例要用）
 click_named("accountSetCurrent-MS-A")
@@ -751,8 +788,11 @@ check("点「刷新Token」弹确认框", dialog is not None)
 invoke(dialog, "accept")
 QTest.qWait(250)
 check("确认后真的刷了", "refresh_token:MS-A" in SYSTEM.calls, str(SYSTEM.calls[-3:]))
-check("刷新成功走旧文案 `account_refresh_token_success`", status_level() == "success" and status_text() != "",
-      f"{status_level()} / {status_text()}")
+check(
+    "刷新成功走旧文案 `account_refresh_token_success`",
+    status_level() == "success" and status_text() != "",
+    f"{status_level()} / {status_text()}",
+)
 
 # ══ 6. 全部刷新 Token（A-25 在账号页的落点）═══════════════════
 
@@ -762,17 +802,18 @@ SYSTEM.calls.clear()
 #: （那种写法在整仓 `-n 8` 并行时偶发假红，子进程测试为此还加过重跑兜底）。
 SYSTEM.refresh_all_gate = threading.Event()
 click_named("accountRefreshAll")
-check("全部刷新启动了", wait_until(lambda: SYSTEM.refresh_all_calls >= 1, 2000),
-      str(SYSTEM.refresh_all_calls))
+check("全部刷新启动了", wait_until(lambda: SYSTEM.refresh_all_calls >= 1, 2000), str(SYSTEM.refresh_all_calls))
 busy_seen = wait_until(lambda: bool(ACCOUNTS.property("busy")), 2000)
 #: 轮询等它可见（可见性绑定要到下一轮事件循环才更新）—— 此刻工作线程还被闸门冻着，
 #: 所以等到的一定是"进行中"这一帧，而不是"结束后的残留"。
 progress_seen = wait_until(
-    lambda: item("accountProgressCard") is not None
-    and bool(item("accountProgressCard").property("visible")), 2000)
+    lambda: item("accountProgressCard") is not None and bool(item("accountProgressCard").property("visible")), 2000
+)
 card = item("accountProgressCard")
-REPORT["progress_debug"] = {"busySeen": bool(busy_seen),
-                            "cardVisible": bool(card.property("visible")) if card is not None else None}
+REPORT["progress_debug"] = {
+    "busySeen": bool(busy_seen),
+    "cardVisible": bool(card.property("visible")) if card is not None else None,
+}
 progress_label = text_of("accountProgressLabel")
 shot("account_refresh_all")
 REPORT["refresh_all_progress"] = progress_label
@@ -781,8 +822,11 @@ check("进度卡与进度文案出现", progress_seen, f"visible={progress_seen}
 # 看完了 → 放行，再等它收尾
 SYSTEM.refresh_all_gate.set()
 ok = wait_until(lambda: str(SHELL.property("statusText")) != "" and not bool(ACCOUNTS.property("busy")), 5000)
-check("批量刷新收尾（busy 归位 + 状态栏文案）", ok,
-      f"busy={ACCOUNTS.property('busy')} status={SHELL.property('statusText')}")
+check(
+    "批量刷新收尾（busy 归位 + 状态栏文案）",
+    ok,
+    f"busy={ACCOUNTS.property('busy')} status={SHELL.property('statusText')}",
+)
 SYSTEM.refresh_all_gate = None
 
 # ══ 7. 登录（M-26）════════════════════════════════════════════
@@ -796,8 +840,7 @@ shot("account_add_offline")
 submit = item("accountAddSubmit")
 invoke(dialog, "submit")
 QTest.qWait(120)
-check("空名字就地报错（旧 `account_name_required`）",
-      text_of("accountAddError") != "", text_of("accountAddError"))
+check("空名字就地报错（旧 `account_name_required`）", text_of("accountAddError") != "", text_of("accountAddError"))
 check("空名字没有建账号", "offline_login:" not in " ".join(SYSTEM.calls), str(SYSTEM.calls[-3:]))
 
 # 7.2 离线：填名字 → 真建
@@ -806,11 +849,15 @@ field.setProperty("text", "NewOffline")
 QTest.qWait(60)
 invoke(dialog, "submit")
 QTest.qWait(400)
-check("填了名字就建号", any(call.startswith("offline_login:NewOffline") for call in SYSTEM.calls),
-      str(SYSTEM.calls[-3:]))
+check(
+    "填了名字就建号", any(call.startswith("offline_login:NewOffline") for call in SYSTEM.calls), str(SYSTEM.calls[-3:])
+)
 check("新账号出现在列表里", item("accountName-OFF-NewOffline") is not None, str(row_names()))
-check("新账号自动成为当前账号（核心层行为）", SYSTEM.current_account_id == "OFF-NewOffline",
-      str(SYSTEM.current_account_id))
+check(
+    "新账号自动成为当前账号（核心层行为）",
+    SYSTEM.current_account_id == "OFF-NewOffline",
+    str(SYSTEM.current_account_id),
+)
 check("表单提交后收回", item("accountAddDialog") is None)
 
 # 7.3 外置：缺字段 → 就地报错
@@ -821,9 +868,12 @@ check("外置表单出现", dialog is not None and str(dialog.property("kind")) 
 shot("account_add_yggdrasil")
 invoke(dialog, "submit")
 QTest.qWait(120)
-check("外置缺字段就地报错（旧 `account_ygg_fields_required`）",
-      text_of("accountAddError") != "", text_of("accountAddError"))
-invoke(dialog, "cancelled")   # `cancel()` 是普通函数，QML 里只有信号能被 invokeMethod 调到
+check(
+    "外置缺字段就地报错（旧 `account_ygg_fields_required`）",
+    text_of("accountAddError") != "",
+    text_of("accountAddError"),
+)
+invoke(dialog, "cancelled")  # `cancel()` 是普通函数，QML 里只有信号能被 invokeMethod 调到
 QTest.qWait(150)
 check("取消后表单收回", item("accountAddDialog") is None)
 
@@ -836,9 +886,11 @@ check("微软表单出现（说明 + 打开浏览器登录）", dialog is not No
 shot("account_add_microsoft")
 invoke(dialog, "submit")
 QTest.qWait(120)
-check("登录期间进度卡出现并禁用添加按钮",
-      bool(item("accountProgressCard").property("visible")) and not enabled("accountAddMicrosoft"),
-      f"busy={ACCOUNTS.property('busy')}")
+check(
+    "登录期间进度卡出现并禁用添加按钮",
+    bool(item("accountProgressCard").property("visible")) and not enabled("accountAddMicrosoft"),
+    f"busy={ACCOUNTS.property('busy')}",
+)
 check("取消按钮可用（本轮新增能力）", visible("accountCancel"))
 
 #: **进度文案必须是给用户看的话，不能是 i18n 键名** —— 2026-10-06 用户验收当场报的
@@ -846,16 +898,16 @@ check("取消按钮可用（本轮新增能力）", visible("accountCancel"))
 #: 而页面把它当文案印了出来（现在键走 `message_key`、由桥翻好再给页面）。
 progress_now = text_of("accountProgressLabel")
 REPORT["login_progress_text"] = progress_now
-check("进度文案是翻译好的话、不是键名",
-      progress_now not in ("", "<missing>")
-      and not progress_now.startswith(("account_", "logging_", "settings_")),
-      progress_now)
+check(
+    "进度文案是翻译好的话、不是键名",
+    progress_now not in ("", "<missing>") and not progress_now.startswith(("account_", "logging_", "settings_")),
+    progress_now,
+)
 #: 回调那条中文稍后到达时会覆盖占位 —— 两条都必须是"给用户看的话"（见上面那条的由来）
 progress_later = wait_until(lambda: "浏览器" in text_of("accountProgressLabel"), 2000)
 progress_after = text_of("accountProgressLabel")
 REPORT["login_progress_text_after_callback"] = progress_after
-check("核心层回调来的状态串也在（原样透出）",
-      progress_later and "浏览器" in progress_after, progress_after)
+check("核心层回调来的状态串也在（原样透出）", progress_later and "浏览器" in progress_after, progress_after)
 shot("account_login_progress")
 rows_before_cancel = row_count()
 click_named("accountCancel")
@@ -890,26 +942,32 @@ QTest.qWait(120)
 dialog = item("accountAddDialog")
 invoke(dialog, "submit")
 section_root = item("accountSection")
-failed = wait_until(
-    lambda: section_root is not None and bool(section_root.property("failureTitle")), 4000)
+failed = wait_until(lambda: section_root is not None and bool(section_root.property("failureTitle")), 4000)
 failure_bar = item("accountFailureBar")
 REPORT["failure_bar"] = {
     "visible": bool(failure_bar.property("visible")) if failure_bar is not None else None,
     "text": text_of("accountFailureBar"),
 }
 shot("account_login_failed")
-check("登录失败**不再静默**：出现常驻提示条", failed and failure_bar is not None
-      and bool(failure_bar.property("visible")), json.dumps(REPORT["failure_bar"], ensure_ascii=False))
-check("提示条里带真实原因（不只是「登录失败，请重试」）",
-      "xsts" in REPORT["failure_bar"]["text"], REPORT["failure_bar"]["text"])
+check(
+    "登录失败**不再静默**：出现常驻提示条",
+    failed and failure_bar is not None and bool(failure_bar.property("visible")),
+    json.dumps(REPORT["failure_bar"], ensure_ascii=False),
+)
+check(
+    "提示条里带真实原因（不只是「登录失败，请重试」）",
+    "xsts" in REPORT["failure_bar"]["text"],
+    REPORT["failure_bar"]["text"],
+)
 check("失败后没有建账号", row_count() == rows_before_fail, f"{rows_before_fail} → {row_count()}")
 check("失败后进度卡收回", not bool(item("accountProgressCard").property("visible")))
-check("状态栏也有一条错误提示", status_level() == "error" and status_text() != "",
-      f"{status_level()} / {status_text()}")
+check(
+    "状态栏也有一条错误提示", status_level() == "error" and status_text() != "", f"{status_level()} / {status_text()}"
+)
 
 # 关掉提示条（`FmInfoBar` 的 closable）+ 复位
 if failure_bar is not None:
-    failure_bar.closed.emit()   # `closed` 是信号（不是槽）：`invokeMethod` 调不到它
+    failure_bar.closed.emit()  # `closed` 是信号（不是槽）：`invokeMethod` 调不到它
 QTest.qWait(150)
 check("提示条可关闭，关掉后不残留", not bool(item("accountFailureBar").property("visible")))
 SYSTEM.ms_login_fails = False
@@ -923,18 +981,21 @@ shot("account_export_password")
 password_dialog = item("accountExportPasswordDialog")
 invoke(password_dialog, "input", "good-password")
 QTest.qWait(60)
-check("密码框里的明文就是输入的内容（掩码只影响显示）",
-      password_dialog is not None and str(password_dialog.property("value")) == "good-password",
-      str(password_dialog.property("value")) if password_dialog else "")
+check(
+    "密码框里的明文就是输入的内容（掩码只影响显示）",
+    password_dialog is not None and str(password_dialog.property("value")) == "good-password",
+    str(password_dialog.property("value")) if password_dialog else "",
+)
 invoke(password_dialog, "submit")
 QTest.qWait(250)
 
 # ── 第 2 步：再输一遍核对（旧实现 `account_manager.py:555` 的第二个 `CTkInputDialog`）──
 confirm_dialog = item("accountExportPasswordDialog")
-check("导出第 2 步仍在同一个对话框里（提示语换成「请再次输入」）",
-      confirm_dialog is not None
-      and "再次输入" in str(confirm_dialog.property("prompt")),
-      str(confirm_dialog.property("prompt")) if confirm_dialog else "<missing>")
+check(
+    "导出第 2 步仍在同一个对话框里（提示语换成「请再次输入」）",
+    confirm_dialog is not None and "再次输入" in str(confirm_dialog.property("prompt")),
+    str(confirm_dialog.property("prompt")) if confirm_dialog else "<missing>",
+)
 shot("account_export_password_confirm")
 
 # 先故意输错：应退回第 1 步 + 显示旧文案，且**不写文件**
@@ -949,9 +1010,11 @@ REPORT["export_debug"] = {
     "dialogError": str(back_dialog.property("errorText")) if back_dialog else "",
     "fileWritten": EXPORT_PATH.is_file(),
 }
-check("两次不一致退回第 1 步并显示旧文案 `account_export_password_mismatch`",
-      back_dialog is not None and "不一致" in REPORT["export_mismatch_error"],
-      REPORT["export_mismatch_error"])
+check(
+    "两次不一致退回第 1 步并显示旧文案 `account_export_password_mismatch`",
+    back_dialog is not None and "不一致" in REPORT["export_mismatch_error"],
+    REPORT["export_mismatch_error"],
+)
 check("两次不一致时**没有**写文件", not EXPORT_PATH.is_file(), str(EXPORT_PATH))
 shot("account_export_password_mismatch")
 
@@ -965,16 +1028,18 @@ invoke(confirm_dialog, "input", "good-password")
 QTest.qWait(60)
 invoke(confirm_dialog, "submit")
 QTest.qWait(250)
-check("两次一致后进入选文件环节（对话框收回）",
-      item("accountExportPasswordDialog") is None, "对话框还开着")
+check("两次一致后进入选文件环节（对话框收回）", item("accountExportPasswordDialog") is None, "对话框还开着")
 ACCOUNTS.submitExportPath(str(EXPORT_PATH))
 QTest.qWait(250)
 check("导出真的写了文件", EXPORT_PATH.is_file(), str(EXPORT_PATH))
 check("导出用了用户设的口令", SYSTEM.exported_password == "good-password", str(SYSTEM.exported_password))
 result_dialog = item("accountExportResultDialog")
 check("导出结果对话框出现", result_dialog is not None)
-check("结果对话框带文件路径", str(result_dialog.property("exportPath")) == str(EXPORT_PATH),
-      str(result_dialog.property("exportPath")) if result_dialog else "")
+check(
+    "结果对话框带文件路径",
+    str(result_dialog.property("exportPath")) == str(EXPORT_PATH),
+    str(result_dialog.property("exportPath")) if result_dialog else "",
+)
 shot("account_export_result")
 invoke(result_dialog, "openFolderRequested")
 QTest.qWait(150)
@@ -994,13 +1059,14 @@ invoke(import_dialog, "submit")
 QTest.qWait(200)
 ACCOUNTS.submitImport(str(EXPORT_PATH))
 QTest.qWait(250)
-check("导入后账号数增加", row_count() == rows_before_import + 1,
-      f"{rows_before_import} → {row_count()}")
+check("导入后账号数增加", row_count() == rows_before_import + 1, f"{rows_before_import} → {row_count()}")
 notice = qvariant(ACCOUNTS, "lastNotice")
 REPORT["import_notice"] = notice
-check("导入成功给了提示（Toast 走旧键 `account_import_success`）",
-      "导入" in str(notice.get("message", "")) and str(notice.get("level", "")) == "success",
-      str(notice))
+check(
+    "导入成功给了提示（Toast 走旧键 `account_import_success`）",
+    "导入" in str(notice.get("message", "")) and str(notice.get("level", "")) == "success",
+    str(notice),
+)
 
 # 错密码 → 旧文案
 ACCOUNTS.requestImport()
@@ -1022,9 +1088,11 @@ SYSTEM.current_account_id = None
 ACCOUNTS.refresh()
 QTest.qWait(200)
 check("空列表显示空态", bool(item("accountEmptyState").property("visible")), "accountEmptyState")
-check("空态文案是旧键 `account_no_accounts`",
-      title_of("accountEmptyState") != "" and item("accountEmptyState") is not None,
-      title_of("accountEmptyState"))
+check(
+    "空态文案是旧键 `account_no_accounts`",
+    title_of("accountEmptyState") != "" and item("accountEmptyState") is not None,
+    title_of("accountEmptyState"),
+)
 shot("account_empty")
 
 # 主题：切 5 个预设 + 自定义强调色，页面不报错（R8 由闸门管，这里管"渲染不炸"）
@@ -1056,8 +1124,10 @@ for theme_name in ("default", "ocean", "forest", "lavender", "sunset"):
         #: **每个主题下都量一遍按钮对比度**（D-194 的判据不能在"只有 default 好看"时通过）：
         #: 面板色随主题/自定义强调色变亮变暗，文字色必须跟着翻。
         #: 这几行按钮在前面的用例里被删掉了，所以先种回两条账号再量。
-        SYSTEM.accounts[:] = [make_account("MS-A", "MainAccount", "microsoft"),
-                              make_account("OFF-B", "OfflineGuy", "offline")]
+        SYSTEM.accounts[:] = [
+            make_account("MS-A", "MainAccount", "microsoft"),
+            make_account("OFF-B", "OfflineGuy", "offline"),
+        ]
         SYSTEM.current_account_id = "MS-A"
         ACCOUNTS.refresh()
         QTest.qWait(120)
@@ -1065,17 +1135,20 @@ for theme_name in ("default", "ocean", "forest", "lavender", "sunset"):
         for probe_name in ("accountDelete-OFF-B", "accountSetCurrent-OFF-B", "accountAddMicrosoft"):
             best = best_label_contrast(probe_name)
             if best is not None:
-                theme_contrasts[theme_name][probe_name] = {
-                    "best_contrast": round(best[0], 2), "label": best[1]}
+                theme_contrasts[theme_name][probe_name] = {"best_contrast": round(best[0], 2), "label": best[1]}
     except Exception as e:  # noqa: BLE001
         theme_results[theme_name] = False
         REPORT["notes"].append(f"主题 {theme_name} 异常: {e}")
 REPORT["theme_button_contrasts"] = theme_contrasts
-check("5 个预设主题下按钮对比度都 >= 4.5:1（每主题至少量到两颗）",
-      len(theme_contrasts) == 5
-      and all(len(group) >= 2 and all(row["best_contrast"] >= 4.5 for row in group.values())
-              for group in theme_contrasts.values()),
-      json.dumps(theme_contrasts, ensure_ascii=False))
+check(
+    "5 个预设主题下按钮对比度都 >= 4.5:1（每主题至少量到两颗）",
+    len(theme_contrasts) == 5
+    and all(
+        len(group) >= 2 and all(row["best_contrast"] >= 4.5 for row in group.values())
+        for group in theme_contrasts.values()
+    ),
+    json.dumps(theme_contrasts, ensure_ascii=False),
+)
 
 #: **浅色强调色专项**：用户报的"按钮文字看不清"就出在浅底上。5 个预设 + 用户自定义强调色
 #: 都可能给出浅底（本机 `config.json` 的 `accent_color` 就是 `#abcdef`），所以这里再钉一遍
@@ -1089,15 +1162,17 @@ try:
         theme_bridge_obj.refresh()
     QTest.qWait(200)
     light_best = best_label_contrast("accountAddMicrosoft")
-    REPORT["light_accent_contrast"] = None if light_best is None else {
-        "best_contrast": round(light_best[0], 2), "label": light_best[1]}
+    REPORT["light_accent_contrast"] = (
+        None if light_best is None else {"best_contrast": round(light_best[0], 2), "label": light_best[1]}
+    )
     #: 深色主题下 `textPrimary` 是**近白**（#ffffff / #e0e0e0），所以"浅底时不再是近白"
     #: 就是"翻成深色文字"的可观测判据（近白配近白底 = 用户报的"看不清"）。
     _whiteish = ("#ffffff", "#e0e0e0", "#f0f0f0")
-    check("浅色强调色下按钮文字翻成深色（不是白字白底）",
-          light_best is not None and str(light_best[1]).lower() not in _whiteish
-          and light_best[0] >= 4.5,
-          json.dumps(REPORT["light_accent_contrast"], ensure_ascii=False))
+    check(
+        "浅色强调色下按钮文字翻成深色（不是白字白底）",
+        light_best is not None and str(light_best[1]).lower() not in _whiteish and light_best[0] >= 4.5,
+        json.dumps(REPORT["light_accent_contrast"], ensure_ascii=False),
+    )
     shot("account_light_accent")
 finally:
     COLORS["accent"] = _original_accent
@@ -1116,25 +1191,29 @@ for code in ("en_US", "zh_TW", "ja_JP", "zh_CN"):
     language_results[code] = text_of("accountTitle")
     shot(f"account_lang_{code}")
 REPORT["languages"] = language_results
-check("四语言下标题都翻出来了（不是裸键名）",
-      all(value not in ("", "account_manager_title", "<missing>") for value in language_results.values()),
-      str(language_results))
-check("四种语言下文案互不相同（真的换了）",
-      len(set(language_results.values())) == 4, str(language_results))
+check(
+    "四语言下标题都翻出来了（不是裸键名）",
+    all(value not in ("", "account_manager_title", "<missing>") for value in language_results.values()),
+    str(language_results),
+)
+check("四种语言下文案互不相同（真的换了）", len(set(language_results.values())) == 4, str(language_results))
 
 # ══ 10. 桥缺席时的错误态（结构判据）══════════════════════════
 
-check("桥已注册（Accounts 在 context 属性里）", "Accounts" in REPORT["bridges_registered"],
-      str(REPORT["bridges_registered"]))
+check(
+    "桥已注册（Accounts 在 context 属性里）",
+    "Accounts" in REPORT["bridges_registered"],
+    str(REPORT["bridges_registered"]),
+)
 
 # ─── QML 报错汇总 ─────────────────────────────────────────────
 
 messages = list(getattr(SINK, "messages", []) or [])
 REPORT["qml_messages"] = [str(m) for m in messages][:40]
 errors = [
-    str(m) for m in messages
-    if any(marker in str(m) for marker in QML_ERROR_MARKERS)
-    and not any(benign in str(m) for benign in BENIGN_MARKERS)
+    str(m)
+    for m in messages
+    if any(marker in str(m) for marker in QML_ERROR_MARKERS) and not any(benign in str(m) for benign in BENIGN_MARKERS)
 ]
 check("QML 无 TypeError / 未定义引用", not errors, json.dumps(errors[:5], ensure_ascii=False))
 

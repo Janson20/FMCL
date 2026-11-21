@@ -131,9 +131,7 @@ def _run_winget(args: List[str], timeout: int = 600) -> Tuple[int, str]:
     return proc.returncode, (proc.stdout + "\n" + proc.stderr).strip()
 
 
-def install_gaming_services(
-    notify: Optional[Callable[[str], None]] = None,
-) -> Tuple[bool, str]:
+def install_gaming_services(notify: Optional[Callable[[str], None]] = None) -> Tuple[bool, str]:
     """通过 winget（微软商店源）自动安装 Gaming Services
 
     使用商店产品 ID（9MWPM2CQNLHN）作为 winget 包 ID；
@@ -149,8 +147,10 @@ def install_gaming_services(
     code, output = _run_winget(
         [
             "install",
-            "--id", GAMING_SERVICES_WINGET_ID,
-            "--source", "msstore",
+            "--id",
+            GAMING_SERVICES_WINGET_ID,
+            "--source",
+            "msstore",
             "--accept-source-agreements",
             "--accept-package-agreements",
             "--silent",
@@ -182,7 +182,10 @@ def _has_vc_win32() -> bool:
     try:
         import winreg
 
-        for sub in (r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64", r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"):
+        for sub in (
+            r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64",
+            r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64",
+        ):
             try:
                 with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, sub) as key:
                     winreg.QueryValueEx(key, "Installed")
@@ -266,7 +269,7 @@ def is_game_input_installed() -> bool:
         return False
 
 
-MSI_OLE_MAGIC = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
+MSI_OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
 def is_valid_msi(path: Path) -> bool:
@@ -375,10 +378,7 @@ def is_xbox_signed_in() -> bool:
 
 def open_xbox_app() -> None:
     """打开 Xbox 应用引导用户登录微软账户"""
-    subprocess.Popen(
-        ["explorer.exe", f"shell:appsFolder\\{XBOX_APP_PACKAGE}!Microsoft.XboxApp"],
-        shell=False,
-    )
+    subprocess.Popen(["explorer.exe", f"shell:appsFolder\\{XBOX_APP_PACKAGE}!Microsoft.XboxApp"], shell=False)
 
 
 def is_xgameruntime_installed() -> bool:
@@ -393,12 +393,8 @@ def is_xgameruntime_installed() -> bool:
     system32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "xgameruntime.dll"
     if system32.is_file() and system32.stat().st_size > 0:
         return True
-    proc = _run_powershell(
-        "Get-AppxPackage -Name 'Microsoft.XboxGamingRuntime','Microsoft.GamingServices'", timeout=30
-    )
-    if proc.returncode == 0 and any(
-        name in proc.stdout for name in ("XboxGamingRuntime", "GamingServices")
-    ):
+    proc = _run_powershell("Get-AppxPackage -Name 'Microsoft.XboxGamingRuntime','Microsoft.GamingServices'", timeout=30)
+    if proc.returncode == 0 and any(name in proc.stdout for name in ("XboxGamingRuntime", "GamingServices")):
         return True
     return False
 
@@ -462,9 +458,7 @@ def check_environment() -> EnvReport:
 
 
 def repair_environment(
-    report: Optional[EnvReport] = None,
-    need_uwp: bool = True,
-    notify: Optional[Callable[[str], None]] = None,
+    report: Optional[EnvReport] = None, need_uwp: bool = True, notify: Optional[Callable[[str], None]] = None
 ) -> Tuple[bool, str]:
     """自动修复缺失环境（互斥执行，避免并发冲突）
 
@@ -550,10 +544,7 @@ def find_official_minecraft_dir() -> Optional[Path]:
     return None
 
 
-def ensure_official_gdk_exe(
-    version_dir: Path,
-    notify: Optional[Callable[[str], None]] = None,
-) -> Tuple[bool, str]:
+def ensure_official_gdk_exe(version_dir: Path, notify: Optional[Callable[[str], None]] = None) -> Tuple[bool, str]:
     """确保 GDK 解压目录的 Minecraft.Windows.exe 为官方构建
 
     解压版 exe 与官方构建哈希一致（mcappx 同源），此函数仅作校验兜底：
@@ -587,11 +578,7 @@ def ensure_official_gdk_exe(
         # 官方 exe 在 WindowsApps/Xbox 目录受保护，需提权复制
         import shutil
 
-        proc = _run_powershell(
-            f"Copy-Item '{official_exe}' '{game_exe}' -Force",
-            timeout=120,
-            run_as_admin=True,
-        )
+        proc = _run_powershell(f"Copy-Item '{official_exe}' '{game_exe}' -Force", timeout=120, run_as_admin=True)
         if proc.returncode == 0 and game_exe.stat().st_size == official_exe.stat().st_size:
             logger.info(f"已用官方 exe 替换: {official_exe} -> {game_exe}")
             return True, "已用官方 exe 替换"

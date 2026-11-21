@@ -38,8 +38,18 @@ _APP = _qapp()
 
 #: 02 §3.1 骨架图的一级导航顺序（12 项，顺序也冻结在 `_NAV_ORDER` 里）。
 NAV_ORDER: Tuple[str, ...] = (
-    "home", "versions", "resources", "servers", "online", "backups",
-    "music", "tools", "achievements", "agent", "bedrock", "settings",
+    "home",
+    "versions",
+    "resources",
+    "servers",
+    "online",
+    "backups",
+    "music",
+    "tools",
+    "achievements",
+    "agent",
+    "bedrock",
+    "settings",
 )
 
 
@@ -418,8 +428,7 @@ def test_bedrock_domain_is_marked_windows_only() -> None:
     assert others == [], f"只有基岩版领域是仅 Windows 的，这里多了：{others}"
 
 
-def test_bedrock_is_hidden_and_rejected_off_windows(nav: NavBridge, spy: _Spy,
-                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+def test_bedrock_is_hidden_and_rejected_off_windows(nav: NavBridge, spy: _Spy, monkeypatch: pytest.MonkeyPatch) -> None:
     """非 Windows：导航项里不出现（与旧界面一致），但深链/Agent 跳过来要**明确拒绝**。
 
     两条一起做才是完整的：只隐藏会留下"深链点出一页空白"，只拒绝会在 Linux 上
@@ -432,9 +441,7 @@ def test_bedrock_is_hidden_and_rejected_off_windows(nav: NavBridge, spy: _Spy,
 
     assert nav.resolve("bedrock")["available"] is False
     assert nav.resolve("versions")["available"] is True
-    assert [r["id"] for r in nav.routes() if not r["available"]] == [
-        "bedrock", "bedrock/detail", "bedrock/download",
-    ]
+    assert [r["id"] for r in nav.routes() if not r["available"]] == ["bedrock", "bedrock/detail", "bedrock/download"]
 
     assert nav.push("bedrock") is False
     assert nav.openDeepLink("fmcl://bedrock/download") is False
@@ -559,9 +566,7 @@ class TestLeaveGuard:
         于是那次导航在到达 `confirmLeave` 之前就被清掉 —— 用户点了「确定」却留在原地。
         """
         confirmed: List[str] = []
-        guarded.leaveConfirmed.connect(
-            lambda domain: (confirmed.append(domain), guarded.setLeaveGuard(domain, False))
-        )
+        guarded.leaveConfirmed.connect(lambda domain: (confirmed.append(domain), guarded.setLeaveGuard(domain, False)))
         guarded.setLeaveGuard("settings", True)
         guarded.push("home")
         assert guarded.confirmLeave(True) is True

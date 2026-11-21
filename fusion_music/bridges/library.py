@@ -11,8 +11,10 @@ from typing import Dict, List
 try:
     from shiboken6 import isValid as _qt_valid
 except Exception:  # pragma: no cover - 非 PySide 环境仅用于静态检查
+
     def _qt_valid(_obj):
         return True
+
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
@@ -32,6 +34,7 @@ from ..core.store import (
     sort_tracks,
 )
 from ..core.trackutil import as_track
+
 # 文件夹选择器给的 URL 与手输路径的归一在 paths 里（下载目录也用它）
 from ..paths import normalize_folder
 
@@ -167,15 +170,7 @@ class LibraryController(QObject):
             },
         ]
         for pl in self._library.playlists():
-            out.append(
-                {
-                    "id": pl.id,
-                    "name": pl.name,
-                    "count": pl.count,
-                    "system": False,
-                    "icon": "List",
-                }
-            )
+            out.append({"id": pl.id, "name": pl.name, "count": pl.count, "system": False, "icon": "List"})
         return out
 
     @Property(str, notify=selectionChanged)
@@ -293,7 +288,7 @@ class LibraryController(QObject):
     def select(self, playlist_id: str) -> None:
         playlist_id = playlist_id or ""
         if playlist_id.startswith(self.REMOTE_PREFIX):
-            self.selectRemote(playlist_id[len(self.REMOTE_PREFIX):])
+            self.selectRemote(playlist_id[len(self.REMOTE_PREFIX) :])
             return
         self._selected_id = playlist_id
         self._selected_name = ""
@@ -338,7 +333,7 @@ class LibraryController(QObject):
         self._remote_cache.clear()
         # 当前正在看的远程歌单被删 / 退出登录：回到空选择，避免停在幽灵列表上
         if self.selectedIsRemote:
-            remote_id = self._selected_id[len(self.REMOTE_PREFIX):]
+            remote_id = self._selected_id[len(self.REMOTE_PREFIX) :]
             if not any(x["id"] == remote_id for x in self._remote):
                 self._selected_id = ""
                 self._selected_name = ""
@@ -383,9 +378,7 @@ class LibraryController(QObject):
         self._remote_loading = True
         self.tracksChanged.emit()
         self.remoteChanged.emit()
-        threading.Thread(
-            target=self._remote_worker, args=(playlist_id,), daemon=True, name="wy-playlist"
-        ).start()
+        threading.Thread(target=self._remote_worker, args=(playlist_id,), daemon=True, name="wy-playlist").start()
 
     def _apply_remote_page(self, page: int) -> None:
         total = self._tracks_model.length()
@@ -426,7 +419,7 @@ class LibraryController(QObject):
             sort_tracks(tracks, target)
             self._remote_sort_mode = target
             self._tracks_model.set_tracks(tracks)
-            cache_key = self._selected_id[len(self.REMOTE_PREFIX):]
+            cache_key = self._selected_id[len(self.REMOTE_PREFIX) :]
             self._remote_cache[cache_key] = list(tracks)
             self._apply_remote_page(1)
             self.tracksChanged.emit()
@@ -786,9 +779,7 @@ class LibraryController(QObject):
         self._scan_phase = localmatch.PHASE_SCAN
         self.scanningChanged.emit()
         exts = self._config.get("local.extensions", None)
-        threading.Thread(
-            target=self._scan_worker, args=(folders, exts), daemon=True, name="scan-local"
-        ).start()
+        threading.Thread(target=self._scan_worker, args=(folders, exts), daemon=True, name="scan-local").start()
 
     def _scan_worker(self, folders: List[str], exts) -> None:
         try:
@@ -838,9 +829,7 @@ class LibraryController(QObject):
             return
 
         done = 0
-        with concurrent.futures.ThreadPoolExecutor(
-            max_workers=localmatch.MATCH_WORKERS
-        ) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=localmatch.MATCH_WORKERS) as pool:
             futures = [pool.submit(_match_one, netease, track) for track in todo]
             for _future in concurrent.futures.as_completed(futures):
                 done += 1
@@ -876,9 +865,7 @@ class LibraryController(QObject):
         self._on_library_event("local")
         matched = localmatch.matched_count(tracks)
         if matched:
-            self.message.emit(
-                f"扫描完成，共 {len(tracks)} 首本地歌曲，{matched} 首匹配到封面与歌词"
-            )
+            self.message.emit(f"扫描完成，共 {len(tracks)} 首本地歌曲，{matched} 首匹配到封面与歌词")
         else:
             self.message.emit(f"扫描完成，共 {len(tracks)} 首本地歌曲")
 

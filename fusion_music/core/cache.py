@@ -22,12 +22,12 @@ from ..units import human_size
 logger = logging.getLogger(__name__)
 
 DEFAULT_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
 _session_lock = threading.Lock()
 _session: Optional[requests.Session] = None
+
 
 def session() -> requests.Session:
     global _session
@@ -38,19 +38,24 @@ def session() -> requests.Session:
             _session = s
         return _session
 
+
 def key_for(url: str) -> str:
     return hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
 
-def _download(url: str, dest: Path, headers: Optional[Dict[str, str]] = None,
-              cookies: Optional[Dict[str, str]] = None, timeout: int = 30) -> bool:
+
+def _download(
+    url: str,
+    dest: Path,
+    headers: Optional[Dict[str, str]] = None,
+    cookies: Optional[Dict[str, str]] = None,
+    timeout: int = 30,
+) -> bool:
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=str(dest.parent), suffix=".part")
         os.close(fd)
         tmp_path = Path(tmp)
-        with session().get(
-            url, headers=headers or {}, cookies=cookies or {}, timeout=timeout, stream=True
-        ) as resp:
+        with session().get(url, headers=headers or {}, cookies=cookies or {}, timeout=timeout, stream=True) as resp:
             resp.raise_for_status()
             size = 0
             with open(tmp_path, "wb") as f:
@@ -71,6 +76,7 @@ def _download(url: str, dest: Path, headers: Optional[Dict[str, str]] = None,
             pass
         return False
 
+
 def fetch_cached(
     url: str,
     subdir: str,
@@ -85,11 +91,7 @@ def fetch_cached(
         return url
     if not suffix:
         suffix = Path(url.split("?")[0]).suffix or ".bin"
-    base = {
-        "cover": paths.cover_cache_dir,
-        "lyric": paths.lyric_cache_dir,
-        "media": paths.media_cache_dir,
-    }.get(subdir)
+    base = {"cover": paths.cover_cache_dir, "lyric": paths.lyric_cache_dir, "media": paths.media_cache_dir}.get(subdir)
     if base is None:
         base = paths.cache_dir() / subdir
     dest = base() / f"{key_for(url)}{suffix}"
@@ -98,6 +100,7 @@ def fetch_cached(
     if _download(url, dest, headers, cookies):
         return str(dest)
     return None
+
 
 def cached_cover(url: str) -> Optional[str]:
     """封面缓存；返回 ``file://`` URL 供 QML Image 直接使用。"""
@@ -108,6 +111,7 @@ def cached_cover(url: str) -> Optional[str]:
 
     return QUrl.fromLocalFile(p).toString()
 
+
 #: 内嵌封面的 MIME 白名单（只认 QML 直接画得出来的那几种）
 _COVER_SUFFIX = {
     "image/jpeg": ".jpg",
@@ -117,6 +121,7 @@ _COVER_SUFFIX = {
     "image/bmp": ".bmp",
     "image/gif": ".gif",
 }
+
 
 def store_cover_bytes(key_source: str, data: bytes, mime: str = "") -> Optional[str]:
     """把**从本地文件标签里读出来的封面**写进封面缓存，返回 ``file://`` URL。
@@ -143,8 +148,10 @@ def store_cover_bytes(key_source: str, data: bytes, mime: str = "") -> Optional[
 
     return QUrl.fromLocalFile(str(dest)).toString()
 
+
 def cached_lyric(url: str) -> Optional[str]:
     return fetch_cached(url, "lyric", suffix=".lrc")
+
 
 def media_identity(source: str, songmid: str, quality: str = "") -> str:
     """音频缓存的**稳定身份**：``source:songmid:quality``。
@@ -163,8 +170,8 @@ def media_identity(source: str, songmid: str, quality: str = "") -> str:
         return ""
     return f"{source}:{songmid}:{str(quality or '').strip() or 'auto'}"
 
-def cached_media(url: str, suffix: str = "", headers=None, cookies=None,
-                 identity: str = "") -> Optional[str]:
+
+def cached_media(url: str, suffix: str = "", headers=None, cookies=None, identity: str = "") -> Optional[str]:
     """下载并缓存音频文件，返回本地路径。
 
     ``identity`` 见 :func:`media_identity`：传了它，同一首歌（同一档音质）无论
@@ -194,9 +201,11 @@ def cached_media(url: str, suffix: str = "", headers=None, cookies=None,
         return str(dest)
     return None
 
+
 # ──────────────────────────────────────────────────────────────
 # 配额清理
 # ──────────────────────────────────────────────────────────────
+
 
 def _content_digest(path: Path, chunk: int = 1 << 20) -> Optional[str]:
     """文件内容的 SHA-1（分块读，几 GB 的大文件也不会把内存吃掉）。"""
@@ -213,12 +222,14 @@ def _content_digest(path: Path, chunk: int = 1 << 20) -> Optional[str]:
         return None
     return digest.hexdigest()
 
+
 def _last_used(path: Path) -> float:
     try:
         st = path.stat()
         return max(st.st_atime, st.st_mtime)
     except OSError:
         return 0.0
+
 
 def dedupe_media() -> Tuple[int, int]:
     """删掉媒体缓存里**内容完全相同**的重复文件，返回 ``(删除数, 释放字节数)``。
@@ -267,6 +278,7 @@ def dedupe_media() -> Tuple[int, int]:
         logger.info("媒体缓存去重：删除 %d 个重复文件，释放 %s", removed, human_size(freed))
     return (removed, freed)
 
+
 def directory_size(path: Path) -> int:
     total = 0
     if not path.exists():
@@ -279,13 +291,12 @@ def directory_size(path: Path) -> int:
             pass
     return total
 
+
 def trim_cache(limit_mb: int, subdir: str = "media") -> int:
     """按 LRU 淘汰，返回删除的文件数。"""
-    base = {
-        "cover": paths.cover_cache_dir,
-        "lyric": paths.lyric_cache_dir,
-        "media": paths.media_cache_dir,
-    }.get(subdir, lambda: paths.cache_dir() / subdir)()
+    base = {"cover": paths.cover_cache_dir, "lyric": paths.lyric_cache_dir, "media": paths.media_cache_dir}.get(
+        subdir, lambda: paths.cache_dir() / subdir
+    )()
     if not base.exists():
         return 0
     limit = max(0, int(limit_mb)) * 1024 * 1024
@@ -315,11 +326,13 @@ def trim_cache(limit_mb: int, subdir: str = "media") -> int:
         logger.info("已清理 %s 缓存 %d 个文件", subdir, removed)
     return removed
 
+
 def clear_cache(subdir: Optional[str] = None) -> None:
     base = paths.cache_dir() if subdir is None else paths.cache_dir() / subdir
     if base.exists():
         shutil.rmtree(base, ignore_errors=True)
     paths.ensure_dirs()
+
 
 def cache_stats() -> Dict[str, int]:
     return {
@@ -327,6 +340,7 @@ def cache_stats() -> Dict[str, int]:
         "lyric": directory_size(paths.lyric_cache_dir()),
         "media": directory_size(paths.media_cache_dir()),
     }
+
 
 def touch(path: str) -> None:
     """刷新访问时间，避免刚用过的缓存被 LRU 淘汰。"""

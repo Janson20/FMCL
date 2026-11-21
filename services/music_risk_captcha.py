@@ -83,11 +83,7 @@ def build_captcha_page(gt: str, challenge: str, callback_token: str, port: int) 
     """生成验证页 HTML（含 geetest 初始化与回调上报）"""
     callback_url = f"http://127.0.0.1:{port}/callback"
     return _PAGE_TEMPLATE.format(
-        gtjs=GEETEST_JS_URL,
-        gt=gt,
-        challenge=challenge,
-        callback_url=callback_url,
-        callback_token=callback_token,
+        gtjs=GEETEST_JS_URL, gt=gt, challenge=challenge, callback_url=callback_url, callback_token=callback_token
     )
 
 

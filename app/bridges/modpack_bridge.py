@@ -321,7 +321,9 @@ class ModpackBridge(QObject):
             #: 普通搜索：后端已经按 offset/limit 给了这一页，不能再切一次。
             return [self._decorate_hit(hit) for hit in self._search["hits"]]
         page = int(self._search["page"] or 1)
-        return [self._decorate_hit(hit) for hit in page_slice(self._search["ai_hits"], (page - 1) * PAGE_SIZE, PAGE_SIZE)]
+        return [
+            self._decorate_hit(hit) for hit in page_slice(self._search["ai_hits"], (page - 1) * PAGE_SIZE, PAGE_SIZE)
+        ]
 
     @Property(int, notify=searchChanged)
     def page(self) -> int:
@@ -412,7 +414,6 @@ class ModpackBridge(QObject):
     def _visible_hits(self) -> List[Dict[str, Any]]:
         cached = self._search["ai_hits"]
         return list(cached) if cached is not None else list(self._search["hits"])
-
 
     # ─── 浏览器：结果 / 版本视图 ─────────────────────────────
 
@@ -760,7 +761,6 @@ class ModpackBridge(QObject):
     def installTarget(self) -> str:  # noqa: N802
         return self._install_target
 
-
     # ─── 安装：命名步骤 ─────────────────────────────────────
 
     def _reset_naming(self) -> None:
@@ -935,7 +935,6 @@ class ModpackBridge(QObject):
         self._server_filter.pop(self._mode, None)
         self.installChanged.emit()
 
-
     # ─── 内部：文件 / 元数据 ────────────────────────────────
 
     def _select_path(self, path: str) -> None:
@@ -983,7 +982,14 @@ class ModpackBridge(QObject):
                 self.installChanged.emit()
             return
         result = payload.get("result") or {}
-        state.update({"state": STATE_READY, "error": "", "raw": dict(result.get("raw") or {}), "info": dict(result.get("info") or {})})
+        state.update(
+            {
+                "state": STATE_READY,
+                "error": "",
+                "raw": dict(result.get("raw") or {}),
+                "info": dict(result.get("info") or {}),
+            }
+        )
         self._selected[mode] = []
         if mode == self._mode:
             self.fileChanged.emit()
@@ -1020,9 +1026,7 @@ class ModpackBridge(QObject):
             return self._service.search_modpacks(query, (page - 1) * PAGE_SIZE, PAGE_SIZE)
 
         self._submit(
-            work,
-            {"kind": "search", "seq": seq, "ai": bool(ai), "query": query, "page": page},
-            name=TASK_SEARCH,
+            work, {"kind": "search", "seq": seq, "ai": bool(ai), "query": query, "page": page}, name=TASK_SEARCH
         )
 
     def _apply_search(self, payload: Dict[str, Any]) -> None:
@@ -1031,7 +1035,9 @@ class ModpackBridge(QObject):
             return
         state["ai"] = False
         if payload.get("error"):
-            state.update({"state": STATE_ERROR, "error": str(payload["error"]), "hits": [], "ai_hits": None, "total": 0})
+            state.update(
+                {"state": STATE_ERROR, "error": str(payload["error"]), "hits": [], "ai_hits": None, "total": 0}
+            )
             self._set_status_key("mod_browser_search_failed_status", {"error": str(payload["error"])})
             self.searchChanged.emit()
             return
@@ -1047,11 +1053,7 @@ class ModpackBridge(QObject):
             keywords = []
             state.update({"hits": hits, "ai_hits": None, "page": int(payload.get("page") or 1)})
         state.update(
-            {
-                "total": total,
-                "keywords": keywords,
-                "state": STATE_EMPTY if not self._visible_hits() else STATE_READY,
-            }
+            {"total": total, "keywords": keywords, "state": STATE_EMPTY if not self._visible_hits() else STATE_READY}
         )
         if bool(payload.get("ai")):
             kw_text = ", ".join(keywords) or str(payload.get("query") or "")
@@ -1233,7 +1235,6 @@ class ModpackBridge(QObject):
         )
         self.installChanged.emit()
 
-
     # ─── 内部：任务提交 / 投递 ──────────────────────────────
 
     def _submit(self, work: Any, payload: Dict[str, Any], *, name: str) -> Any:
@@ -1378,4 +1379,3 @@ def install(engine: Any, name: str = QML_NAME) -> Any:
 
 
 __all__ = ["ModpackBridge", "QML_NAME", "install"]
-

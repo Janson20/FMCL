@@ -39,11 +39,7 @@ from typing import Any, Dict, List, Optional
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
-from services.game_service import (
-    STATE_LAUNCHING,
-    STATE_RUNNING,
-    STATE_WAITING,
-)
+from services.game_service import STATE_LAUNCHING, STATE_RUNNING, STATE_WAITING
 from services.i18n_service import _
 
 logger = logging.getLogger("app.bridges.home_bridge")
@@ -648,9 +644,7 @@ class HomeBridge(QObject):
         text = self._status_text(key, params)
         self.statusMessage.emit(text, level)
 
-    def on_launch_result(
-        self, version_id: str, target_version: Optional[str], success: bool, error: str
-    ) -> None:
+    def on_launch_result(self, version_id: str, target_version: Optional[str], success: bool, error: str) -> None:
         if success:
             self._recent_version = str(target_version or version_id)
             self.recentVersionChanged.emit()
@@ -689,9 +683,7 @@ class HomeBridge(QObject):
             self._crash_share_running = False
             self._crash_analysis_running = False
             info = self._describe_crash(files, code)
-            has_artifact = bool(
-                files.get("crash_report") or files.get("jvm_crash_log")
-            )
+            has_artifact = bool(files.get("crash_report") or files.get("jvm_crash_log"))
             if code == 0 and has_artifact:
                 # 退出码 0 但有本次新生成的崩溃报告：不能对用户说“正常退出”。
                 message = _("game_crashed_report")

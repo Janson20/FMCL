@@ -383,9 +383,7 @@ def missing_qml_requirements(root: Path) -> List[str]:
     reasons = [reason for path, reason in checks if not path.is_file()]
     plugin_dir = root / "third_party" / "_install" / "qml" / "FluentUI"
     if not any((plugin_dir / name).is_file() for name in FLUENTUI_PLUGIN_FILENAMES):
-        reasons.append(
-            "missing compiled FluentUI plugin binary in third_party/_install/qml/FluentUI"
-        )
+        reasons.append("missing compiled FluentUI plugin binary in third_party/_install/qml/FluentUI")
     return reasons
 
 

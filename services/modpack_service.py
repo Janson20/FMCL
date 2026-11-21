@@ -36,12 +36,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from logzero import logger
 
 from services.base import Service
-from services.browse_common import (
-    AI_HITS_PER_KEYWORD,
-    MODPACK_VERSION_PAGE_SIZE,
-    SearchOutcome,
-    split_result,
-)
+from services.browse_common import AI_HITS_PER_KEYWORD, MODPACK_VERSION_PAGE_SIZE, SearchOutcome, split_result
 
 #: 整合包的两个安装去向（旧实现是两个独立窗口：客户端安装 / 服务器安装）。
 TARGET_CLIENT = "client"
@@ -166,9 +161,7 @@ def build_sorted_version_list(versions: List[Dict[str, Any]], unknown_version_la
 
 
 def download_modpack_version(
-    project_id: str,
-    version_data: Dict[str, Any],
-    status_callback: Optional[Callable[[str], None]] = None,
+    project_id: str, version_data: Dict[str, Any], status_callback: Optional[Callable[[str], None]] = None
 ) -> Tuple[bool, Any]:
     """下载一个整合包版本 → ``(success, result)``（原 ``ModpackBrowserWindow._download_version`` 的调用，逐字）。
 
@@ -417,14 +410,7 @@ def launcher_callbacks(launcher: Any) -> Dict[str, Any]:
 INVALID_INSTANCE_CHARS = '<>:"/\\|?*'
 
 #: Windows 保留设备名（不区分大小写，带扩展名也算）。
-_WINDOWS_RESERVED = {
-    "con",
-    "prn",
-    "aux",
-    "nul",
-    *(f"com{i}" for i in range(1, 10)),
-    *(f"lpt{i}" for i in range(1, 10)),
-}
+_WINDOWS_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 
 
 def default_instance_name(pack_name: str) -> str:
@@ -517,9 +503,7 @@ def describe_pack_info(info: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         components = [{"name": name, "selectable": True} for name in optional_files]
     elif pack_format in ("multimc", "mcbbs", "hmcl", "compress", "launcher_pack"):
         components = [
-            {"name": _component_name(comp), "selectable": False}
-            for comp in raw_components
-            if _component_name(comp)
+            {"name": _component_name(comp), "selectable": False} for comp in raw_components if _component_name(comp)
         ]
 
     try:
@@ -606,17 +590,13 @@ class ModpackService(Service):
         return fetch_modpack_versions(project_id)
 
     @staticmethod
-    def build_sorted_version_list(
-        versions: List[Dict[str, Any]], unknown_version_label: str
-    ) -> List[Dict[str, Any]]:
+    def build_sorted_version_list(versions: List[Dict[str, Any]], unknown_version_label: str) -> List[Dict[str, Any]]:
         """按 MC 版本分组 + 组内倒序 + 插分组头（原 ``_build_sorted_version_list``）。"""
         return build_sorted_version_list(versions, unknown_version_label)
 
     @staticmethod
     def download_modpack_version(
-        project_id: str,
-        version_data: Dict[str, Any],
-        status_callback: Optional[Callable[[str], None]] = None,
+        project_id: str, version_data: Dict[str, Any], status_callback: Optional[Callable[[str], None]] = None
     ) -> Tuple[bool, Any]:
         """下载整合包版本（原 ``_download_version`` 的调用）。"""
         return download_modpack_version(project_id, version_data, status_callback)
@@ -685,9 +665,7 @@ class ModpackService(Service):
         mods_filter_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> Tuple[bool, Any]:
         """服务端安装入口（原服务端 ``_do_install`` 的调用与结果判定）。"""
-        return call_server_install_entry(
-            callbacks, mrpack_path, optional_files, server_name, mods_filter_callback
-        )
+        return call_server_install_entry(callbacks, mrpack_path, optional_files, server_name, mods_filter_callback)
 
     @staticmethod
     def progress_percent(progress_data: Optional[Dict[str, Any]]) -> float:

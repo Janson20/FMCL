@@ -25,10 +25,12 @@ from ..sources import netease
 
 logger = logging.getLogger(__name__)
 
+
 class _Emitter(QObject):
     """把工作线程的结果投递回主线程。"""
 
     loaded = Signal(int, str, object)
+
 
 class SongWikiController(QObject):
     """「百科」标签页的数据与加载状态。"""
@@ -44,9 +46,9 @@ class SongWikiController(QObject):
         self._rows: List[Dict[str, str]] = []
         self._loading = False
         self._active = False
-        self._uid = ""          # 手上这份百科属于哪首曲目
-        self._target_uid = ""   # 当前曲目（数据该属于谁）
-        self._pending = ""      # 正在取的曲目
+        self._uid = ""  # 手上这份百科属于哪首曲目
+        self._target_uid = ""  # 当前曲目（数据该属于谁）
+        self._pending = ""  # 正在取的曲目
         self._seq = 0
 
     # ── 属性 ────────────────────────────────────────────────
@@ -137,9 +139,7 @@ class SongWikiController(QObject):
         self._pending = uid
         self._loading = True
         self.changed.emit()
-        threading.Thread(
-            target=self._worker, args=(seq, uid, fields), daemon=True, name="song-wiki"
-        ).start()
+        threading.Thread(target=self._worker, args=(seq, uid, fields), daemon=True, name="song-wiki").start()
 
     def _worker(self, seq: int, uid: str, fields: Dict) -> None:
         try:

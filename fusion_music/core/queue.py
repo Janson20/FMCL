@@ -17,10 +17,10 @@ from .models import Track
 
 
 class PlayMode(IntEnum):
-    ORDER = 0        # 顺序播放：播到末尾即停
-    LOOP_LIST = 1    # 列表循环（默认）
+    ORDER = 0  # 顺序播放：播到末尾即停
+    LOOP_LIST = 1  # 列表循环（默认）
     LOOP_SINGLE = 2  # 单曲循环
-    SHUFFLE = 3      # 随机播放（洗牌，不重复）
+    SHUFFLE = 3  # 随机播放（洗牌，不重复）
 
 
 PLAY_MODE_NAMES = {

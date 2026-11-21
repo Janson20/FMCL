@@ -48,12 +48,7 @@ def request_device_code() -> Dict:
     """请求设备代码，返回 {device_code, user_code, verification_uri, interval, expires_in}"""
     try:
         data = _post_form(
-            MSA_CONNECT_URL,
-            {
-                "client_id": MSA_CLIENT_ID,
-                "scope": MSA_SCOPE,
-                "response_type": "device_code",
-            },
+            MSA_CONNECT_URL, {"client_id": MSA_CLIENT_ID, "scope": MSA_SCOPE, "response_type": "device_code"}
         )
     except requests.RequestException as e:
         raise MsaAuthError(f"请求设备代码失败: {e}") from e
@@ -73,12 +68,7 @@ def poll_device_code(
     while time.time() < deadline:
         try:
             data = _post_form(
-                MSA_TOKEN_URL,
-                {
-                    "client_id": MSA_CLIENT_ID,
-                    "grant_type": "device_code",
-                    "device_code": device_code,
-                },
+                MSA_TOKEN_URL, {"client_id": MSA_CLIENT_ID, "grant_type": "device_code", "device_code": device_code}
             )
         except requests.RequestException as e:
             if status_cb:
@@ -104,9 +94,7 @@ def poll_device_code(
 
 
 def login_with_device_code(
-    status_cb: Optional[Callable[[str], None]] = None,
-    open_browser: bool = True,
-    cache: bool = True,
+    status_cb: Optional[Callable[[str], None]] = None, open_browser: bool = True, cache: bool = True
 ) -> Dict:
     """完整设备代码登录流程：请求代码 → 打开浏览器 → 轮询
 
@@ -132,9 +120,7 @@ def login_with_device_code(
         except Exception as e:
             logger.warning(f"打开浏览器失败: {e}")
     result = poll_device_code(
-        device["device_code"],
-        interval=int(device.get("interval", POLL_INTERVAL)),
-        status_cb=status_cb,
+        device["device_code"], interval=int(device.get("interval", POLL_INTERVAL)), status_cb=status_cb
     )
     if cache:
         save_credentials(result.get("access_token", ""), result.get("refresh_token", ""))

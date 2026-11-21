@@ -180,7 +180,7 @@ def page_slice(rows: Sequence[Dict[str, Any]], page: int, size: int = PAGE_SIZE)
         wanted = 1
     current = max(1, min(page_count, wanted))
     start = (current - 1) * size
-    return {"rows": items[start:start + size], "page": current, "pageCount": page_count, "total": total}
+    return {"rows": items[start : start + size], "page": current, "pageCount": page_count, "total": total}
 
 
 def is_release_version(version: str) -> bool:
@@ -317,9 +317,7 @@ class InstallService(Service):
             self._loading = True
         self._emit_status("loading_available", "loading", {})
         return self.tasks.submit(
-            self._load_sync,
-            name="install.available",
-            on_error=lambda e: self._load_done([], str(e)),
+            self._load_sync, name="install.available", on_error=lambda e: self._load_done([], str(e))
         )
 
     def _load_sync(self) -> List[Dict[str, Any]]:
@@ -353,9 +351,7 @@ class InstallService(Service):
         if message:
             self._emit_status("version_available_failed", "warning", {"error": message})
         else:
-            self._emit_status(
-                "version_available_loaded", "success", {"release": counts[0], "snapshot": counts[1]}
-            )
+            self._emit_status("version_available_loaded", "success", {"release": counts[0], "snapshot": counts[1]})
         self._emit("on_available", payload, message)
 
     def page_of(self, tab: str, page: int) -> Dict[str, Any]:
@@ -418,9 +414,7 @@ class InstallService(Service):
         self._compat_done(loader, version, state, source, supported)
         return {"loader": loader, "version": version, "state": state, "source": source}
 
-    def _compat_done(
-        self, loader: str, version: str, state: str, source: str, supported: Optional[bool]
-    ) -> None:
+    def _compat_done(self, loader: str, version: str, state: str, source: str, supported: Optional[bool]) -> None:
         self._emit("on_compat", loader, version, state, source, supported)
 
     # ─── 安装任务（B-11；工作者由 `InstallBridge` 注册到 `Tasks` 桥）──

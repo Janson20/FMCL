@@ -95,8 +95,14 @@ class FakeAccount:
     name = "account"
 
     def __init__(self) -> None:
-        self.summary = {"has_account": True, "id": "1", "name": "Alex", "type": "offline",
-                        "type_key": "account_type_offline", "uuid": "u-1"}
+        self.summary = {
+            "has_account": True,
+            "id": "1",
+            "name": "Alex",
+            "type": "offline",
+            "type_key": "account_type_offline",
+            "uuid": "u-1",
+        }
         self.skin = "C:/skins/a.png"
         self.select_result: Any = (True, "skin_installed", {"filename": "a.png"})
         self.removed = 0
@@ -141,11 +147,7 @@ class FakeContext:
 
 
 def make(services: Optional[Dict[str, Any]] = None) -> tuple[HomeBridge, Dict[str, Any]]:
-    parts: Dict[str, Any] = {
-        "game": FakeGame(),
-        "account": FakeAccount(),
-        "achievement": FakeAchievement(),
-    }
+    parts: Dict[str, Any] = {"game": FakeGame(), "account": FakeAccount(), "achievement": FakeAchievement()}
     if services is not None:
         parts.update(services)
     bridge = HomeBridge()
@@ -176,9 +178,7 @@ class TestGameStateMapping:
             (STATE_CRASHED, True, False, False),
         ],
     )
-    def test_button_availability_per_state(
-        self, state: str, can_launch: bool, can_kill: bool, starting: bool
-    ) -> None:
+    def test_button_availability_per_state(self, state: str, can_launch: bool, can_kill: bool, starting: bool) -> None:
         bridge, parts = make()
         parts["game"].last_launched_version = "1.20.4"
         bridge.refresh()  # 最近版本是服务里的值，刷新后才进桥

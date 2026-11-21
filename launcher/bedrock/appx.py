@@ -16,9 +16,7 @@ from typing import Callable, Optional
 
 from logzero import logger
 
-SCCD_BASE64 = (
-    "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPEN1c3RvbUNhcGFiaWxpdHlEZXNjcmlwdG9yIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL2FwcHgvMjAxOC9zY2NkIiB4bWxuczpzPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL2FwcHgvMjAxOC9zY2NkIj4KICA8Q3VzdG9tQ2FwYWJpbGl0aWVzPgogICAgPEN1c3RvbUNhcGFiaWxpdHkgTmFtZT0iTWljcm9zb2Z0LmNvcmVBcHBBY3RpdmF0aW9uXzh3ZWt5YjNkOGJid2UiPjwvQ3VzdG9tQ2FwYWJpbGl0eT4KICA8L0N1c3RvbUNhcGFiaWxpdGllcz4KICA8QXV0aG9yaXplZEVudGl0aWVzIEFsbG93QW55PSJ0cnVlIi8+CiAgPENhdGFsb2c+RkZGRjwvQ2F0YWxvZz4KPC9DdXN0b21DYXBhYmlsaXR5RGVzY3JpcHRvcj4="
-)
+SCCD_BASE64 = "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPEN1c3RvbUNhcGFiaWxpdHlEZXNjcmlwdG9yIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL2FwcHgvMjAxOC9zY2NkIiB4bWxuczpzPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL2FwcHgvMjAxOC9zY2NkIj4KICA8Q3VzdG9tQ2FwYWJpbGl0aWVzPgogICAgPEN1c3RvbUNhcGFiaWxpdHkgTmFtZT0iTWljcm9zb2Z0LmNvcmVBcHBBY3RpdmF0aW9uXzh3ZWt5YjNkOGJid2UiPjwvQ3VzdG9tQ2FwYWJpbGl0eT4KICA8L0N1c3RvbUNhcGFiaWxpdGllcz4KICA8QXV0aG9yaXplZEVudGl0aWVzIEFsbG93QW55PSJ0cnVlIi8+CiAgPENhdGFsb2c+RkZGRjwvQ2F0YWxvZz4KPC9DdXN0b21DYXBhYmlsaXR5RGVzY3JpcHRvcj4="
 
 # 清单中需要追加的扩展（对齐 ManifestEditor：loopback 规则 + 文件类型关联）
 MANIFEST_EXTENSIONS = """
@@ -112,13 +110,19 @@ def edit_manifest(version_dir: Path, game_name: str) -> None:
         parts = [int(v) for v in version_match.groups()]
         parts[3] += 1
         new_version = ".".join(str(v) for v in parts)
-        text = re.sub(
-            r'Version="(\d+)\.(\d+)\.(\d+)\.(\d+)"', f'Version="{new_version}"', text, count=1
-        )
+        text = re.sub(r'Version="(\d+)\.(\d+)\.(\d+)\.(\d+)"', f'Version="{new_version}"', text, count=1)
 
     # 2. 扩展块整体替换（移除原扩展，写入新扩展）
-    text = re.sub(r"<Extensions\b[^>]*>.*?</Extensions>", " <Extensions>\r\n" + MANIFEST_EXTENSIONS + "\r\n      </Extensions>", text, count=1, flags=re.S)
-    text = re.sub(r"<Extensions\s*/>", " <Extensions>\r\n" + MANIFEST_EXTENSIONS + "\r\n      </Extensions>", text, count=1)
+    text = re.sub(
+        r"<Extensions\b[^>]*>.*?</Extensions>",
+        " <Extensions>\r\n" + MANIFEST_EXTENSIONS + "\r\n      </Extensions>",
+        text,
+        count=1,
+        flags=re.S,
+    )
+    text = re.sub(
+        r"<Extensions\s*/>", " <Extensions>\r\n" + MANIFEST_EXTENSIONS + "\r\n      </Extensions>", text, count=1
+    )
 
     # 3. 能力修改：移除 rescap Capability / uap4 CustomCapability / DeviceCapability，
     #    追加 runFullTrust 与 coreAppActivation
@@ -141,30 +145,34 @@ def edit_manifest(version_dir: Path, game_name: str) -> None:
 
     # 4. 命名空间声明（IgnorableNamespaces + xmlns:rescap/uap4/uap10/desktop4）
     if "xmlns:rescap" not in text:
-        text = re.sub(r"(<Package[^>]*?)(\s*>)", r'\1 xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" xmlns:uap4="http://schemas.microsoft.com/appx/manifest/uap/windows10/4" xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10" xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"\2', text, count=1)
-    if "IgnorableNamespaces" not in text:
         text = re.sub(
-            r'(<Package[^>]*?)(\s*>)',
-            r'\1 IgnorableNamespaces="uap uap4 uap10 rescap desktop4"\2',
+            r"(<Package[^>]*?)(\s*>)",
+            r'\1 xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" xmlns:uap4="http://schemas.microsoft.com/appx/manifest/uap/windows10/4" xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10" xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"\2',
             text,
             count=1,
+        )
+    if "IgnorableNamespaces" not in text:
+        text = re.sub(
+            r"(<Package[^>]*?)(\s*>)", r'\1 IgnorableNamespaces="uap uap4 uap10 rescap desktop4"\2', text, count=1
         )
 
     # 5. TrustLevel=mediumIL + SupportsMultipleInstances + AppListEntry=none
-    text = re.sub(r'<Application\b', '<Application uap10:TrustLevel="mediumIL" desktop4:SupportsMultipleInstances="true"', text, count=1)
+    text = re.sub(
+        r"<Application\b",
+        '<Application uap10:TrustLevel="mediumIL" desktop4:SupportsMultipleInstances="true"',
+        text,
+        count=1,
+    )
     if re.search(r'AppListEntry="[^"]*"', text):
         text = re.sub(r'AppListEntry="[^"]*"', 'AppListEntry="none"', text, count=1)
     else:
-        text = re.sub(
-            r'(<uap:VisualElements\b[^>]*?)(\s*/?>)',
-            r'\1 AppListEntry="none"\2',
-            text,
-            count=1,
-        )
+        text = re.sub(r"(<uap:VisualElements\b[^>]*?)(\s*/?>)", r'\1 AppListEntry="none"\2', text, count=1)
 
     # 6. DisplayName 改为版本名
     if re.search(r'(<uap:VisualElements[^>]*?DisplayName=")[^"]*"', text):
-        text = re.sub(r'(<uap:VisualElements[^>]*?DisplayName=")[^"]*"', rf'\g<1>{_xml_escape(game_name)}"', text, count=1)
+        text = re.sub(
+            r'(<uap:VisualElements[^>]*?DisplayName=")[^"]*"', rf'\g<1>{_xml_escape(game_name)}"', text, count=1
+        )
 
     manifest_path.write_text(text, encoding="utf-8")
 
@@ -184,10 +192,7 @@ def register_appx(version_dir: Path, timeout: int = 180) -> None:
     manifest = version_dir / "AppxManifest.xml"
     if not manifest.exists():
         raise AppxError("版本目录中缺少 AppxManifest.xml")
-    cmd = (
-        "Add-AppxPackage -Register "
-        f"'{str(manifest)}' -ForceApplicationShutdown -ForceUpdateFromAnyVersion"
-    )
+    cmd = "Add-AppxPackage -Register " f"'{str(manifest)}' -ForceApplicationShutdown -ForceUpdateFromAnyVersion"
     logger.info(f"注册 AppX: {manifest}")
     try:
         proc = subprocess.run(

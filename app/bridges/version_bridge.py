@@ -31,11 +31,7 @@ from typing import Any, Dict, List, Optional
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from services.game_service import (
-    STATE_LAUNCHING,
-    STATE_RUNNING,
-    STATE_WAITING,
-)
+from services.game_service import STATE_LAUNCHING, STATE_RUNNING, STATE_WAITING
 from services.i18n_service import _
 
 logger = logging.getLogger("app.bridges.version_bridge")
@@ -68,9 +64,7 @@ class _GameWatcher:
     def on_killed(self, exit_code: int) -> None:
         self._bridge.refresh_game_state()
 
-    def on_launch_result(
-        self, version_id: str, target_version: Optional[str], success: bool, error: str
-    ) -> None:
+    def on_launch_result(self, version_id: str, target_version: Optional[str], success: bool, error: str) -> None:
         self._bridge.refresh_game_state()
 
 
@@ -483,9 +477,7 @@ class VersionsBridge(QObject):
     def on_killed(self, exit_code: int) -> None:
         self.refresh_game_state()
 
-    def on_launch_result(
-        self, version_id: str, target_version: Optional[str], success: bool, error: str
-    ) -> None:
+    def on_launch_result(self, version_id: str, target_version: Optional[str], success: bool, error: str) -> None:
         """启动结果只用来刷新按钮可用性 —— 状态文案由 `HomeBridge` 发（见模块文档）。"""
         self.refresh_game_state()
 

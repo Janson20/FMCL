@@ -333,9 +333,7 @@ class BedrockSession:
 
     def _rebuild(self, reset_page: bool) -> None:
         # all_label 传空串：空串既是 FILTER_ALL 的键，也不会匹配 UWP/GDK。
-        self._filtered = self._service.filter_versions(
-            self._available, self._search, self._build_filter, FILTER_ALL
-        )
+        self._filtered = self._service.filter_versions(self._available, self._search, self._build_filter, FILTER_ALL)
         if reset_page:
             self._page = 1
         slice_ = self._service.paginate(self._filtered, self._page)

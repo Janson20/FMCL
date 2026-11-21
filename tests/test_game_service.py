@@ -166,7 +166,9 @@ class FakeConfig:
         self.saved += 1
 
 
-def make_service(launcher: Optional[FakeLauncher] = None, **config_kwargs: Any) -> Tuple[GameService, FakeLauncher, FakeConfig, RecordingObserver]:
+def make_service(
+    launcher: Optional[FakeLauncher] = None, **config_kwargs: Any
+) -> Tuple[GameService, FakeLauncher, FakeConfig, RecordingObserver]:
     """按**生产取数路径**装一个服务：真 `AppContext` + 注入的假 launcher。"""
     fake = launcher or FakeLauncher()
     config = FakeConfig(**config_kwargs)
@@ -562,14 +564,14 @@ class TestBookkeeping:
 
 class TestStateContract:
     def test_state_values_are_stable(self) -> None:
-        assert (
-            STATE_IDLE,
-            STATE_LAUNCHING,
-            STATE_WAITING,
-            STATE_RUNNING,
-            STATE_EXITED,
-            STATE_CRASHED,
-        ) == ("idle", "launching", "waiting", "running", "exited", "crashed")
+        assert (STATE_IDLE, STATE_LAUNCHING, STATE_WAITING, STATE_RUNNING, STATE_EXITED, STATE_CRASHED) == (
+            "idle",
+            "launching",
+            "waiting",
+            "running",
+            "exited",
+            "crashed",
+        )
 
     def test_game_running_falls_back_to_state_without_a_core(self) -> None:
         ctx = AppContext(config=FakeConfig())

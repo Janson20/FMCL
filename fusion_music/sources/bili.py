@@ -7,7 +7,6 @@
 部分接口需要 buvid3 匿名 cookie。
 """
 
-
 # ---------------------------------------------------------------------------
 # Vendored from FMCL (https://github.com/Janson20/FMCL) — ui/music_source/bili.py
 # Licensed under GPL-3.0-only, same as this project.
@@ -53,12 +52,73 @@ class RiskControlError(Exception):
         super().__init__("B站触发 v_voucher 风控，需要完成滑块验证")
         self.v_voucher = v_voucher
 
+
 # WBI 签名密钥打乱表（B站公开算法）
 _MIXIN_KEY_ENC_TAB = [
-    46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49,
-    33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13, 37, 48, 7, 16, 24, 55, 40,
-    61, 26, 17, 0, 1, 60, 51, 30, 4, 22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11,
-    36, 20, 34, 44, 52,
+    46,
+    47,
+    18,
+    2,
+    53,
+    8,
+    23,
+    32,
+    15,
+    50,
+    10,
+    31,
+    58,
+    3,
+    45,
+    35,
+    27,
+    43,
+    5,
+    49,
+    33,
+    9,
+    42,
+    19,
+    29,
+    28,
+    14,
+    39,
+    12,
+    38,
+    41,
+    13,
+    37,
+    48,
+    7,
+    16,
+    24,
+    55,
+    40,
+    61,
+    26,
+    17,
+    0,
+    1,
+    60,
+    51,
+    30,
+    4,
+    22,
+    25,
+    54,
+    21,
+    56,
+    59,
+    6,
+    63,
+    57,
+    62,
+    11,
+    36,
+    20,
+    34,
+    44,
+    52,
 ]
 # WBI 密钥缓存有效期（秒）
 _WBI_KEYS_TTL = 6 * 3600
@@ -93,9 +153,7 @@ class BiliBiliMusicSource(BaseMusicSource):
                 return
         except Exception as e:
             logger.warning(f"B站获取匿名 cookie 失败: {e}")
-        self._session.cookies.set(
-            "buvid3", str(uuid.uuid4()).replace("-", "") + "infoc", domain=".bilibili.com"
-        )
+        self._session.cookies.set("buvid3", str(uuid.uuid4()).replace("-", "") + "infoc", domain=".bilibili.com")
 
     # ── 搜索 ────────────────────────────────────────
 
@@ -157,7 +215,7 @@ class BiliBiliMusicSource(BaseMusicSource):
             return self._wbi_keys
         try:
             resp = self.http_get(BILI_NAV_API, timeout=12)
-            wbi = ((resp.json().get("data") or {}).get("wbi_img") or {})
+            wbi = (resp.json().get("data") or {}).get("wbi_img") or {}
             img_url = wbi.get("img_url") or ""
             sub_url = wbi.get("sub_url") or ""
             img_key = img_url.rsplit("/", 1)[-1].split(".")[0]
@@ -221,9 +279,7 @@ class BiliBiliMusicSource(BaseMusicSource):
             return None
         try:
             resp = self.http_get(
-                BILI_PLAYURL_API,
-                params={"bvid": bvid, "cid": cid, "fnval": 16, "fourk": 1},
-                timeout=12,
+                BILI_PLAYURL_API, params={"bvid": bvid, "cid": cid, "fnval": 16, "fourk": 1}, timeout=12
             )
             data = resp.json().get("data") or {}
             # 优先 dash 纯音频流
@@ -275,10 +331,7 @@ class BiliBiliMusicSource(BaseMusicSource):
         """
         try:
             resp = self._session.post(
-                BILI_RISK_REGISTER_API,
-                data={"v_voucher": v_voucher},
-                headers=_RISK_HEADERS,
-                timeout=12,
+                BILI_RISK_REGISTER_API, data={"v_voucher": v_voucher}, headers=_RISK_HEADERS, timeout=12
             )
             data = resp.json()
             if data.get("code") != 0:
@@ -306,12 +359,7 @@ class BiliBiliMusicSource(BaseMusicSource):
         try:
             resp = self._session.post(
                 BILI_RISK_VALIDATE_API,
-                data={
-                    "challenge": challenge,
-                    "seccode": seccode,
-                    "token": token,
-                    "validate": validate,
-                },
+                data={"challenge": challenge, "seccode": seccode, "token": token, "validate": validate},
                 headers=_RISK_HEADERS,
                 timeout=12,
             )

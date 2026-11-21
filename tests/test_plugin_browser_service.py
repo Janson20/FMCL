@@ -15,7 +15,6 @@ import pytest
 from services import plugin_browser_service as svc
 from services.browse_common import normalize_search, total_pages
 
-
 # ─── 假依赖 ─────────────────────────────────────────────────────
 
 

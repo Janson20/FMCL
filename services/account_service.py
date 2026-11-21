@@ -323,9 +323,7 @@ class AccountService(Service):
 
         if not self._install_cancel_event():
             return "account_login_failed"  # 已有任务在跑（界面本该禁用按钮）
-        threading.Thread(
-            target=self._run_login, args=(kind, params), name=f"account-login-{kind}", daemon=True
-        ).start()
+        threading.Thread(target=self._run_login, args=(kind, params), name=f"account-login-{kind}", daemon=True).start()
         return ""
 
     def _run_login(self, kind: str, params: Dict[str, Any]) -> None:
@@ -336,8 +334,9 @@ class AccountService(Service):
             #: 之后核心层回调来的 `message` 是**已经成句的中文**，界面原样显示。
             #: 两者用**不同的字段**表达，界面就不会把键名当文案印出来
             #: （否则 `account_ms_verifying` 会被当成文案直接显示）。
-            self._emit(kind=kind, phase=PHASE_RUNNING, message="", message_key=self._status_key(kind),
-                       current=0, total=1)
+            self._emit(
+                kind=kind, phase=PHASE_RUNNING, message="", message_key=self._status_key(kind), current=0, total=1
+            )
             account = self._call_login(kind, params)
             if account is None:
                 result["cancelled"] = self._cancel_requested()
@@ -399,8 +398,7 @@ class AccountService(Service):
         if kind == "offline":
             return system.offline_login(params["name"])
         return system.yggdrasil_login(
-            params["server_url"], params["username"], params["password"],
-            status_callback=callback, cancel_event=event,
+            params["server_url"], params["username"], params["password"], status_callback=callback, cancel_event=event
         )
 
     # ─── M-28 刷新 Token ────────────────────────────────────
@@ -448,8 +446,7 @@ class AccountService(Service):
 
     def _run_refresh_all(self) -> None:
         """批量刷新工作线程体。逐个账号回报进度，可取消。"""
-        result: Dict[str, Any] = {"ok": False, "cancelled": False, "total": 0,
-                                 "success": 0, "failed": 0, "skipped": 0}
+        result: Dict[str, Any] = {"ok": False, "cancelled": False, "total": 0, "success": 0, "failed": 0, "skipped": 0}
         try:
             on_account = self._refresh_progress_callback()
             summary = self.system.refresh_all_account_tokens(
@@ -668,8 +665,7 @@ class AccountService(Service):
         """
 
         def report(message: str) -> None:
-            self._emit(kind=kind, phase=PHASE_RUNNING, message=str(message or ""), message_key="",
-                       current=0, total=1)
+            self._emit(kind=kind, phase=PHASE_RUNNING, message=str(message or ""), message_key="", current=0, total=1)
 
         return report
 
@@ -677,8 +673,14 @@ class AccountService(Service):
         """给核心层的逐个账号刷新回调（`refresh_all_account_tokens(on_account=...)`）。"""
 
         def report(name: str, index: int, total: int) -> None:
-            self._emit(kind="refresh_all", phase=PHASE_RUNNING, message="",
-                       name=str(name or ""), current=int(index), total=int(total))
+            self._emit(
+                kind="refresh_all",
+                phase=PHASE_RUNNING,
+                message="",
+                name=str(name or ""),
+                current=int(index),
+                total=int(total),
+            )
 
         return report
 

@@ -140,10 +140,7 @@ class SettingsBridge(QObject):
                 self._kinds_registered = True
             except Exception as e:  # noqa: BLE001 - 登记不上只是扫不了，不该让装配失败
                 logger.warning("登记任务种类 %s 失败: %s", KIND_JAVA_SCAN, e)
-        for signal_name, handler in (
-            ("taskFinished", self._on_task_finished),
-            ("taskFailed", self._on_task_failed),
-        ):
+        for signal_name, handler in (("taskFinished", self._on_task_finished), ("taskFailed", self._on_task_failed)):
             signal = getattr(tasks, signal_name, None)
             if signal is None:
                 logger.warning("Tasks 桥没有 %s 信号，Java 扫描结果不会回来", signal_name)
@@ -323,9 +320,7 @@ class SettingsBridge(QObject):
                 for key in result.get("errors", []):
                     self.statusMessage.emit(_("backup_settings_save_failed", error=key), "error")
             elif stage == "spawn":
-                self.statusMessage.emit(
-                    _("settings_restart_failed", error=result.get("error", "")), "error"
-                )
+                self.statusMessage.emit(_("settings_restart_failed", error=result.get("error", "")), "error")
             else:
                 self.statusMessage.emit(_("settings_restart_failed", error=stage), "error")
             self.refresh_all()
@@ -360,6 +355,7 @@ class SettingsBridge(QObject):
 
     def _refresh_preview(self) -> None:
         """让 QML 侧的 `Theme` / `Tr` 只读快照跟上内存里的预览值。"""
+
         def _call(obj: Any, name: str) -> None:
             fn = getattr(obj, name, None)
             if callable(fn):
@@ -411,14 +407,9 @@ class SettingsBridge(QObject):
         if key == "theme_name":
             return _("settings_theme_changed", theme=str(value)), "info"
         if key == "accent_color":
-            return (
-                (_("settings_accent_applied"), "success") if value else (_("settings_accent_cleared"), "info")
-            )
+            return (_("settings_accent_applied"), "success") if value else (_("settings_accent_cleared"), "info")
         if key == "dynamic_version_theme":
-            return (
-                _("settings_dynamic_enabled") if value else _("settings_dynamic_disabled"),
-                "info",
-            )
+            return (_("settings_dynamic_enabled") if value else _("settings_dynamic_disabled"), "info")
         if key == "java_mode":
             label = {item["value"]: item["label"] for item in self._java_modes}.get(
                 str(value), JAVA_MODE_LABEL_KEYS.get(str(value), str(value))
@@ -559,12 +550,4 @@ class SettingsBridge(QObject):
         }
 
 
-__all__ = [
-    "DOMAIN",
-    "KIND_JAVA_SCAN",
-    "SCAN_ERROR",
-    "SCAN_IDLE",
-    "SCAN_READY",
-    "SCAN_SCANNING",
-    "SettingsBridge",
-]
+__all__ = ["DOMAIN", "KIND_JAVA_SCAN", "SCAN_ERROR", "SCAN_IDLE", "SCAN_READY", "SCAN_SCANNING", "SettingsBridge"]

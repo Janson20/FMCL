@@ -114,10 +114,7 @@ class TaskBridge(QObject):
     activeChanged = Signal()
 
     def __init__(
-        self,
-        max_workers: int = 8,
-        flush_ms: int = DEFAULT_FLUSH_MS,
-        parent: Optional[QObject] = None,
+        self, max_workers: int = 8, flush_ms: int = DEFAULT_FLUSH_MS, parent: Optional[QObject] = None
     ) -> None:
         super().__init__(parent)
         self._runner = TaskRunner(max_workers=max_workers, name="qml-tasks")

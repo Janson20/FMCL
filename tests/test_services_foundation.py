@@ -22,7 +22,6 @@ from services.errors import (
     wrap,
 )
 
-
 # ─── 异常体系 ───────────────────────────────────────────────
 
 
@@ -36,11 +35,7 @@ class TestServiceError:
     def test_detail_included_in_str_and_to_dict(self):
         err = PermissionDenied("没有权限", detail="token 过期")
         assert "token 过期" in str(err)
-        assert err.to_dict() == {
-            "code": "permission_denied",
-            "message": "没有权限",
-            "detail": "token 过期",
-        }
+        assert err.to_dict() == {"code": "permission_denied", "message": "没有权限", "detail": "token 过期"}
 
     def test_extra_fields_merge_into_dict(self):
         err = NetworkError("超时", url="https://example.invalid")

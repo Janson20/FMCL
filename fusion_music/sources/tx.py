@@ -1,6 +1,5 @@
 """QQ音乐 音源插件"""
 
-
 # ---------------------------------------------------------------------------
 # Vendored from FMCL (https://github.com/Janson20/FMCL) — ui/music_source/tx.py
 # Licensed under GPL-3.0-only, same as this project.
@@ -100,12 +99,7 @@ class QQMusicSource(BaseMusicSource):
     def _parse_types(self, item: dict, media_mid: str):
         types = []
         _types = {}
-        quality_map = [
-            ("size128", "128k"),
-            ("size320", "320k"),
-            ("sizeflac", "flac"),
-            ("sizehires", "flac24bit"),
-        ]
+        quality_map = [("size128", "128k"), ("size320", "320k"), ("sizeflac", "flac"), ("sizehires", "flac24bit")]
         for size_key, q_type in quality_map:
             size = item.get(size_key, 0)
             if isinstance(size, str):

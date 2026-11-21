@@ -78,11 +78,7 @@ QUALITY_LABELS: Dict[str, str] = {
 }
 
 #: 同名文件处理策略的中文名（键与 :data:`app.core.naming.DUPLICATE_MODES` 一致）
-DUPLICATE_LABELS: Dict[str, str] = {
-    "rename": "自动加序号（1）",
-    "skip": "跳过已存在的",
-    "overwrite": "覆盖同名文件",
-}
+DUPLICATE_LABELS: Dict[str, str] = {"rename": "自动加序号（1）", "skip": "跳过已存在的", "overwrite": "覆盖同名文件"}
 
 #: 估算体积用的码率（kbps）。无损按实测常见值取，只用于「预计体积」与磁盘预检查。
 QUALITY_BITRATES: Dict[str, int] = {"flac24bit": 2300, "flac": 900, "320k": 320, "128k": 128}
@@ -125,7 +121,7 @@ def quality_ladder(requested: str) -> List[str]:
     value = str(requested or "").strip().lower()
     if value not in QUALITY_ORDER:
         return list(QUALITY_ORDER)
-    return list(QUALITY_ORDER[QUALITY_ORDER.index(value):])
+    return list(QUALITY_ORDER[QUALITY_ORDER.index(value) :])
 
 
 def quality_label(quality: str) -> str:
@@ -164,7 +160,7 @@ def parse_size(value: Any) -> int:
     if not text:
         return 0
     unit = text[-1].upper()
-    factor = {"B": 1, "K": 1024, "M": 1024 ** 2, "G": 1024 ** 3}.get(unit)
+    factor = {"B": 1, "K": 1024, "M": 1024**2, "G": 1024**3}.get(unit)
     if factor is not None:
         text = text[:-1]
     else:
@@ -199,9 +195,7 @@ def estimate_size(track: Any, quality: str) -> int:
 
 def quality_options(track: Any = None) -> List[Dict[str, Any]]:
     """给界面用的音质选项（含「该音源有没有这一档」与预计体积）。"""
-    available = {
-        str(entry.get("type") or "").strip().lower() for entry in _types_of(track)
-    }
+    available = {str(entry.get("type") or "").strip().lower() for entry in _types_of(track)}
     out: List[Dict[str, Any]] = []
     for quality in QUALITY_ORDER:
         size = estimate_size(track, quality) if track is not None else 0
@@ -223,8 +217,7 @@ def _types_of(track: Any) -> List[Dict[str, Any]]:
     if raw is None:
         raw = field(track, "type_detail")
     if isinstance(raw, dict):
-        return [{"type": key, **(value if isinstance(value, dict) else {})}
-                for key, value in raw.items()]
+        return [{"type": key, **(value if isinstance(value, dict) else {})} for key, value in raw.items()]
     if isinstance(raw, (list, tuple)):
         return [dict(entry) for entry in raw if isinstance(entry, dict)]
     return []
@@ -238,8 +231,17 @@ def _types_of(track: Any) -> List[Dict[str, Any]]:
 class DownloadOptions:
     """一次下载的选项（对话框里选的那些）。"""
 
-    __slots__ = ("quality", "directory", "template", "write_tags", "save_lyric",
-                 "embed_cover", "duplicate", "add_to_library", "target")
+    __slots__ = (
+        "quality",
+        "directory",
+        "template",
+        "write_tags",
+        "save_lyric",
+        "embed_cover",
+        "duplicate",
+        "add_to_library",
+        "target",
+    )
 
     def __init__(
         self,
@@ -272,8 +274,7 @@ class DownloadOptions:
         values: Dict[str, Any] = {
             "quality": str(config.get("download.quality", "320k") or "320k"),
             "directory": default_directory(config),
-            "template": str(config.get("download.filename_template", "{singer} - {name}")
-                            or "{singer} - {name}"),
+            "template": str(config.get("download.filename_template", "{singer} - {name}") or "{singer} - {name}"),
             "write_tags": bool(config.get("download.write_tags", True)),
             "save_lyric": bool(config.get("download.save_lyric", True)),
             "embed_cover": bool(config.get("download.embed_cover", True)),
@@ -300,10 +301,27 @@ def default_directory(config: Any = None) -> str:
 class DownloadItem:
     """一条下载任务的可变状态：worker 写，界面读 :meth:`snapshot`。"""
 
-    __slots__ = ("id", "track", "options", "index", "quality_actual", "state", "target",
-                 "received", "total", "speed", "error", "warning", "fallback",
-                 "created_at", "started_at", "finished_at", "cancel_event",
-                 "_last_tick", "_last_bytes")
+    __slots__ = (
+        "id",
+        "track",
+        "options",
+        "index",
+        "quality_actual",
+        "state",
+        "target",
+        "received",
+        "total",
+        "speed",
+        "error",
+        "warning",
+        "fallback",
+        "created_at",
+        "started_at",
+        "finished_at",
+        "cancel_event",
+        "_last_tick",
+        "_last_bytes",
+    )
 
     def __init__(self, item_id: int, track: Track, options: DownloadOptions, index: int = 0):
         self.id = int(item_id)
@@ -428,8 +446,11 @@ class DownloadItem:
             "progress": round(self.progress, 4),
             "received": self.received,
             "total": self.total,
-            "sizeText": (f"{human_size(self.received)} / {human_size(self.total)}"
-                         if self.total > 0 else human_size(self.received)),
+            "sizeText": (
+                f"{human_size(self.received)} / {human_size(self.total)}"
+                if self.total > 0
+                else human_size(self.received)
+            ),
             "speedText": (f"{human_size(self.speed)}/s" if self.speed > 0 else ""),
             "error": self.error,
             "warning": self.warning,
@@ -549,9 +570,7 @@ class DownloadManager:
     def enqueue(self, tracks: Iterable[Any], options: DownloadOptions) -> List[DownloadItem]:
         """把若干曲目排进队列，返回新建的任务（顺序与传入一致）。"""
         new_items: List[DownloadItem] = []
-        prepared = [
-            t for t in (as_track(value, strict=True) for value in tracks or []) if t is not None
-        ]
+        prepared = [t for t in (as_track(value, strict=True) for value in tracks or []) if t is not None]
         with self._lock:
             for index, track in enumerate(prepared, start=1):
                 self._seq += 1
@@ -658,9 +677,7 @@ class DownloadManager:
                 return
             alive = [t for t in self._workers if t.is_alive()]
             while len(alive) < self._concurrency:
-                thread = threading.Thread(
-                    target=self._worker, name=f"download-{len(alive) + 1}", daemon=True
-                )
+                thread = threading.Thread(target=self._worker, name=f"download-{len(alive) + 1}", daemon=True)
                 thread.start()
                 alive.append(thread)
             self._workers = alive
@@ -770,9 +787,7 @@ class DownloadManager:
         except OSError:
             return
         if free < needed * 1.05:
-            raise DownloadError(
-                f"磁盘空间不足（需要约 {human_size(needed)}，可用 {human_size(free)}）"
-            )
+            raise DownloadError(f"磁盘空间不足（需要约 {human_size(needed)}，可用 {human_size(free)}）")
 
     def _resolve_url(self, item: DownloadItem, info: Any) -> Tuple[str, str, str]:
         """按「本档 → 逐级向下」取地址，返回 ``(地址, 实际档位, 降级说明)``。"""
@@ -786,8 +801,7 @@ class DownloadManager:
             if url:
                 note = ""
                 if quality != requested:
-                    note = (f"该音源没有{quality_label(requested)}，"
-                            f"实际下载的是{quality_label(quality)}")
+                    note = f"该音源没有{quality_label(requested)}，" f"实际下载的是{quality_label(quality)}"
                 return str(url), quality, note
         raise DownloadError("该音源没有可用地址（可能没有版权或需要会员）")
 
@@ -865,8 +879,9 @@ class DownloadManager:
 
     def _finalize(self, item: DownloadItem, part: Path, duplicate: str) -> Optional[Path]:
         """按文件头纠正扩展名，再按同名策略落成最终文件；``None`` 表示跳过。"""
-        suffix = (naming.sniff_file_suffix(str(part))
-                  or naming.quality_suffix(item.quality_actual or item.options.quality))
+        suffix = naming.sniff_file_suffix(str(part)) or naming.quality_suffix(
+            item.quality_actual or item.options.quality
+        )
         text = str(part)
         guess = Path(text[: -len(".part")]) if text.endswith(".part") else Path(text)
         corrected = naming.correct_suffix(guess, suffix)

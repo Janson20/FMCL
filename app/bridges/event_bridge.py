@@ -179,10 +179,7 @@ class EventBridge(QObject):
     watchedChanged = Signal()
 
     def __init__(
-        self,
-        bus: Optional[EventBus] = None,
-        extra_events: Iterable[str] = (),
-        parent: Optional[QObject] = None,
+        self, bus: Optional[EventBus] = None, extra_events: Iterable[str] = (), parent: Optional[QObject] = None
     ) -> None:
         """
         Args:
@@ -210,8 +207,10 @@ class EventBridge(QObject):
         events = getattr(ctx, "events", None) if ctx is not None else None
         if isinstance(events, EventBus):
             return events
-        logger.warning("EventBridge 未注入 EventBus，且 AppContext.current() 也没有，"
-                       "本桥将挂到一条新的空总线上（生产路径必须显式传 ctx.events）")
+        logger.warning(
+            "EventBridge 未注入 EventBus，且 AppContext.current() 也没有，"
+            "本桥将挂到一条新的空总线上（生产路径必须显式传 ctx.events）"
+        )
         return EventBus()
 
     # ─── 线程前提 ───────────────────────────────────────────

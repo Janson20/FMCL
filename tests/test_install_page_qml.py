@@ -49,7 +49,7 @@ def probe() -> Dict[str, Any]:
     payload = None
     for line in completed.stdout.splitlines():
         if PROBE_MARKER in line:
-            payload = json.loads(line[line.index(PROBE_MARKER) + len(PROBE_MARKER):])
+            payload = json.loads(line[line.index(PROBE_MARKER) + len(PROBE_MARKER) :])
     assert payload is not None, (
         f"探针没有输出结果（exit={completed.returncode}）：\n"
         f"stdout={completed.stdout[-2000:]!r}\nstderr={completed.stderr[-2000:]!r}"
@@ -151,8 +151,15 @@ def test_loader_combo_has_nine_entries_in_old_order() -> None:
     report = probe()
     assert report["loader_count"] == 9
     assert report["loader_labels"] == [
-        "无", "Forge", "Fabric", "NeoForge", "Quilt",
-        "LiteLoader", "LegacyFabric", "Cleanroom", "OptiFine",
+        "无",
+        "Forge",
+        "Fabric",
+        "NeoForge",
+        "Quilt",
+        "LiteLoader",
+        "LegacyFabric",
+        "Cleanroom",
+        "OptiFine",
     ]
 
 
@@ -205,9 +212,9 @@ def test_progress_is_visible_during_install() -> None:
     assert report["progress_moved"] > 0.0
     #: 判据是**格式**（已完成 / 总数），不是某一档具体数字：并行跑测试（`-n auto`）时
     #: CPU 一忙，进度会多走一两档 —— 曾经写死 `== "1 / 5"` 因此偶发红。
-    assert re.fullmatch(r"\d+ / 5", str(report["progress_label"])), (
-        f"有总数时要显示「已完成 / 总数」，实际 {report['progress_label']!r}"
-    )
+    assert re.fullmatch(
+        r"\d+ / 5", str(report["progress_label"])
+    ), f"有总数时要显示「已完成 / 总数」，实际 {report['progress_label']!r}"
 
 
 def test_cancel_stops_the_worker_and_reports_cancelled() -> None:

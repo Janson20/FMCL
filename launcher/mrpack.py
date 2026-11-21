@@ -526,9 +526,7 @@ class MrpackMixin:
                 #: `versions/<实例名>.jar/` 这个不存在的版本（还会在 versions/ 下留一个
                 #: 空壳目录，版本列表里多出一行 error）。
                 if materialize_instance_version_json(mc_dir, target_version, launch_version) is None:
-                    raise RuntimeError(
-                        f"无法为实例 {target_version} 生成版本 JSON（来源版本 {launch_version}）"
-                    )
+                    raise RuntimeError(f"无法为实例 {target_version} 生成版本 JSON（来源版本 {launch_version}）")
                 logger.info(f"已创建自定义实例: {target_version}")
 
             self._mp_progress["phase"] = "done"

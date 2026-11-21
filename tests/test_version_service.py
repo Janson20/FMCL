@@ -51,8 +51,14 @@ class FakeLauncher:
         self.verify_result: Dict[str, Any] = {"total": 3, "valid": 3, "invalid": []}
         #: 修复的返回值（3.3 / D-167）；`raise_on_repair` 用来验"核心抛异常"那条路
         self.repair_result: Dict[str, Any] = {
-            "ok": True, "reason": "", "total": 3, "missing": 0, "broken": 2,
-            "repaired": 2, "failed": [], "remaining": [],
+            "ok": True,
+            "reason": "",
+            "total": 3,
+            "missing": 0,
+            "broken": 2,
+            "repaired": 2,
+            "failed": [],
+            "remaining": [],
         }
         self.raise_on_repair: Optional[BaseException] = None
         #: 为 True 时修复会在里面等取消标志（取消语义的测试要它，见 `test_cancel_is_not_a_failure`）
@@ -339,11 +345,13 @@ class TestLoad:
 
 class TestFilterAndSort:
     def _service(self) -> VersionService:
-        launcher = FakeLauncher([
-            info("1.20.4-forge-49.0.26", loader_type="forge", loader_version="49.0.26", vanilla_name="1.20.4"),
-            info("1.19.2", vanilla_name="1.19.2"),
-            info("1.20.1-fabric-0.15.0", loader_type="fabric", loader_version="0.15.0", vanilla_name="1.20.1"),
-        ])
+        launcher = FakeLauncher(
+            [
+                info("1.20.4-forge-49.0.26", loader_type="forge", loader_version="49.0.26", vanilla_name="1.20.4"),
+                info("1.19.2", vanilla_name="1.19.2"),
+                info("1.20.1-fabric-0.15.0", loader_type="fabric", loader_version="0.15.0", vanilla_name="1.20.1"),
+            ]
+        )
         service, _fake, _port, _config, _observer = make_service(launcher)
         service.load().wait(5.0)
         return service
@@ -404,8 +412,7 @@ class TestDetail:
 
         launcher = FakeLauncher()
         launcher.instances["1.20.4-forge-49.0.26"] = info(
-            "1.20.4-forge-49.0.26", loader_type="forge", loader_version="49.0.26",
-            vanilla_name="1.20.4", java_major=17,
+            "1.20.4-forge-49.0.26", loader_type="forge", loader_version="49.0.26", vanilla_name="1.20.4", java_major=17
         )
         mods_dir = tmp_path / "mods"
         mods_dir.mkdir()
@@ -600,7 +607,7 @@ class TestRemove:
 
         assert service.remove("1.20.4").wait(5.0) is True
 
-        assert ("confirm", ) == (port.calls[0][0], )
+        assert ("confirm",) == (port.calls[0][0],)
         assert ("remove_version", "1.20.4") in fake.calls
         assert observer.status_for("version_removed") == ("success", {"version": "1.20.4"})
         assert observer.results()[-1][:2] == ("remove", True)
@@ -629,18 +636,14 @@ class TestRemove:
 
     def test_deleting_the_remembered_version_forgets_it(self) -> None:
         config = FakeConfig(last_launched_version="1.20.4")
-        service, _fake, _port, _config, _observer = make_service(
-            port=FakePort(confirm=True), config=config
-        )
+        service, _fake, _port, _config, _observer = make_service(port=FakePort(confirm=True), config=config)
         service.remove("1.20.4").wait(5.0)
         assert config.last_launched_version == ""
         assert config.saved == 1
 
     def test_deleting_another_version_keeps_the_remembered_one(self) -> None:
         config = FakeConfig(last_launched_version="别的版本")
-        service, _fake, _port, _config, _observer = make_service(
-            port=FakePort(confirm=True), config=config
-        )
+        service, _fake, _port, _config, _observer = make_service(port=FakePort(confirm=True), config=config)
         service.remove("1.20.4").wait(5.0)
         assert config.last_launched_version == "别的版本"
 
@@ -692,7 +695,8 @@ class TestVerify:
     def test_invalid_list_is_capped(self) -> None:
         service, fake, _port, _config, observer = make_service()
         fake.verify_result = {
-            "total": 100, "valid": 0,
+            "total": 100,
+            "valid": 0,
             "invalid": ["f%d.jar" % i for i in range(MAX_INVALID_REPORTED + 20)],
         }
         service.verify("1.20.4").wait(5.0)
@@ -838,8 +842,14 @@ class TestRepair:
     def test_repaired_files_are_reported(self) -> None:
         service, fake, _port, _config, observer = make_service()
         fake.repair_result = {
-            "ok": True, "reason": "", "total": 5, "missing": 1, "broken": 1,
-            "repaired": 2, "failed": [], "remaining": [],
+            "ok": True,
+            "reason": "",
+            "total": 5,
+            "missing": 1,
+            "broken": 1,
+            "repaired": 2,
+            "failed": [],
+            "remaining": [],
         }
 
         service.repair("1.20.4").wait(5.0)
@@ -852,8 +862,14 @@ class TestRepair:
         """没得修不是问题：校验通过之后再点修复，用户应当看到"没有需要修复的文件"。"""
         service, fake, _port, _config, observer = make_service()
         fake.repair_result = {
-            "ok": True, "reason": "", "total": 5, "missing": 0, "broken": 0,
-            "repaired": 0, "failed": [], "remaining": [],
+            "ok": True,
+            "reason": "",
+            "total": 5,
+            "missing": 0,
+            "broken": 0,
+            "repaired": 0,
+            "failed": [],
+            "remaining": [],
         }
 
         service.repair("1.20.4").wait(5.0)
@@ -863,8 +879,14 @@ class TestRepair:
     def test_incomplete_repair_reports_how_many_are_left(self) -> None:
         service, fake, _port, _config, observer = make_service()
         fake.repair_result = {
-            "ok": False, "reason": "incomplete", "total": 5, "missing": 2, "broken": 1,
-            "repaired": 2, "failed": ["x.jar: 网络断了"], "remaining": ["a.jar: 缺失", "b.jar: 哈希不符"],
+            "ok": False,
+            "reason": "incomplete",
+            "total": 5,
+            "missing": 2,
+            "broken": 1,
+            "repaired": 2,
+            "failed": ["x.jar: 网络断了"],
+            "remaining": ["a.jar: 缺失", "b.jar: 哈希不符"],
         }
 
         service.repair("1.20.4").wait(5.0)
@@ -874,8 +896,16 @@ class TestRepair:
     def test_missing_version_json_uses_the_verify_empty_key(self) -> None:
         """版本 JSON 都没有 = 没什么可核对的，沿用 3.2 那条键（界面上是同一件事）。"""
         service, fake, _port, _config, observer = make_service()
-        fake.repair_result = {"ok": False, "reason": "json_missing", "total": 0,
-                              "missing": 0, "broken": 0, "repaired": 0, "failed": [], "remaining": []}
+        fake.repair_result = {
+            "ok": False,
+            "reason": "json_missing",
+            "total": 0,
+            "missing": 0,
+            "broken": 0,
+            "repaired": 0,
+            "failed": [],
+            "remaining": [],
+        }
 
         service.repair("1.20.4").wait(5.0)
         assert observer.status_for("version_verify_empty")[0] == "warning"

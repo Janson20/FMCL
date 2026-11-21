@@ -370,7 +370,6 @@ class Config:
         self.accent_color: Optional[str] = None
         self.dynamic_version_theme: bool = False
 
-
         # Java 运行时配置
         self.java_mode: str = "auto"
         self.java_custom_path: Optional[str] = None
@@ -484,14 +483,7 @@ class Config:
                 dir_id = f"custom-{uuid.uuid4().hex}"
             seen_ids.add(dir_id)
             seen_paths.add(path_key)
-            result.append(
-                {
-                    "id": dir_id,
-                    "kind": GAME_DIR_KIND_CUSTOM,
-                    "name": name,
-                    "path": str(path),
-                }
-            )
+            result.append({"id": dir_id, "kind": GAME_DIR_KIND_CUSTOM, "name": name, "path": str(path)})
         return result
 
     def _init_game_dirs(self) -> None:
@@ -504,10 +496,7 @@ class Config:
         known_ids = {item["id"] for item in self._builtin_game_dirs()}
         known_ids.update(item["id"] for item in self.custom_game_dirs)
         if self.current_game_dir_id not in known_ids:
-            logger.warning(
-                "配置里的当前游戏目录 %r 不可用，回退到默认目录",
-                self.current_game_dir_id,
-            )
+            logger.warning("配置里的当前游戏目录 %r 不可用，回退到默认目录", self.current_game_dir_id)
             self.current_game_dir_id = self._default_game_dir_id()
         self.minecraft_dir = Path(self.current_game_dir()["path"])
         if self._legacy_last_launched_version and not self._last_launched_versions:
@@ -806,8 +795,7 @@ class Config:
                 "music_baike_original_enabled": self.music_baike_original_enabled,
                 "wy_cookie": encrypt_token(self.wy_cookie) if self.wy_cookie else None,
                 "custom_game_dirs": [
-                    {"id": item["id"], "name": item["name"], "path": item["path"]}
-                    for item in self.custom_game_dirs
+                    {"id": item["id"], "name": item["name"], "path": item["path"]} for item in self.custom_game_dirs
                 ],
                 "current_game_dir_id": self.current_game_dir_id,
                 "last_launched_versions": dict(self._last_launched_versions),

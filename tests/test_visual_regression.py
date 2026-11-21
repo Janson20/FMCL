@@ -58,13 +58,7 @@ if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 
 from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
-from visual_metrics import (  # noqa: E402
-    color_from_hex,
-    contrast_ratio,
-    measure,
-    pct,
-    relative_luminance,
-)
+from visual_metrics import color_from_hex, contrast_ratio, measure, pct, relative_luminance  # noqa: E402
 
 pytestmark = pytest.mark.slow
 
@@ -124,15 +118,18 @@ def test_metric_flags_a_synthetic_light_slab() -> None:
 def test_metric_does_not_cry_wolf_on_themed_surfaces_or_thin_text() -> None:
     """令牌底色 + 细笔画文字 + 强调色块：**不**许报外来件（否则判据没法定阈值）。"""
     tokens = {
-        "windowBg": "#1a1a2e", "cardBg": "#1e2a4a", "navBg": "#16213e",
-        "accent": "#e94560", "textPrimary": "#ffffff",
+        "windowBg": "#1a1a2e",
+        "cardBg": "#1e2a4a",
+        "navBg": "#16213e",
+        "accent": "#e94560",
+        "textPrimary": "#ffffff",
     }
     image = _blank(400, 300, "#1a1a2e")
     painter = QPainter(image)
-    painter.fillRect(0, 0, 60, 300, QColor("#16213e"))       # 导航栏
-    painter.fillRect(80, 40, 300, 200, QColor("#1e2a4a"))    # 卡片
-    painter.fillRect(100, 60, 120, 24, QColor("#e94560"))    # 强调色按钮
-    for row in range(10):                                     # 细笔画文字
+    painter.fillRect(0, 0, 60, 300, QColor("#16213e"))  # 导航栏
+    painter.fillRect(80, 40, 300, 200, QColor("#1e2a4a"))  # 卡片
+    painter.fillRect(100, 60, 120, 24, QColor("#e94560"))  # 强调色按钮
+    for row in range(10):  # 细笔画文字
         painter.fillRect(100, 110 + row * 12, 200, 2, QColor("#ffffff"))
     painter.end()
     record = measure(image, tokens)
@@ -161,10 +158,13 @@ def visual(tmp_path_factory: pytest.TempPathFactory) -> Dict[str, Any]:
     out_dir = tmp_path_factory.mktemp("visual")
     json_path = out_dir / "visual.json"
     completed = subprocess.run(
-        [sys.executable, "-X", "utf8", str(PROBE), "--out", str(out_dir / "shots"),
-         "--json", str(json_path)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(REPO_ROOT), timeout=PROBE_TIMEOUT,
+        [sys.executable, "-X", "utf8", str(PROBE), "--out", str(out_dir / "shots"), "--json", str(json_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(REPO_ROOT),
+        timeout=PROBE_TIMEOUT,
     )
     assert completed.returncode == 0, (
         f"视觉探针失败（exit={completed.returncode}）：\n"
@@ -191,9 +191,7 @@ def test_probe_ran_clean(visual: Dict[str, Any]) -> None:
         assert "TypeError" not in message and "ReferenceError" not in message, message
 
 
-def test_every_page_is_dark_themed_and_free_of_foreign_light_slabs(
-    visual: Dict[str, Any],
-) -> None:
+def test_every_page_is_dark_themed_and_free_of_foreign_light_slabs(visual: Dict[str, Any]) -> None:
     """12 个一级页面：主题铺满、没有浅色外来件、页头图标是主题文字色。"""
     for row in visual["pages"]:
         route, frame = row["route"], row["frame"]
@@ -207,9 +205,9 @@ def test_every_page_is_dark_themed_and_free_of_foreign_light_slabs(
         assert frame["hits"]["accent"] >= 1, f"{route} 上看不到强调色"
         icon = row["icon"]
         assert icon["found"] and icon["opaque"] >= MIN_ICON_PIXELS, f"{route} 的页头图标没画出来：{icon}"
-        assert icon["nearTextPrimary"] >= MIN_ICON_TEXT_PIXELS, (
-            f"{route} 的页头图标不是主题文字色（只有 {icon['nearTextPrimary']} 个像素命中）"
-        )
+        assert (
+            icon["nearTextPrimary"] >= MIN_ICON_TEXT_PIXELS
+        ), f"{route} 的页头图标不是主题文字色（只有 {icon['nearTextPrimary']} 个像素命中）"
         assert icon["nearBlack"] == 0, f"{route} 的页头图标里有近黑像素（D-141 的回归）：{icon}"
 
 
@@ -231,14 +229,16 @@ def test_three_states_render_and_differ(visual: Dict[str, Any]) -> None:
         assert icon["found"] and icon["opaque"] > 0, f"{state} 态的图标没画出来：{icon}"
         assert icon["nearBlack"] == 0, f"{state} 态的图标里有近黑像素：{icon}"
     # 三态必须**看得出不一样**：主色分布两两不同（否则"切了状态"这件事在屏幕上没发生）
-    tops = {state: tuple(tuple(pair) for pair in rows[state]["frame"]["top"])
-            for state in ("loading", "empty", "error", "ready")}
+    tops = {
+        state: tuple(tuple(pair) for pair in rows[state]["frame"]["top"])
+        for state in ("loading", "empty", "error", "ready")
+    }
     assert len(set(tops.values())) >= 3, f"三态的像素分布太像了：{tops}"
     # 加载态那一圈进度环必须是强调色（`FmLoadingState` 用 `Theme.accent` 画环）——
     # 这是"哪个态在屏上"落到像素上的判据：
-    assert rows["loading"]["frame"]["hits"]["accent"] >= 1, (
-        "加载态看不到强调色（进度环没画出来，或者它不再用主题强调色）"
-    )
+    assert (
+        rows["loading"]["frame"]["hits"]["accent"] >= 1
+    ), "加载态看不到强调色（进度环没画出来，或者它不再用主题强调色）"
     # 记录一条**被合法作废**的旧判据（阶段 3 任务 3.1）：原来这里写的是
     # `loading 的强调色像素 > empty 的强调色像素`，作为"空态不用强调色"的代理判据。
     # 首页变成真实页面之后，它的空态**故意**放了一颗主按钮（"管理版本" ——
@@ -257,12 +257,10 @@ def test_every_preset_reaches_the_screen(visual: Dict[str, Any]) -> None:
         assert frame["foreignSlabs"] == [], f"{row['name']} 上有浅色外来件：{frame['foreignSlabs']}"
         assert frame["meanLuma"] <= MAX_MEAN_LUMA, f"{row['name']} 不是深色：{frame['meanLuma']}"
         dominant = frame["top"][0][0]
-        assert dominant.lower() == tokens["cardBg"].lower(), (
-            f"{row['name']} 屏幕上最大的一块是 {dominant}，不是它的卡片色 {tokens['cardBg']}"
-        )
-        assert frame["hits"]["accent"] >= 1, (
-            f"{row['name']} 看不出是哪个主题：强调色 {tokens['accent']} 一个像素都没有"
-        )
+        assert (
+            dominant.lower() == tokens["cardBg"].lower()
+        ), f"{row['name']} 屏幕上最大的一块是 {dominant}，不是它的卡片色 {tokens['cardBg']}"
+        assert frame["hits"]["accent"] >= 1, f"{row['name']} 看不出是哪个主题：强调色 {tokens['accent']} 一个像素都没有"
 
 
 def test_account_sub_route_renders_with_accent_pixels(visual: Dict[str, Any]) -> None:
@@ -314,27 +312,23 @@ def test_native_controls_are_the_light_foreign_slabs_r9_bans(visual: Dict[str, A
     mutation = visual["mutation"]
     assert set(mutation) == {"FmButton", "native"}, f"变异对照缺样本：{sorted(mutation)}"
     native, own = mutation["native"], mutation["FmButton"]
-    assert len(native["foreignSlabs"]) >= 1, (
-        f"原生 Button 在深色主题里没有刷出浅色成片，R9 的判据文本就失去依据了：{native}"
-    )
+    assert (
+        len(native["foreignSlabs"]) >= 1
+    ), f"原生 Button 在深色主题里没有刷出浅色成片，R9 的判据文本就失去依据了：{native}"
     slab = native["foreignSlabs"][0]
     assert slab["blocks"] >= 100, f"那片浅色太小，不像一个控件：{slab}"
     assert relative_luminance(color_from_hex(slab["color"])) > 0.5, f"那片不浅：{slab}"
     assert own["foreignSlabs"] == [], f"自研 FmButton 也被判成外来件了：{own['foreignSlabs']}"
-    assert native["foreignPct"] > own["foreignPct"] + 1.0, (
-        f"两侧的外来占比没拉开：原生 {native['foreignPct']}% vs 自研 {own['foreignPct']}%"
-    )
+    assert (
+        native["foreignPct"] > own["foreignPct"] + 1.0
+    ), f"两侧的外来占比没拉开：原生 {native['foreignPct']}% vs 自研 {own['foreignPct']}%"
 
 
-def test_static_frames_are_deterministic_and_the_spinner_is_not(
-    visual: Dict[str, Any],
-) -> None:
+def test_static_frames_are_deterministic_and_the_spinner_is_not(visual: Dict[str, Any]) -> None:
     """静态页面必须逐字节稳定（基线才有意义），加载态必须**在动**（动画没死）。"""
     determinism = visual["determinism"]
     assert determinism["ready"]["identical"] is True, "静态页面两次抓帧不一致，像素基线不成立"
-    assert determinism["loading"]["identical"] is False, (
-        "加载态两次抓帧完全相同 —— 转圈的进度环没有动"
-    )
+    assert determinism["loading"]["identical"] is False, "加载态两次抓帧完全相同 —— 转圈的进度环没有动"
 
 
 # ─── 3. 与基线比对（抓"漂移"，不是抓"重画"） ─────────────────────
@@ -361,9 +355,11 @@ def test_pages_match_the_recorded_baseline(visual: Dict[str, Any], baseline: Dic
     for row in visual["pages"]:
         route, frame, icon = row["route"], row["frame"], row["icon"]
         want = baseline["pages"][route]
-        for token, key, tolerance in (("cardBg", "cardBgPct", BASELINE_PCT_TOL),
-                                      ("navBg", "navBgPct", BASELINE_PCT_TOL),
-                                      ("windowBg", "windowBgPct", BASELINE_PCT_TOL)):
+        for token, key, tolerance in (
+            ("cardBg", "cardBgPct", BASELINE_PCT_TOL),
+            ("navBg", "navBgPct", BASELINE_PCT_TOL),
+            ("windowBg", "windowBgPct", BASELINE_PCT_TOL),
+        ):
             got = pct(frame, token)
             if abs(got - want[key]) > tolerance:
                 problems.append(f"{route}.{key}: {got}% vs 基线 {want[key]}%（容差 {tolerance}）")

@@ -96,12 +96,7 @@ class UIPort(Protocol):
     ) -> Optional[str]: ...
 
     def choose(
-        self,
-        title: str,
-        prompt: str,
-        options: Sequence[Choice],
-        default: Optional[str] = None,
-        **kwargs: Any,
+        self, title: str, prompt: str, options: Sequence[Choice], default: Optional[str] = None, **kwargs: Any
     ) -> Optional[str]: ...
 
     def show_progress(self, report: ProgressReport, **kwargs: Any) -> None: ...
@@ -152,12 +147,7 @@ class NullUIPort:
         return None
 
     def choose(
-        self,
-        title: str,
-        prompt: str,
-        options: Sequence[Choice],
-        default: Optional[str] = None,
-        **kwargs: Any,
+        self, title: str, prompt: str, options: Sequence[Choice], default: Optional[str] = None, **kwargs: Any
     ) -> Optional[str]:
         self.log.info("[choose->%s] %s: %s (%d options)", default, title, prompt, len(options))
         return default
@@ -229,12 +219,7 @@ class RecordingUIPort(NullUIPort):
         return self._text
 
     def choose(
-        self,
-        title: str,
-        prompt: str,
-        options: Sequence[Choice],
-        default: Optional[str] = None,
-        **kwargs: Any,
+        self, title: str, prompt: str, options: Sequence[Choice], default: Optional[str] = None, **kwargs: Any
     ) -> Optional[str]:
         self._record("choose", title=title, prompt=prompt, options=[o.value for o in options], default=default)
         return self._choice if self._choice is not None else default

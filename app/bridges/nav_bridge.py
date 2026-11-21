@@ -81,7 +81,6 @@ def host_platform() -> str:
     return "linux"
 
 
-
 @dataclass(frozen=True)
 class Route:
     """一条路由。字段就是契约里冻结的 `{id, title_key, icon, parent, qml_file}`。"""
@@ -132,19 +131,42 @@ _ROUTE_TABLE: Tuple[Tuple[str, str, str, str, str, str], ...] = (
     # L3 挂在**版本详情**下面，所以 id 走 `versions/detail/…`：路由 id 的层级与
     # `parent` 链严格一致（测试钉住这条不变量），用 parent 生成二级菜单时不用再猜。
     ("versions/detail/mods", "resource_mods", "mods", "versions/detail", "pages/versions/VersionsPage.qml", ""),
-    ("versions/detail/launch", "version_launch_title", "slider", "versions/detail",
-     "pages/versions/VersionsPage.qml", ""),
+    (
+        "versions/detail/launch",
+        "version_launch_title",
+        "slider",
+        "versions/detail",
+        "pages/versions/VersionsPage.qml",
+        "",
+    ),
     #: 安装向导**自成一页**：给它一条二级路由与独立的页面文件 —— 一个文件
     #: 承载四五条路由（`VersionsPage.qml` 那样）只适合"同一屏的不同形态"，
     #: 向导是有自己状态机的独立流程，塞进去只会让两个状态机互相打架。
-    ("versions/install", "install_new_version", "download", "versions",
-     "pages/versions/InstallVersionPage.qml", "version_install_desc"),
-    ("versions/install/progress", "mp_install_progress_title", "pending", "versions/install",
-     "pages/versions/InstallVersionPage.qml", ""),
-    ("versions/modpack", "modpack_info", "modpack", "versions",
-     "pages/versions/ModpackPage.qml", ""),
-    ("versions/modpack/browse", "mp_browser_title", "search", "versions/modpack",
-     "pages/versions/ModpackBrowserPage.qml", ""),
+    (
+        "versions/install",
+        "install_new_version",
+        "download",
+        "versions",
+        "pages/versions/InstallVersionPage.qml",
+        "version_install_desc",
+    ),
+    (
+        "versions/install/progress",
+        "mp_install_progress_title",
+        "pending",
+        "versions/install",
+        "pages/versions/InstallVersionPage.qml",
+        "",
+    ),
+    ("versions/modpack", "modpack_info", "modpack", "versions", "pages/versions/ModpackPage.qml", ""),
+    (
+        "versions/modpack/browse",
+        "mp_browser_title",
+        "search",
+        "versions/modpack",
+        "pages/versions/ModpackBrowserPage.qml",
+        "",
+    ),
     ("versions/predownload", "predownload_title", "download", "versions", "pages/versions/VersionsPage.qml", ""),
     # ── 资源 ───────────────────────────────────────────────────
     ("resources", "mod_browser_title_all", "mods", "", "pages/resources/ResourcesPage.qml", ""),
@@ -156,28 +178,63 @@ _ROUTE_TABLE: Tuple[Tuple[str, str, str, str, str, str], ...] = (
     #: 在线浏览只有两页：搜索与结果在**同一页**，详情页是单独的一层。
     #: 不要再拆出"结果页"—— 它的工具条会与浏览页完全重复，面包屑还会排成
     #: 「资源浏览 → 搜索 → 资源搜索」。
-    ("resources/browse", "mod_browser_title_all", "search", "resources",
-     "pages/resources/BrowsePage.qml", ""),
-    ("resources/browse/detail", "resource_detail_title", "file", "resources/browse",
-     "pages/resources/BrowseDetailPage.qml", ""),
+    ("resources/browse", "mod_browser_title_all", "search", "resources", "pages/resources/BrowsePage.qml", ""),
+    (
+        "resources/browse/detail",
+        "resource_detail_title",
+        "file",
+        "resources/browse",
+        "pages/resources/BrowseDetailPage.qml",
+        "",
+    ),
     ("resources/updates", "mod_update_dialog_title", "refresh", "resources", "pages/resources/ResourcesPage.qml", ""),
     # ── 服务器 ─────────────────────────────────────────────────
     ("servers", "server_tab", "server", "", "pages/servers/ServersPage.qml", ""),
     ("servers/detail", "server_detail_title", "info", "servers", "pages/servers/ServerDetailPage.qml", ""),
-    ("servers/detail/console", "server_log_title", "monitor", "servers/detail",
-     "pages/servers/ServerConsolePage.qml", ""),
-    ("servers/detail/config", "server_config_panel_btn", "slider", "servers/detail",
-     "pages/servers/ServerConfigPage.qml", ""),
+    (
+        "servers/detail/console",
+        "server_log_title",
+        "monitor",
+        "servers/detail",
+        "pages/servers/ServerConsolePage.qml",
+        "",
+    ),
+    (
+        "servers/detail/config",
+        "server_config_panel_btn",
+        "slider",
+        "servers/detail",
+        "pages/servers/ServerConfigPage.qml",
+        "",
+    ),
     ("servers/detail/mods", "server_mods_title", "mods", "servers/detail", "pages/servers/ServerModsPage.qml", ""),
     #: 在线浏览是模组页的下一层（独立页面，不是模态子窗口）。
-    ("servers/detail/mods/browser", "mod_browser_title_all", "search", "servers/detail/mods",
-     "pages/servers/ServerModBrowserPage.qml", ""),
-    ("servers/detail/packs", "resource_packs", "resourcepack", "servers/detail", "pages/servers/ServerModsPage.qml", ""),
+    (
+        "servers/detail/mods/browser",
+        "mod_browser_title_all",
+        "search",
+        "servers/detail/mods",
+        "pages/servers/ServerModBrowserPage.qml",
+        "",
+    ),
+    (
+        "servers/detail/packs",
+        "resource_packs",
+        "resourcepack",
+        "servers/detail",
+        "pages/servers/ServerModsPage.qml",
+        "",
+    ),
     ("servers/install", "server_install_title", "download", "servers", "pages/servers/ServerInstallPage.qml", ""),
-    ("servers/modpack", "mp_server_title", "modpack", "servers",
-     "pages/versions/ModpackPage.qml", ""),
-    ("servers/modpack/browse", "mp_browser_title", "search", "servers/modpack",
-     "pages/versions/ModpackBrowserPage.qml", ""),
+    ("servers/modpack", "mp_server_title", "modpack", "servers", "pages/versions/ModpackPage.qml", ""),
+    (
+        "servers/modpack/browse",
+        "mp_browser_title",
+        "search",
+        "servers/modpack",
+        "pages/versions/ModpackBrowserPage.qml",
+        "",
+    ),
     # ── 联机 ───────────────────────────────────────────────────
     ("online", "online_title", "online", "", "pages/online/OnlinePage.qml", "online_description"),
     ("online/create", "online_create_title", "add", "online", "pages/online/OnlinePage.qml", ""),
@@ -207,17 +264,42 @@ _ROUTE_TABLE: Tuple[Tuple[str, str, str, str, str, str], ...] = (
     ("tools/fortune", "tool_fortune_title", "dice", "tools", "pages/tools/FortunePage.qml", "tool_fortune_desc"),
     ("tools/fact", "tool_fact_title", "bulb", "tools", "pages/tools/FactPage.qml", "tool_fact_desc"),
     ("tools/quiz", "tool_quiz_title", "guide", "tools", "pages/tools/QuizPage.qml", "tool_quiz_desc"),
-    ("tools/download", "tool_download_title", "download", "tools", "pages/tools/DownloadPage.qml", "tool_download_desc"),
+    (
+        "tools/download",
+        "tool_download_title",
+        "download",
+        "tools",
+        "pages/tools/DownloadPage.qml",
+        "tool_download_desc",
+    ),
     #: 相关网站：工具箱的二级页，不占 12 个一级领域。
     ("tools/links", "links_title", "link", "tools", "pages/tools/LinksPage.qml", "links_description"),
     # ── 成就 ───────────────────────────────────────────────────
     ("achievements", "ach_stats_title", "trophy", "", "pages/achievements/AchievementsPage.qml", ""),
-    ("achievements/category", "ach_category_title", "folder", "achievements",
-     "pages/achievements/AchievementCategoryPage.qml", ""),
-    ("achievements/detail", "ach_detail_title", "target", "achievements",
-     "pages/achievements/AchievementDetailPage.qml", ""),
-    ("achievements/cloud", "ach_cloud_title", "upload", "achievements",
-     "pages/achievements/AchievementCloudPage.qml", ""),
+    (
+        "achievements/category",
+        "ach_category_title",
+        "folder",
+        "achievements",
+        "pages/achievements/AchievementCategoryPage.qml",
+        "",
+    ),
+    (
+        "achievements/detail",
+        "ach_detail_title",
+        "target",
+        "achievements",
+        "pages/achievements/AchievementDetailPage.qml",
+        "",
+    ),
+    (
+        "achievements/cloud",
+        "ach_cloud_title",
+        "upload",
+        "achievements",
+        "pages/achievements/AchievementCloudPage.qml",
+        "",
+    ),
     # ── AGENT ──────────────────────────────────────────────────
     ("agent", "tab_agent", "agent", "", "pages/agent/AgentPage.qml", "agent_desc"),
     ("agent/sessions", "agent_sessions", "history", "agent", "pages/agent/AgentPage.qml", ""),
@@ -231,20 +313,50 @@ _ROUTE_TABLE: Tuple[Tuple[str, str, str, str, str, str], ...] = (
     # ── 设置 ───────────────────────────────────────────────────
     ("settings", "settings", "settings-gear", "", "pages/settings/SettingsPage.qml", ""),
     ("settings/launcher", "settings_tab_launcher", "rocket", "settings", "pages/settings/SettingsPage.qml", ""),
-    ("settings/dirs", "settings_game_dirs_title", "folder", "settings", "pages/settings/SettingsPage.qml",
-     "settings_game_dirs_desc"),
-    ("settings/account", "account_manager_title", "account", "settings", "pages/settings/SettingsPage.qml",
-     "account_manager_desc"),
+    (
+        "settings/dirs",
+        "settings_game_dirs_title",
+        "folder",
+        "settings",
+        "pages/settings/SettingsPage.qml",
+        "settings_game_dirs_desc",
+    ),
+    (
+        "settings/account",
+        "account_manager_title",
+        "account",
+        "settings",
+        "pages/settings/SettingsPage.qml",
+        "account_manager_desc",
+    ),
     ("settings/java", "settings_java_title", "bolt", "settings", "pages/settings/SettingsPage.qml", ""),
     ("settings/ai", "netread_account_title", "account", "settings", "pages/settings/SettingsPage.qml", ""),
     ("settings/theme", "settings_theme", "theme", "settings", "pages/settings/SettingsPage.qml", ""),
-    ("settings/music", "settings_wy_login_title", "music", "settings", "pages/settings/SettingsPage.qml",
-     "settings_wy_login_desc"),
+    (
+        "settings/music",
+        "settings_wy_login_title",
+        "music",
+        "settings",
+        "pages/settings/SettingsPage.qml",
+        "settings_wy_login_desc",
+    ),
     ("settings/plugin", "plugin_manager_title", "plugin", "settings", "pages/settings/SettingsPage.qml", ""),
-    ("settings/plugin/manager", "plugin_manager_title", "plugin", "settings/plugin",
-     "pages/settings/PluginManagerPage.qml", "plugin_manager_desc"),
-    ("settings/plugin/market", "plugin_market_title", "download", "settings/plugin",
-     "pages/settings/PluginMarketPage.qml", "plugin_market_desc"),
+    (
+        "settings/plugin/manager",
+        "plugin_manager_title",
+        "plugin",
+        "settings/plugin",
+        "pages/settings/PluginManagerPage.qml",
+        "plugin_manager_desc",
+    ),
+    (
+        "settings/plugin/market",
+        "plugin_market_title",
+        "download",
+        "settings/plugin",
+        "pages/settings/PluginMarketPage.qml",
+        "plugin_market_desc",
+    ),
     ("settings/log", "launcher_log", "note", "settings", "pages/settings/SettingsPage.qml", ""),
     ("settings/about", "about_title", "info", "settings", "pages/settings/SettingsPage.qml", ""),
     # ── 开发自查：组件画廊 ────────────────────────────────────────────
@@ -261,8 +373,18 @@ _ROUTE_TABLE: Tuple[Tuple[str, str, str, str, str, str], ...] = (
 
 #: 一级导航项的顺序（从上到下）。
 _NAV_ORDER: Tuple[str, ...] = (
-    "home", "versions", "resources", "servers", "online", "backups",
-    "music", "tools", "achievements", "agent", "bedrock", "settings",
+    "home",
+    "versions",
+    "resources",
+    "servers",
+    "online",
+    "backups",
+    "music",
+    "tools",
+    "achievements",
+    "agent",
+    "bedrock",
+    "settings",
 )
 
 #: 一级导航的**分组**：`(组 id, 组标题 i18n 键, 成员领域 id)`。
@@ -377,11 +499,7 @@ class NavBridge(QObject):
     #: 用户在确认框里选了"留下"（参数 = 域 id）。导航被取消，什么都不会发生。
     leaveCancelled = Signal(str)
 
-    def __init__(
-        self,
-        routes: Optional[Sequence[Route]] = None,
-        parent: Optional[QObject] = None,
-    ) -> None:
+    def __init__(self, routes: Optional[Sequence[Route]] = None, parent: Optional[QObject] = None) -> None:
         """
         Args:
             routes: 覆盖路由表（测试用）。默认用内置表。
@@ -536,7 +654,7 @@ class NavBridge(QObject):
         target = self._stack[len(self._stack) - 1 - count][0]
         if self._guard_blocks(target):
             return self._block_for_guard(target, dict(self._stack[len(self._stack) - 1 - count][1]))
-        del self._stack[len(self._stack) - count:]
+        del self._stack[len(self._stack) - count :]
         self._announce()
         return True
 
@@ -752,13 +870,7 @@ class NavBridge(QObject):
         return self.add_plugin_route(routeId, titleKey, qmlUrl, owner)
 
     def add_plugin_route(
-        self,
-        route_id: str,
-        title: str,
-        qml_url_text: str,
-        owner: str,
-        icon: str = "plugin",
-        order: int = 0,
+        self, route_id: str, title: str, qml_url_text: str, owner: str, icon: str = "plugin", order: int = 0
     ) -> bool:
         """登记一条插件页面路由（v2 契约：id / title / icon / order / qml_url）。
 
@@ -825,10 +937,7 @@ class NavBridge(QObject):
         * 每删一条发一次 pluginRouteRemoved(rid)，导航栏据此刷新。
         """
         owner_text = str(owner or "")
-        removed = [
-            rid for rid, route in self._routes.items()
-            if route.source == "plugin" and route.owner == owner_text
-        ]
+        removed = [rid for rid, route in self._routes.items() if route.source == "plugin" and route.owner == owner_text]
         if not removed:
             return 0
         for rid in removed:
@@ -863,13 +972,11 @@ class NavBridge(QObject):
         # 内置领域顺序由 _NAV_ORDER 冻结；插件页只排它们自己那一段（order 稳定排序，
         # 同 order 按登记先后），不参与 12 个领域的重排。
         plugin_roots = sorted(
-            (rid for rid in self._roots if self._routes.get(rid) is not None
-             and self._routes[rid].source == "plugin"),
+            (rid for rid in self._roots if self._routes.get(rid) is not None and self._routes[rid].source == "plugin"),
             key=lambda rid: self._routes[rid].order,
         )
         ordered_roots = [
-            rid for rid in self._roots
-            if self._routes.get(rid) is None or self._routes[rid].source != "plugin"
+            rid for rid in self._roots if self._routes.get(rid) is None or self._routes[rid].source != "plugin"
         ] + plugin_roots
         items: List[Dict[str, Any]] = []
         for route_id in ordered_roots:
@@ -921,8 +1028,7 @@ class NavBridge(QObject):
             return False
         if not self._available(route):
             self._fail(
-                f"{route_id} 仅 {route.platform} 平台支持（当前平台 {host_platform()}）—— "
-                "该领域的页面不会打开"
+                f"{route_id} 仅 {route.platform} 平台支持（当前平台 {host_platform()}）—— " "该领域的页面不会打开"
             )
             return False
 
@@ -938,8 +1044,7 @@ class NavBridge(QObject):
         if len(self._stack) >= MAX_DEPTH:
             dropped = self._stack.pop(0)
             logger.warning(
-                "栈深达到上限 %d，已丢弃栈底 %s（保留离当前最近的 %d 帧）",
-                MAX_DEPTH, dropped[0], MAX_DEPTH - 1,
+                "栈深达到上限 %d，已丢弃栈底 %s（保留离当前最近的 %d 帧）", MAX_DEPTH, dropped[0], MAX_DEPTH - 1
             )
         self._stack.append((route_id, clean))
         if announce:

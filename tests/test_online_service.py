@@ -56,7 +56,6 @@ from services.online_service import (
     parse_mc_port,
 )
 
-
 # ─── 假对象（形状对齐真实对手方，但绝不碰网络/进程）─────────────
 
 
@@ -231,11 +230,9 @@ def test_sort_player_list_puts_host_first():
 
 
 def test_format_member_lines_renders_icons_and_vendor():
-    lines = format_member_lines([
-        {"name": "Host", "vendor": "FMCL 1", "kind": "HOST"},
-        {"name": "Guest", "vendor": "HMCL", "kind": "GUEST"},
-        {},
-    ])
+    lines = format_member_lines(
+        [{"name": "Host", "vendor": "FMCL 1", "kind": "HOST"}, {"name": "Guest", "vendor": "HMCL", "kind": "GUEST"}, {}]
+    )
     assert lines == ["👑 Host · FMCL 1", "👤 Guest · HMCL", "👤 ? · ?"]
     assert format_member_lines([]) == [], "空列表由界面侧补『无成员』文案"
 
@@ -312,7 +309,7 @@ def test_is_platform_supported_matches_windows_only():
 def test_generate_lobby_code_shape():
     for _ in range(50):
         lobby = OnlineService.generate_lobby()
-        payload = lobby.full_code[len(LobbyCodeGenerator.FULL_CODE_PREFIX):]
+        payload = lobby.full_code[len(LobbyCodeGenerator.FULL_CODE_PREFIX) :]
         assert len(lobby.full_code) == LobbyCodeGenerator.CODE_LENGTH
         assert lobby.full_code.startswith("U/")
         assert [len(part) for part in payload.split("-")] == [4, 4, 4, 4]
@@ -341,11 +338,11 @@ def test_try_parse_accepts_lowercase_but_not_surrounding_space():
         "",
         "I",
         "U/",
-        "U/ABCD-EFGH-JKLM-NPQ",          # 少一位
-        "U/ABCD-EFGH-JKLM-NPQRX",        # 多一位
-        "U/ABCD_EFGH_JKLM_NPQR",         # 分隔符不对
-        "U/ABCD-EFGH-JKLM-NPQ!",         # 非法字符
-        "ABCD-EFGH-JKLM-NPQR",           # 没有 U/ 前缀
+        "U/ABCD-EFGH-JKLM-NPQ",  # 少一位
+        "U/ABCD-EFGH-JKLM-NPQRX",  # 多一位
+        "U/ABCD_EFGH_JKLM_NPQR",  # 分隔符不对
+        "U/ABCD-EFGH-JKLM-NPQ!",  # 非法字符
+        "ABCD-EFGH-JKLM-NPQR",  # 没有 U/ 前缀
     ],
 )
 def test_try_parse_rejects_malformed(bad):
@@ -488,9 +485,19 @@ def test_launch_host_arguments(easytier_dir, monkeypatch):
     assert argv[0].endswith("easytier-core.exe")
     head = argv[1:14]
     assert head == [
-        "--no-tun", "--multi-thread", "--enable-kcp-proxy", "--enable-quic-proxy", "--use-smoltcp",
-        "--disable-sym-hole-punching", "--disable-ipv6", "--encryption-algorithm", "aes-gcm",
-        "--default-protocol", "tcp", "--compression", "zstd",
+        "--no-tun",
+        "--multi-thread",
+        "--enable-kcp-proxy",
+        "--enable-quic-proxy",
+        "--use-smoltcp",
+        "--disable-sym-hole-punching",
+        "--disable-ipv6",
+        "--encryption-algorithm",
+        "aes-gcm",
+        "--default-protocol",
+        "tcp",
+        "--compression",
+        "zstd",
     ]
     assert argv[argv.index("--network-name") + 1] == "scaffolding-mc-ABCD-EFGH"
     assert argv[argv.index("--network-secret") + 1] == "JKLM-NPQR"
@@ -512,7 +519,7 @@ def test_launch_host_whitelists_only_scf_port_when_mc_port_zero(easytier_dir, mo
     assert rc == 0
     assert argv.count("--tcp-whitelist") == 1 and argv.count("--udp-whitelist") == 1
     assert argv[argv.index("--tcp-whitelist") + 1] == "40000"
-    assert "0" not in argv[argv.index("--tcp-whitelist") + 1: argv.index("--tcp-whitelist") + 2]
+    assert "0" not in argv[argv.index("--tcp-whitelist") + 1 : argv.index("--tcp-whitelist") + 2]
 
 
 def test_launch_guest_arguments(easytier_dir, monkeypatch):
@@ -539,8 +546,7 @@ def test_launch_latency_first_switch(easytier_dir, monkeypatch):
 def test_launch_fails_when_not_installed(tmp_path, monkeypatch):
     spawned: List[List[str]] = []
     monkeypatch.setattr(
-        "services.online_service.subprocess.Popen",
-        lambda args, **kwargs: (spawned.append(args), FakeProc())[1],
+        "services.online_service.subprocess.Popen", lambda args, **kwargs: (spawned.append(args), FakeProc())[1]
     )
     manager = make_manager(tmp_path, run=lambda *a, **k: FakeCompleted())
     assert manager.is_installed is False
@@ -568,12 +574,14 @@ def test_launch_primes_relay_cache_without_starting_prefetch_thread(easytier_dir
 
 def test_discover_host_parses_peer_list(easytier_dir):
     """peer 列表里找 ``scaffolding-mc-server-<port>`` 主机，非法端口/空 ipv4 都跳过。"""
-    payload = json.dumps([
-        {"hostname": "someone-else", "ipv4": "10.0.0.9"},
-        {"hostname": "scaffolding-mc-server-not-a-port", "ipv4": "1.2.3.4"},
-        {"hostname": "scaffolding-mc-server-40000", "ipv4": ""},
-        {"hostname": "scaffolding-mc-server-40000", "ipv4": "10.114.51.41"},
-    ])
+    payload = json.dumps(
+        [
+            {"hostname": "someone-else", "ipv4": "10.0.0.9"},
+            {"hostname": "scaffolding-mc-server-not-a-port", "ipv4": "1.2.3.4"},
+            {"hostname": "scaffolding-mc-server-40000", "ipv4": ""},
+            {"hostname": "scaffolding-mc-server-40000", "ipv4": "10.114.51.41"},
+        ]
+    )
     manager = make_manager(easytier_dir, run=lambda args, **kw: FakeCompleted(0, payload, ""))
     manager._running = True
     manager._rpc_port = 45678
@@ -595,9 +603,9 @@ def test_discover_host_returns_none_when_not_running(easytier_dir):
     [
         ("[MOTD]A Minecraft Server[/MOTD][AD]25565[/AD]", (25565, "A Minecraft Server")),
         ("[MOTD]乱码 §e大厅[/MOTD][AD]5000[/AD]", (5000, "乱码 §e大厅")),
-        ("[AD]12345[/AD]", (12345, "Unknown")),          # 没有 MOTD 用 Unknown 兜底
-        ("[MOTD][/MOTD][AD]25565[/AD]", (25565, "")),    # 空 MOTD 就是空串
-        ("[MOTD]only motd[/MOTD]", None),                # AD 缺失即丢弃
+        ("[AD]12345[/AD]", (12345, "Unknown")),  # 没有 MOTD 用 Unknown 兜底
+        ("[MOTD][/MOTD][AD]25565[/AD]", (25565, "")),  # 空 MOTD 就是空串
+        ("[MOTD]only motd[/MOTD]", None),  # AD 缺失即丢弃
         ("garbage", None),
         ("", None),
         ("[MOTD]a[/MOTD][MOTD]b[/MOTD][AD]7[/AD]", (7, "a")),  # 取第一个 MOTD
@@ -618,7 +626,7 @@ def test_parse_broadcast_message_defaults_are_the_class_regexes():
 def test_read_varint_and_write_varint_roundtrip():
     from services.online_service import _read_varint, _write_varint
 
-    for value in (0, 1, 127, 128, 25565, 767, 2 ** 21, 2 ** 31 - 1):
+    for value in (0, 1, 127, 128, 25565, 767, 2**21, 2**31 - 1):
         buf = bytearray()
         _write_varint(buf, value)
         assert _read_varint(FakeSock([bytes(buf)])) == value
@@ -657,10 +665,10 @@ def test_scaffolding_server_frame_parsing_handles_partial_and_packed_frames():
 @pytest.mark.parametrize(
     "bad",
     [
-        b"",                                       # 空
-        bytes([0]),                                # 类型长度 0
-        bytes([129]) + b"x" * 4,                   # 类型长度 > 128
-        bytes([3]) + b"abc",                       # 头部还没凑齐
+        b"",  # 空
+        bytes([0]),  # 类型长度 0
+        bytes([129]) + b"x" * 4,  # 类型长度 > 128
+        bytes([3]) + b"abc",  # 头部还没凑齐
         struct.pack(">B", 3) + b"abc" + struct.pack(">I", 70000),  # body 长度越界
     ],
 )
@@ -723,10 +731,7 @@ def test_scaffolding_client_fetch_profiles_only_notifies_on_change():
         client._sock = FakeSock(payload(items))
         client._fetch_profiles()
 
-    assert [[p["machine_id"] for p in batch] for batch in seen] == [
-        ["m-host", "m-guest"],
-        ["m-host", "m-guest", "m-3"],
-    ]
+    assert [[p["machine_id"] for p in batch] for batch in seen] == [["m-host", "m-guest"], ["m-host", "m-guest", "m-3"]]
     assert client.profiles[-1]["name"] == "T"
 
 
@@ -736,19 +741,19 @@ def test_scaffolding_client_fetch_profiles_only_notifies_on_change():
 @pytest.mark.parametrize(
     "raw,expected",
     [
-        ("", (25565, "25565")),          # 空串回落到 25565
+        ("", (25565, "25565")),  # 空串回落到 25565
         ("   ", (25565, "25565")),
         ("25565", (25565, "25565")),
         (" 25565 ", (25565, "25565")),
         ("1", (1, "1")),
         ("65535", (65535, "65535")),
-        ("0", (None, "0")),              # 越界
+        ("0", (None, "0")),  # 越界
         ("65536", (None, "65536")),
         ("-1", (None, "-1")),
         ("abc", (None, "abc")),
         ("25 565", (None, "25 565")),
         ("0x10", (None, "0x10")),
-        ("+5", (5, "+5")),               # int() 接受正号，改造前就是这样
+        ("+5", (5, "+5")),  # int() 接受正号，改造前就是这样
     ],
 )
 def test_parse_mc_port(raw, expected):
@@ -849,6 +854,3 @@ def test_urllib_is_not_touched_when_dependencies_are_injected(tmp_path, monkeypa
     manager = make_manager(base, urlopen=lambda req, timeout=None, **kw: Resp())
     assert manager.download() is False, "坏 zip 要返回 False 而不是抛异常"
     assert manager._speed_test_download_urls(["https://x"], "ua", lambda req, timeout=None: Resp()) == ["https://x"]
-
-
-

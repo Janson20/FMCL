@@ -70,12 +70,7 @@ class TaskContext:
     # ─── 上报 ───────────────────────────────────────────────
 
     def progress(
-        self,
-        current: int,
-        total: int = 0,
-        message: str = "",
-        level: str = "info",
-        title: Optional[str] = None,
+        self, current: int, total: int = 0, message: str = "", level: str = "info", title: Optional[str] = None
     ) -> None:
         """上报进度。``total <= 0`` 表示不确定进度。"""
         handler = self._on_progress
@@ -361,11 +356,7 @@ class TaskRunner:
             self._workers = alive
             while len(self._workers) < self.max_workers:
                 idx = len(self._workers)
-                worker = threading.Thread(
-                    target=self._worker_loop,
-                    name=f"{self.name}-{idx}",
-                    daemon=True,
-                )
+                worker = threading.Thread(target=self._worker_loop, name=f"{self.name}-{idx}", daemon=True)
                 self._workers.append(worker)
                 worker.start()
 

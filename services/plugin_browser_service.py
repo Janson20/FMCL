@@ -187,9 +187,7 @@ def install_plugin(
 
 
 def update_plugin_from_market(
-    pm: Any,
-    pid: str,
-    progress_callback: Optional[Callable[[str, int, int], None]] = None,
+    pm: Any, pid: str, progress_callback: Optional[Callable[[str, int, int], None]] = None
 ) -> Tuple[bool, str]:
     """从市场更新已装插件（原 ``_update_plugin`` 里 ``_do_update`` 的那次调用，逐字）。
 
@@ -220,9 +218,7 @@ def has_ungranted_permissions(pm: Any, pid: str) -> bool:
 
 
 def enable_installed_plugin(
-    pm: Any,
-    pid: str,
-    before_enable: Optional[Callable[[str], None]] = None,
+    pm: Any, pid: str, before_enable: Optional[Callable[[str], None]] = None
 ) -> Tuple[bool, str]:
     """加载 + 启用已装插件。
 
@@ -325,9 +321,7 @@ class PluginBrowserService(Service):
 
     @staticmethod
     def update_plugin_from_market(
-        pm: Any,
-        pid: str,
-        progress_callback: Optional[Callable[[str, int, int], None]] = None,
+        pm: Any, pid: str, progress_callback: Optional[Callable[[str, int, int], None]] = None
     ) -> Tuple[bool, str]:
         """从市场更新（原 ``_update_plugin`` 的那次调用）。"""
         return update_plugin_from_market(pm, pid, progress_callback)
@@ -344,9 +338,7 @@ class PluginBrowserService(Service):
 
     @staticmethod
     def enable_installed_plugin(
-        pm: Any,
-        pid: str,
-        before_enable: Optional[Callable[[str], None]] = None,
+        pm: Any, pid: str, before_enable: Optional[Callable[[str], None]] = None
     ) -> Tuple[bool, str]:
         """加载 + 启用（原 ``_enable_plugin`` 的 ``try/except`` 内核）。"""
         return enable_installed_plugin(pm, pid, before_enable)

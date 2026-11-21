@@ -46,9 +46,7 @@ class CoverError(Exception):
 
 #: 会被当成「缩略图参数」摘掉的查询键（只摘这些，别的参数原样留着 ——
 #: 有些 CDN 的参数带签名，乱摘会 403）
-_RESIZE_PARAMS = frozenset(
-    {"param", "thumbnail", "thumb", "w", "h", "width", "height", "size", "quality"}
-)
+_RESIZE_PARAMS = frozenset({"param", "thumbnail", "thumb", "w", "h", "width", "height", "size", "quality"})
 #: 允许出现在文件名里的图片后缀（判断 URL 时不区分大小写）
 _IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".avif")
 #: 扩展名等价表：判断「用户给的扩展名对不对」时用
@@ -92,11 +90,7 @@ def original_url(url: str) -> str:
         return ""
     base, _, fragment = text.partition("#")
     path, _, query = base.partition("?")
-    kept = [
-        pair
-        for pair in query.split("&")
-        if pair and pair.split("=", 1)[0].lower() not in _RESIZE_PARAMS
-    ]
+    kept = [pair for pair in query.split("&") if pair and pair.split("=", 1)[0].lower() not in _RESIZE_PARAMS]
     # B站 / 部分 CDN 把尺寸写在路径后缀里：xxx.jpg@320w_320h.webp
     trimmed = _BILIBILI_SUFFIX.sub("", path)
     if trimmed != path and Path(trimmed).suffix.lower() in _IMAGE_SUFFIXES:

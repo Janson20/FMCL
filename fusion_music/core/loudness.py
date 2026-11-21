@@ -43,7 +43,7 @@ RELATIVE_GATE_LU = 10.0
 CALIBRATION_DB = -0.691
 
 BLOCK_SECONDS = 0.4
-BLOCK_STEP_SECONDS = 0.1          # 400ms 块 / 100ms 步进 = 75% 重叠
+BLOCK_STEP_SECONDS = 0.1  # 400ms 块 / 100ms 步进 = 75% 重叠
 #: 短于一个完整块的曲子（铃声、试听片段）至少要有这么长才勉强能测
 MIN_BLOCK_SECONDS = 0.1
 
@@ -51,7 +51,7 @@ MIN_BLOCK_SECONDS = 0.1
 #: 纯 Python 的逐样本滤波成本也随之降到 1/6（见 tools/probe_loudness_cost.py）
 ANALYSIS_RATE = 8000
 
-Biquad = Tuple[float, float, float, float, float]   # b0 b1 b2 a1 a2（已归一化）
+Biquad = Tuple[float, float, float, float, float]  # b0 b1 b2 a1 a2（已归一化）
 Samples = Union[Sequence[float], Sequence[Sequence[float]]]
 
 #: 样本量级的上界，用来把 NaN / inf 一并挡掉（合法样本远小于它）
@@ -64,12 +64,11 @@ _PRE_FILTER_VB_EXP = 0.4996667741545416
 _RLB_FILTER = (38.13547087602444, 0.5003270373238773)
 
 
-def high_shelf_coeffs(rate: int, f0: float, gain_db: float, q: float,
-                      vb_exp: float = _PRE_FILTER_VB_EXP) -> Biquad:
+def high_shelf_coeffs(rate: int, f0: float, gain_db: float, q: float, vb_exp: float = _PRE_FILTER_VB_EXP) -> Biquad:
     """BS.1770 的一级滤波器（高频搁架），预畸变双线性变换。"""
     k = math.tan(math.pi * f0 / rate)
     vh = 10.0 ** (gain_db / 20.0)
-    vb = vh ** vb_exp
+    vb = vh**vb_exp
     a0 = 1.0 + k / q + k * k
     return (
         (vh + vb * k / q + k * k) / a0,
@@ -84,13 +83,7 @@ def high_pass_coeffs(rate: int, f0: float, q: float) -> Biquad:
     """BS.1770 的二级滤波器（RLB 高通）：b 恒为 [1, -2, 1]。"""
     k = math.tan(math.pi * f0 / rate)
     a0 = 1.0 + k / q + k * k
-    return (
-        1.0,
-        -2.0,
-        1.0,
-        2.0 * (k * k - 1.0) / a0,
-        (1.0 - k / q + k * k) / a0,
-    )
+    return (1.0, -2.0, 1.0, 2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0)
 
 
 def k_weighting_coeffs(rate: int) -> Tuple[Biquad, Biquad]:
@@ -188,8 +181,7 @@ class AnalysisResult:
 class _Channel:
     """单声道的滤波器状态 + 100ms 段能量累加。"""
 
-    __slots__ = ("x1", "x2", "y1", "y2", "u1", "u2", "v1", "v2",
-                 "segments", "cur", "count", "peak")
+    __slots__ = ("x1", "x2", "y1", "y2", "u1", "u2", "v1", "v2", "segments", "cur", "count", "peak")
 
     def __init__(self) -> None:
         self.x1 = self.x2 = self.y1 = self.y2 = 0.0
@@ -199,8 +191,7 @@ class _Channel:
         self.count = 0
         self.peak = 0.0
 
-    def push(self, data: Sequence[float], stage1: Biquad, stage2: Biquad,
-             step: int) -> None:
+    def push(self, data: Sequence[float], stage1: Biquad, stage2: Biquad, step: int) -> None:
         """过滤一段样本并累加段能量。
 
         两级 biquad 与累加写在同一个紧循环里（整个分析唯一的热点），
@@ -360,7 +351,7 @@ class LoudnessMeter:
                 summed = window
             else:
                 if len(window) < len(summed):
-                    summed = summed[:len(window)]
+                    summed = summed[: len(window)]
                 summed = [a + b for a, b in zip(summed, window)]
         if not summed:
             return []

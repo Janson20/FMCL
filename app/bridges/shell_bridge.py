@@ -216,9 +216,12 @@ class ShellBridge(QObject):
         else:
             self._timer.start(self._timeout_ms)  # start() 会自动重排已有计时
         self.statusChanged.emit()
-        logger.debug("状态条：%s（%s，%s）", message, normalized,
-                     "进行中（不自动清空）" if normalized == STATUS_LOADING
-                     else "%d ms 后自动清空" % self._timeout_ms)
+        logger.debug(
+            "状态条：%s（%s，%s）",
+            message,
+            normalized,
+            "进行中（不自动清空）" if normalized == STATUS_LOADING else "%d ms 后自动清空" % self._timeout_ms,
+        )
 
     @Slot()
     def clearStatus(self) -> None:  # noqa: N802

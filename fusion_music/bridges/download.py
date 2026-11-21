@@ -16,7 +16,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from PySide6.QtCore import (
-    QAbstractListModel, QByteArray, QModelIndex, Property, QObject, Qt, QTimer, QUrl, Signal, Slot,
+    QAbstractListModel,
+    QByteArray,
+    QModelIndex,
+    Property,
+    QObject,
+    Qt,
+    QTimer,
+    QUrl,
+    Signal,
+    Slot,
 )
 
 from .. import paths, shellopen
@@ -31,16 +40,38 @@ POLL_INTERVAL_MS = 300
 
 #: 任务列表暴露给 QML 的角色（QML 里直接写名字即可）
 _ROLE_KEYS: List[str] = [
-    "id", "uid", "name", "singer", "album", "source", "sourceText", "cover",
-    "quality", "qualityLabel", "qualityActual", "qualityActualLabel", "degraded",
-    "state", "stateText", "active", "finished", "progress", "sizeText", "speedText",
-    "error", "warning", "path", "fileName", "directory",
+    "id",
+    "uid",
+    "name",
+    "singer",
+    "album",
+    "source",
+    "sourceText",
+    "cover",
+    "quality",
+    "qualityLabel",
+    "qualityActual",
+    "qualityActualLabel",
+    "degraded",
+    "state",
+    "stateText",
+    "active",
+    "finished",
+    "progress",
+    "sizeText",
+    "speedText",
+    "error",
+    "warning",
+    "path",
+    "fileName",
+    "directory",
 ]
+
 
 class _Emitter(QObject):
     """工作线程 → 主线程的投递点。"""
 
-    event = Signal(str, object)   # kind, 任务快照
+    event = Signal(str, object)  # kind, 任务快照
 
 
 class DownloadListModel(QAbstractListModel):
@@ -93,12 +124,12 @@ class DownloadListModel(QAbstractListModel):
 
 
 class DownloadController(QObject):
-    changed = Signal()                 # 任务列表 / 计数变了
+    changed = Signal()  # 任务列表 / 计数变了
     message = Signal(str)
     errorOccurred = Signal(str)
-    summary = Signal(str)              # 一批任务结束时的汇总
+    summary = Signal(str)  # 一批任务结束时的汇总
     fileCompleted = Signal(str, object)  # 本地路径, 任务快照（「加入本地曲库」用）
-    playRequested = Signal(object)     # 要播放刚下好的文件（曲目字典）
+    playRequested = Signal(object)  # 要播放刚下好的文件（曲目字典）
 
     def __init__(self, config, parent=None):
         super().__init__(parent)
@@ -107,9 +138,7 @@ class DownloadController(QObject):
         self._emitter = _Emitter(self)
         self._emitter.event.connect(self._on_event)
         self._manager = DownloadManager(
-            config,
-            concurrency=config.get("download.concurrency", 2),
-            on_event=self._from_worker,
+            config, concurrency=config.get("download.concurrency", 2), on_event=self._from_worker
         )
         self._poll = QTimer(self)
         self._poll.setInterval(POLL_INTERVAL_MS)
@@ -145,8 +174,7 @@ class DownloadController(QObject):
                 self._batch_error = str(snapshot.get("error") or "")
             # 「完成后加入本地音乐」是逐次下载的选项（对话框里能改），
             # 所以按快照里的勾选决定，而不是回头读设置
-            if state == downloader.STATE_DONE and snapshot.get("path") \
-                    and snapshot.get("addToLibrary"):
+            if state == downloader.STATE_DONE and snapshot.get("path") and snapshot.get("addToLibrary"):
                 self.fileCompleted.emit(str(snapshot["path"]), snapshot)
         self.refresh()
         if not self._manager.active_count():
@@ -237,9 +265,7 @@ class DownloadController(QObject):
             "embedCover": options.embed_cover,
             "duplicate": options.duplicate,
             "addToLibrary": options.add_to_library,
-            "concurrency": self._manager.clamp_concurrency(
-                self._config.get("download.concurrency", 2)
-            ),
+            "concurrency": self._manager.clamp_concurrency(self._config.get("download.concurrency", 2)),
             "tagsAvailable": self.tagsAvailable,
         }
 
@@ -265,13 +291,15 @@ class DownloadController(QObject):
                 if quality == downloader.AUTO_QUALITY
                 else downloader.quality_label(quality)
             )
-            out.append({
-                "id": quality,
-                "name": name,
-                "count": len(prepared),
-                "size": total,
-                "sizeText": downloader.human_size(total) if total else "",
-            })
+            out.append(
+                {
+                    "id": quality,
+                    "name": name,
+                    "count": len(prepared),
+                    "size": total,
+                    "sizeText": downloader.human_size(total) if total else "",
+                }
+            )
         return out
 
     @Slot(str, result=str)
@@ -399,7 +427,8 @@ class DownloadController(QObject):
     @Slot(result=int)
     def retryFailed(self) -> int:  # noqa: N802
         count = sum(
-            1 for item in self._manager.items()
+            1
+            for item in self._manager.items()
             if item.state == downloader.STATE_FAILED and self._manager.retry(item.id)
         )
         if count:
@@ -464,11 +493,19 @@ class DownloadController(QObject):
             track = resolve_local_metadata(path)
         except Exception as e:  # pragma: no cover - 读标签失败就用最小曲目信息
             logger.debug("读取下载文件失败 %s: %s", path, e)
-        payload = track.to_dict() if track is not None else {
-            "source": "local", "songmid": path, "path": path,
-            "name": item.track.name or Path(path).stem, "singer": item.track.singer,
-            "album": item.track.album, "cover": item.track.cover,
-        }
+        payload = (
+            track.to_dict()
+            if track is not None
+            else {
+                "source": "local",
+                "songmid": path,
+                "path": path,
+                "name": item.track.name or Path(path).stem,
+                "singer": item.track.singer,
+                "album": item.track.album,
+                "cover": item.track.cover,
+            }
+        )
         self.playRequested.emit(payload)
 
     @Slot(int)
@@ -575,9 +612,6 @@ def _downloadable(tracks: Any) -> List[Dict[str, Any]]:
         seen.add(key)
         out.append(data)
     return out
-
-
-
 
 
 def _as_bool(value: Any, default: Optional[bool]) -> Optional[bool]:

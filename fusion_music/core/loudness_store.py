@@ -42,9 +42,9 @@ MIN_SOURCE_SAMPLES = 5
 SOURCE_OFFSET_LIMIT_DB = 6.0
 
 #: 测定方式
-METHOD_DECODE = "decode"       # 解码后实测
-METHOD_TAG = "tag"             # 读音频文件里的 ReplayGain 标签
-METHOD_OFFSET = "offset"       # 按同音源中位增益兜底
+METHOD_DECODE = "decode"  # 解码后实测
+METHOD_TAG = "tag"  # 读音频文件里的 ReplayGain 标签
+METHOD_OFFSET = "offset"  # 按同音源中位增益兜底
 
 
 @dataclass(frozen=True)
@@ -54,16 +54,17 @@ class Measurement:
     uid: str
     loudness_lufs: Optional[float]
     peak: float
-    seconds: float = 0.0          # 实际分析了多少秒音频
-    partial: bool = True          # 是否只分析了前一段（流媒体 / 提前中断）
-    source: str = ""              # 音源 id，用于音源级兜底
+    seconds: float = 0.0  # 实际分析了多少秒音频
+    partial: bool = True  # 是否只分析了前一段（流媒体 / 提前中断）
+    source: str = ""  # 音源 id，用于音源级兜底
     method: str = METHOD_DECODE
-    ok: bool = True               # 是否成功测出响度
+    ok: bool = True  # 是否成功测出响度
     at: float = 0.0
 
     @classmethod
-    def from_result(cls, uid: str, result: AnalysisResult, *, source: str = "",
-                    partial: bool = True, method: str = METHOD_DECODE) -> "Measurement":
+    def from_result(
+        cls, uid: str, result: AnalysisResult, *, source: str = "", partial: bool = True, method: str = METHOD_DECODE
+    ) -> "Measurement":
         return cls(
             uid=str(uid),
             loudness_lufs=result.loudness_lufs,
@@ -79,9 +80,15 @@ class Measurement:
     @classmethod
     def failure(cls, uid: str, *, source: str = "", method: str = METHOD_DECODE) -> "Measurement":
         return cls(
-            uid=str(uid), loudness_lufs=None, peak=0.0, seconds=0.0,
-            partial=True, source=str(source or ""), method=str(method),
-            ok=False, at=time.time(),
+            uid=str(uid),
+            loudness_lufs=None,
+            peak=0.0,
+            seconds=0.0,
+            partial=True,
+            source=str(source or ""),
+            method=str(method),
+            ok=False,
+            at=time.time(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -129,9 +136,7 @@ def gain_db_for(
     """测量值 → 增益（dB）。没有测量值、或测量失败时返回 0 dB。"""
     if measurement is None or not measurement.ok:
         return 0.0
-    ceiling = (
-        loudness.PARTIAL_PEAK_CEILING if measurement.partial else loudness.DEFAULT_PEAK_CEILING
-    )
+    ceiling = loudness.PARTIAL_PEAK_CEILING if measurement.partial else loudness.DEFAULT_PEAK_CEILING
     return loudness.gain_db(
         measurement.loudness_lufs,
         measurement.peak,
@@ -285,9 +290,7 @@ class LoudnessStore:
             "measured": len(measured),
             "failed": len(failed),
             "bytes": size,
-            "avgLoudness": (
-                round(sum(loudness_values) / len(loudness_values), 2) if loudness_values else None
-            ),
+            "avgLoudness": (round(sum(loudness_values) / len(loudness_values), 2) if loudness_values else None),
         }
 
     # ── 内部 ────────────────────────────────────────────────

@@ -63,12 +63,7 @@ SHOT_DIR: Optional[Path] = None
 SHOTS: List[str] = []
 
 QML_ERROR_MARKERS = ("is not defined", "TypeError", "Unable to assign", "Cannot assign", "ReferenceError")
-BENIGN_MARKERS = (
-    "This plugin does not support",
-    "QFont::setPointSize",
-    "propagateSizeHints",
-    "Failed to create",
-)
+BENIGN_MARKERS = ("This plugin does not support", "QFont::setPointSize", "propagateSizeHints", "Failed to create")
 
 
 # ─── 假服务 ────────────────────────────────────────────────────
@@ -139,8 +134,12 @@ class FakeInstall:
             time.sleep(self.install_delay_ms / 1000.0 / total)
         self.calls.append(("install_done", str(version_id), str(loader)))
         return {
-            "ok": True, "state": "done", "requested": version_id,
-            "installed": self.installed_id, "loader": loader, "loaderName": "Forge",
+            "ok": True,
+            "state": "done",
+            "requested": version_id,
+            "installed": self.installed_id,
+            "loader": loader,
+            "loaderName": "Forge",
         }
 
     def emit_status(self, key: str, level: str, params: Dict[str, Any]) -> None:
@@ -320,8 +319,7 @@ def settle(timeout_ms: int = 2000) -> None:
     waited = 0
     while waited < timeout_ms:
         pages = [
-            child for child in stack.childItems()
-            if child.objectName().endswith("Page") and child.property("visible")
+            child for child in stack.childItems() if child.objectName().endswith("Page") and child.property("visible")
         ]
         if len(pages) <= 1:
             return
@@ -335,8 +333,7 @@ def click(target: Any) -> None:
     settle()
     centre = target.mapToScene(QPointF(target.width() / 2, target.height() / 2))
     global_pos = ROOT.mapToGlobal(centre)
-    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
-                                (QEvent.MouseButtonRelease, Qt.NoButton)):
+    for event_type, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
         APP.sendEvent(ROOT, QMouseEvent(event_type, centre, global_pos, Qt.LeftButton, buttons, Qt.NoModifier))
         QTest.qWait(40)
 
@@ -399,10 +396,22 @@ def main() -> int:
     # ── 0. 从版本页的入口进向导（3.2 的按钮 → 3.3 的页面）──
     #: 版本页要先有数据才显示内容区（三态里 loading/empty 都不显示工具条），
     #: 所以先喂一行已安装版本，否则那个入口按钮根本不在视觉树里。
-    VERSIONS.on_versions([{
-        "id": "1.20.4", "display": "1.20.4  (1.20.4)", "vanilla": "1.20.4", "loader": "",
-        "loaderVersion": "", "hasLoader": False, "state": "original", "reliable": True, "javaMajor": 17,
-    }], "")
+    VERSIONS.on_versions(
+        [
+            {
+                "id": "1.20.4",
+                "display": "1.20.4  (1.20.4)",
+                "vanilla": "1.20.4",
+                "loader": "",
+                "loaderVersion": "",
+                "hasLoader": False,
+                "state": "original",
+                "reliable": True,
+                "javaMajor": 17,
+            }
+        ],
+        "",
+    )
     NAV.reset()
     NAV.push("versions")
     settle()
@@ -416,12 +425,29 @@ def main() -> int:
     report["objectNames"] = {
         name: item(name) is not None
         for name in (
-            "installPane", "installFormCard", "installVersionId", "installLoader",
-            "installCompatBar", "installStartButton", "installModpackButton",
-            "installVersionsCard", "installTabRelease", "installTabSnapshot", "installCounts",
-            "installRefreshAvailable", "installPager", "installListLoading", "installListEmpty",
-            "installListError", "installVersionGrid", "installProgressCard", "installProgressBar",
-            "installResultBar", "installCancelButton", "installRetryButton", "installBackButton",
+            "installPane",
+            "installFormCard",
+            "installVersionId",
+            "installLoader",
+            "installCompatBar",
+            "installStartButton",
+            "installModpackButton",
+            "installVersionsCard",
+            "installTabRelease",
+            "installTabSnapshot",
+            "installCounts",
+            "installRefreshAvailable",
+            "installPager",
+            "installListLoading",
+            "installListEmpty",
+            "installListError",
+            "installVersionGrid",
+            "installProgressCard",
+            "installProgressBar",
+            "installResultBar",
+            "installCancelButton",
+            "installRetryButton",
+            "installBackButton",
         )
     }
     report["qml_errors_at_start"] = qml_errors(SINK.messages)
@@ -501,8 +527,9 @@ def main() -> int:
         click(chips[2])
     QTest.qWait(120)
     report["version_id_after_pick"] = str(INSTALL.property("versionId"))
-    report["field_text_after_pick"] = str(item("installVersionId").property("text")) \
-        if item("installVersionId") is not None else "<missing>"
+    report["field_text_after_pick"] = (
+        str(item("installVersionId").property("text")) if item("installVersionId") is not None else "<missing>"
+    )
 
     # ── 7. 安装：进度 + 取消（走真 `Tasks` 桥）──
     FAKE_INSTALL.install_plan = "wait_cancel"
@@ -518,8 +545,9 @@ def main() -> int:
     wait_until(lambda: float(INSTALL.property("progress")) > 0.0, timeout_ms=1500)
     #: 进度条文案要等**那一条**真的合并着发过来（100ms 一刷）：并行跑测试时 CPU 一忙，
     #: 早一步读到的还是空串或上一档（实测：`-n auto` 下这条断言偶发红）。
-    bar_label = lambda: str(item("installProgressBar").property("label")) \
-        if item("installProgressBar") is not None else ""
+    bar_label = lambda: (
+        str(item("installProgressBar").property("label")) if item("installProgressBar") is not None else ""
+    )
     wait_until(lambda: "/" in bar_label(), timeout_ms=2000)
     report["progress_moved"] = float(INSTALL.property("progress"))
     report["progress_label"] = bar_label()
@@ -537,8 +565,9 @@ def main() -> int:
     QTest.qWait(120)
     report["state_after_success"] = str(INSTALL.property("resultState"))
     report["result_bar_text"] = text_of("installResultBar")
-    report["result_level"] = str(item("installResultBar").property("level")) \
-        if item("installResultBar") is not None else "<missing>"
+    report["result_level"] = (
+        str(item("installResultBar").property("level")) if item("installResultBar") is not None else "<missing>"
+    )
     report["installed_signals"] = list(installed_events)
     report["install_done_calls"] = [call for call in calls_of("install_done")]
     report["installed_version"] = str(INSTALL.property("resultInstalled"))
@@ -576,9 +605,12 @@ def main() -> int:
     QTest.qWait(200)
     report["language_overlay_visible"] = visible("languageOverlay")
     report["language_title_nonempty"] = text_of("languageTitle") != ""
-    report["language_option_count"] = len(items_named("languageOption_zh_CN")) \
-        + len(items_named("languageOption_en_US")) + len(items_named("languageOption_ja_JP")) \
+    report["language_option_count"] = (
+        len(items_named("languageOption_zh_CN"))
+        + len(items_named("languageOption_en_US"))
+        + len(items_named("languageOption_ja_JP"))
         + len(items_named("languageOption_zh_TW"))
+    )
     click(item("languageConfirmButton"))
     QTest.qWait(200)
     report["language_overlay_closed"] = not visible("languageOverlay")
@@ -616,9 +648,11 @@ if __name__ == "__main__":
         traceback.print_exc()
         DEBUG = {
             "failed": repr(exc),
-            "names": sorted({
-                node.objectName() for node in _walk(ROOT.contentItem())
-            }) if ROOT is not None and ROOT.contentItem() is not None else [],
+            "names": (
+                sorted({node.objectName() for node in _walk(ROOT.contentItem())})
+                if ROOT is not None and ROOT.contentItem() is not None
+                else []
+            ),
             "route": str(NAV.property("currentRoute")),
             "available_state": INSTALL.property("availableState"),
             "messages": [str(message) for message in SINK.messages[-15:]],

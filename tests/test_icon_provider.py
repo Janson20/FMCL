@@ -189,8 +189,16 @@ def test_unknown_icon_returns_empty_image_and_warns(provider, caplog):
     assert fetch(provider, f"definitely-no-such-icon?color=%23{RED[1:]}").isNull()
 
 
-@pytest.mark.parametrize("image_id", ["", "Check?color=%23ff0000", "nested/check?color=%23ff0000",
-                                      "../../etc/passwd?color=%23ff0000", "check.svg?color=%23ff0000"])
+@pytest.mark.parametrize(
+    "image_id",
+    [
+        "",
+        "Check?color=%23ff0000",
+        "nested/check?color=%23ff0000",
+        "../../etc/passwd?color=%23ff0000",
+        "check.svg?color=%23ff0000",
+    ],
+)
 def test_illegal_names_are_rejected(provider, caplog, image_id):
     """命名规则与 `runtime_bridge.iconUrl` 同一条：小写 + 连字符，带目录/大写/扩展名都不认。"""
     with caplog.at_level("WARNING"):
@@ -244,7 +252,7 @@ def test_icon_url_helper_matches_what_qml_builds():
     """`icon_url()`（Python 侧给测试/证据脚本用）与 QML 拼出来的形状一致。"""
     url = ip.icon_url("check", RED)
     assert url == "image://fmcl-icon/check?color=%23ff0000"
-    assert ip.parse_request(url[len(ip.ICON_URL_PREFIX):]) == ("check", RED)
+    assert ip.parse_request(url[len(ip.ICON_URL_PREFIX) :]) == ("check", RED)
 
 
 def test_normalize_color_forms():
@@ -297,7 +305,7 @@ def test_cache_equivalent_spellings_share_one_entry():
 def test_cache_is_bounded():
     provider = fresh_provider()
     for index in range(ip.CACHE_LIMIT + 40):
-        color = "#{:06x}".format((index * 7919) % 0xffffff)
+        color = "#{:06x}".format((index * 7919) % 0xFFFFFF)
         fetch(provider, f"check?color=%23{color[1:]}", 24)
     assert provider.cacheSize <= ip.CACHE_LIMIT, "缓存必须有上限，不然长时间跑会一直涨"
     assert provider.requests >= ip.CACHE_LIMIT + 40
@@ -356,8 +364,20 @@ def test_icon_name_rule_is_the_same_as_the_runtime_bridge():
     """命名规则只能有一份判据（2.10 的 `Runtime.iconUrl` 与本 provider 同规则）。"""
     from app.bridges.runtime_bridge import _ICON_NAME_RE as runtime_re
 
-    samples = ["check", "folder-open", "a1", "mood-great", "Check", "check.svg", "nested/check",
-               "", "9lives", "check-", "-check", "check_icon"]
+    samples = [
+        "check",
+        "folder-open",
+        "a1",
+        "mood-great",
+        "Check",
+        "check.svg",
+        "nested/check",
+        "",
+        "9lives",
+        "check-",
+        "-check",
+        "check_icon",
+    ]
     for name in samples:
         assert bool(ip.ICON_NAME_RE.match(name)) == bool(runtime_re.match(name)), name
 
@@ -647,7 +667,11 @@ def run_dynamic_name_probe(tmp_path: Path) -> dict:
     script.write_text(DYNAMIC_NAME_PROBE, encoding="utf-8", newline="\n")
     done = subprocess.run(
         [sys.executable, "-X", "utf8", str(script), str(REPO_ROOT)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(REPO_ROOT),
     )
     stdout = done.stdout or ""
     errors = [ln for ln in stdout.splitlines() if ln.startswith("PROBE_ERROR=")]

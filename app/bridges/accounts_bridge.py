@@ -293,7 +293,7 @@ class AccountsBridge(QObject):
             rows = []
             for account in self._service.accounts():
                 row = dict(account)
-                row["current"] = (row["id"] == current_id and current_id != "")
+                row["current"] = row["id"] == current_id and current_id != ""
                 row["uuid_short"] = (str(row.get("uuid") or "")[:20] + "...") if row.get("uuid") else "-"
                 name = str(row.get("name", ""))
                 row["display_name"] = ("\u2605 " + name) if row["current"] else name

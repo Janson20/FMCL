@@ -26,8 +26,10 @@ logger = logging.getLogger(__name__)
 #: 所以每次打开领一个递增的号，界面拿它当 ``z`` 用。
 _layer_seq = itertools.count(1)
 
+
 class _Emitter(QObject):
     loaded = Signal(int, object)
+
 
 class DetailPageController(QObject):
     """覆盖层详情页的数据与开关状态。"""
@@ -128,8 +130,7 @@ class DetailPageController(QObject):
 
     def _start(self, seq: int, page_id: str, name: str) -> None:
         threading.Thread(
-            target=self._worker, args=(seq, page_id, name), daemon=True,
-            name=f"{self.__class__.__name__.lower()}-load",
+            target=self._worker, args=(seq, page_id, name), daemon=True, name=f"{self.__class__.__name__.lower()}-load"
         ).start()
 
     def _worker(self, seq: int, page_id: str, name: str) -> None:

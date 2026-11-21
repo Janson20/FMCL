@@ -378,11 +378,7 @@ def _crash_zip_sources(crash_files: Dict[str, Any]) -> List[tuple]:
 
 
 def export_crash_report(
-    crash_files: Dict[str, Any],
-    dest: str,
-    exit_code: int = -1,
-    *,
-    launcher_log: Optional[str] = None,
+    crash_files: Dict[str, Any], dest: str, exit_code: int = -1, *, launcher_log: Optional[str] = None
 ) -> Dict[str, Any]:
     """把一次崩溃的现场打包成 ZIP（旧界面 _export_crash_report 的服务化版本）。
 
@@ -434,9 +430,7 @@ def export_crash_report(
                 entries.append(unique)
 
             log_text = (
-                str(launcher_log)
-                if launcher_log is not None and str(launcher_log).strip()
-                else _launcher_log_text()
+                str(launcher_log) if launcher_log is not None and str(launcher_log).strip() else _launcher_log_text()
             )
             if log_text.strip():
                 archive.writestr("launcher.log", log_text.encode("utf-8", errors="replace"))
@@ -484,10 +478,7 @@ def export_crash_report(
         from structured_logger import slog
 
         slog.info(
-            "crash_report_exported",
-            exit_code=int(exit_code),
-            entry_count=len(entries),
-            skipped_count=len(skipped),
+            "crash_report_exported", exit_code=int(exit_code), entry_count=len(entries), skipped_count=len(skipped)
         )
     except Exception:
         pass
@@ -565,9 +556,7 @@ def save_ai_analysis(content: str, dest: str) -> Dict[str, Any]:
     return {"path": str(target), "bytes": size}
 
 
-def share_game_log(
-    crash_files: Dict[str, Any], *, uploader: Optional[Callable[[str], Optional[str]]] = None
-) -> str:
+def share_game_log(crash_files: Dict[str, Any], *, uploader: Optional[Callable[[str], Optional[str]]] = None) -> str:
     """把本次崩溃的游戏日志上传到 LogShare.CN，返回分享 URL。
 
     旧界面直接调 api.logshare.upload_game_log，这里只把“从崩溃文件表取
@@ -1027,12 +1016,7 @@ class CrashService(Service):
     # ─── 崩溃现场导出 / 日志分享 ─────────────────────────────
 
     def export_crash_report(
-        self,
-        crash_files: Dict[str, Any],
-        dest: str,
-        exit_code: int = -1,
-        *,
-        launcher_log: Optional[str] = None,
+        self, crash_files: Dict[str, Any], dest: str, exit_code: int = -1, *, launcher_log: Optional[str] = None
     ) -> Dict[str, Any]:
         """转发模块级 export_crash_report。"""
         return export_crash_report(crash_files, dest, exit_code, launcher_log=launcher_log)
@@ -1069,9 +1053,7 @@ class CrashService(Service):
         transport: Optional[Transport] = None,
     ) -> str:
         """转发 :func:`analyze_game_crash`（上下文收集 + AI 请求一次完成）。"""
-        return analyze_game_crash(
-            crash_files, exit_code, token, log_buffer, transport=transport or self._transport
-        )
+        return analyze_game_crash(crash_files, exit_code, token, log_buffer, transport=transport or self._transport)
 
 
 __all__ = [

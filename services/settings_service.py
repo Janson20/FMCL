@@ -362,9 +362,7 @@ class SettingsService(Service):
             "language": str(self._read("get_language", "language", "") or ""),
             "theme_name": str(self._read("get_theme_name", "theme_name", DEFAULT_THEME) or DEFAULT_THEME),
             "accent_color": self._read("get_accent_color", "accent_color", None) or None,
-            "dynamic_version_theme": bool(
-                self._read("get_dynamic_version_theme", "dynamic_version_theme", False)
-            ),
+            "dynamic_version_theme": bool(self._read("get_dynamic_version_theme", "dynamic_version_theme", False)),
             "java_mode": str(self._read("get_java_mode", "java_mode", JAVA_MODE_AUTO) or JAVA_MODE_AUTO),
             "java_custom_path": self._read("get_java_custom_path", "java_custom_path", None) or None,
         }
@@ -593,13 +591,7 @@ class SettingsService(Service):
         self._draft = {}
         ok = not errors
         self.log.info("设置已保存：%s（失败 %s，成就 %s）", applied, errors, fired)
-        return {
-            "ok": ok,
-            "changed": bool(changes),
-            "applied": applied,
-            "errors": errors,
-            "achievements": fired,
-        }
+        return {"ok": ok, "changed": bool(changes), "applied": applied, "errors": errors, "achievements": fired}
 
     def _write(self, key: str, value: Any) -> None:
         """写一个键：优先核心层方法，缺席时直接写配置（各键的对应关系见模块头）。"""
@@ -834,13 +826,7 @@ class SettingsService(Service):
         if not restart["ok"]:
             return {"ok": False, "stage": "spawn", "errors": [], "argv": restart["argv"], "error": restart["error"]}
         if not self.request_quit():
-            return {
-                "ok": False,
-                "stage": "quit",
-                "errors": [],
-                "argv": restart["argv"],
-                "error": "quit_unavailable",
-            }
+            return {"ok": False, "stage": "quit", "errors": [], "argv": restart["argv"], "error": "quit_unavailable"}
         return {"ok": True, "stage": "quit", "errors": [], "argv": restart["argv"], "error": ""}
 
     # ─── 自检 ───────────────────────────────────────────────

@@ -54,14 +54,23 @@ PROBE_MARKER = "PROBE_JSON:"
 
 #: 02 §3.1 的 12 个一级领域（顺序即导航顺序）。
 DOMAINS: Tuple[str, ...] = (
-    "home", "versions", "resources", "servers", "online", "backups",
-    "music", "tools", "achievements", "agent", "bedrock", "settings",
+    "home",
+    "versions",
+    "resources",
+    "servers",
+    "online",
+    "backups",
+    "music",
+    "tools",
+    "achievements",
+    "agent",
+    "bedrock",
+    "settings",
 )
 
 #: 当前平台上**真的会出现**在导航里的领域：基岩版仅 Windows（02 §4.11）。
 AVAILABLE_DOMAINS: Tuple[str, ...] = tuple(
-    domain for domain in DOMAINS
-    if domain != "bedrock" or nb.host_platform() == nb.WINDOWS_PLATFORM
+    domain for domain in DOMAINS if domain != "bedrock" or nb.host_platform() == nb.WINDOWS_PLATFORM
 )
 
 
@@ -79,11 +88,19 @@ def grouped_nav_order() -> List[str]:
         order.extend(domain for domain in members if domain in available)
     return order
 
+
 #: 这些子串出现在 Qt 消息里 = QML 真的报错了（平台级提示不算）。
 QML_ERROR_MARKERS = (
-    "TypeError", "ReferenceError", "SyntaxError", "is not defined",
-    "Unable to assign", "Cannot assign", "is not a type", "Cannot read property",
-    "of null", "failed to load component",
+    "TypeError",
+    "ReferenceError",
+    "SyntaxError",
+    "is not defined",
+    "Unable to assign",
+    "Cannot assign",
+    "is not a type",
+    "Cannot read property",
+    "of null",
+    "failed to load component",
 )
 
 #: 明确放行的 Qt 提示（与本任务无关，且**不是** QML 报错）。
@@ -136,7 +153,7 @@ def probe() -> Dict[str, Any]:
     payload = None
     for line in completed.stdout.splitlines():
         if line.startswith(PROBE_MARKER):
-            payload = json.loads(line[len(PROBE_MARKER):])
+            payload = json.loads(line[len(PROBE_MARKER) :])
     assert payload is not None, (
         f"探针没有输出结果（exit={completed.returncode}）：\n"
         f"stdout={completed.stdout[-2000:]!r}\nstderr={completed.stderr[-2000:]!r}"
@@ -192,14 +209,18 @@ def test_appbar_declares_every_interactive_item_for_hit_testing() -> None:
     """
     hit = probe()["hitTest"]
     assert hit["declared"] == [
-        "accountButton", "agentQuickVoice", "backButton", "globalGameDirCombo",
-        "globalSearchBox", "languageButton", "monitorButton", "notificationButton",
-    ], (
-        f"顶栏声明的可交互项不对：{hit['declared']}"
-    )
-    assert hit["present"] == hit["declared"], (
-        f"声明了却找不到对应控件：{sorted(set(hit['declared']) - set(hit['present']))}"
-    )
+        "accountButton",
+        "agentQuickVoice",
+        "backButton",
+        "globalGameDirCombo",
+        "globalSearchBox",
+        "languageButton",
+        "monitorButton",
+        "notificationButton",
+    ], f"顶栏声明的可交互项不对：{hit['declared']}"
+    assert (
+        hit["present"] == hit["declared"]
+    ), f"声明了却找不到对应控件：{sorted(set(hit['declared']) - set(hit['present']))}"
 
 
 # ─── 2. 12 个一级导航项 ─────────────────────────────────────────
@@ -230,13 +251,13 @@ def test_navigation_is_grouped_with_headers() -> None:
             continue  # 该组在当前平台没有可用项 → 连标题都不画
         expected_rows.append(f"navGroup_{group}")
         expected_rows.extend(f"navItem_{domain}" for domain in present)
-    assert report["navRowOrder"] == expected_rows, (
-        f"导航的屏幕顺序不对：\n实际 {report['navRowOrder']}\n期望 {expected_rows}"
-    )
+    assert (
+        report["navRowOrder"] == expected_rows
+    ), f"导航的屏幕顺序不对：\n实际 {report['navRowOrder']}\n期望 {expected_rows}"
     # `navGroups` 是**桥的顺序**（`_NAV_ORDER`）下每个项带的组 id —— 用它自己的映射算期望
     expected_groups = [nb.nav_group_of(domain)[0] for domain in AVAILABLE_DOMAINS]
     assert report["navGroups"] == expected_groups, "导航项的组 id 与分组表不一致"
-    assert order == [row[len("navItem_"):] for row in expected_rows if row.startswith("navItem_")]
+    assert order == [row[len("navItem_") :] for row in expected_rows if row.startswith("navItem_")]
 
 
 def test_the_current_navigation_item_is_highlighted() -> None:
@@ -385,8 +406,7 @@ def test_deep_link_switches_the_page_and_passes_params() -> None:
     # 深链的目标是二级路由 `versions/detail`，页面还是 VersionsPage —— 帧里的 routeId
     # 记的就是这个二级路由 id（正是"页面拿到的是哪一帧"的判据）。
     assert link["frame"]["routeId"] == "versions/detail", f"页面拿到的帧不对：{link['frame']}"
-    assert link["frame"]["params"].get("version") == "1.21.4", \
-        f"参数必须真的传到页面上：{link['frame']['params']}"
+    assert link["frame"]["params"].get("version") == "1.21.4", f"参数必须真的传到页面上：{link['frame']['params']}"
 
 
 def test_plugin_page_loads_without_qml_errors() -> None:
@@ -394,9 +414,7 @@ def test_plugin_page_loads_without_qml_errors() -> None:
     assert plugin["registered"] is True and plugin["pushed"] is True
     assert plugin["page"] == "pluginPage", "插件页必须能起（不然插件的 UI 扩展等于全废）"
     assert plugin["route"] == "plugin/com.demo/main"
-    assert plugin["qmlMessages"] == [], (
-        "插件页少声明 PageStack 传的属性时不许有报错（pushFrame 只传页面声明过的属性）"
-    )
+    assert plugin["qmlMessages"] == [], "插件页少声明 PageStack 传的属性时不许有报错（pushFrame 只传页面声明过的属性）"
 
 
 def test_no_qml_errors_during_load_and_walk() -> None:

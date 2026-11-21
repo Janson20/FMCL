@@ -66,9 +66,9 @@ def bridge():
 def test_executor_is_installed_on_the_runner(bridge):
     from app.bridges.qt_tasks import QtTaskExecutor
 
-    assert isinstance(bridge.runner._executor, QtTaskExecutor), (
-        "TaskBridge 没有把 QtTaskExecutor 装进 TaskRunner —— 任务还在走内建线程池"
-    )
+    assert isinstance(
+        bridge.runner._executor, QtTaskExecutor
+    ), "TaskBridge 没有把 QtTaskExecutor 装进 TaskRunner —— 任务还在走内建线程池"
     assert bridge.runner._executor.max_thread_count == 4
 
 

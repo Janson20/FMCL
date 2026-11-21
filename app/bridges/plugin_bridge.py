@@ -281,8 +281,7 @@ class PluginBridge(QObject):
             logger.warning("读取插件页面表失败: %s", e)
             return
         signature = tuple(
-            (p.get("id"), p.get("qml_path"), p.get("title"), p.get("icon"), p.get("order"))
-            for p in pages
+            (p.get("id"), p.get("qml_path"), p.get("title"), p.get("icon"), p.get("order")) for p in pages
         )
         if signature == self._page_signature:
             return
@@ -348,8 +347,16 @@ class PluginBridge(QObject):
     def progress(self) -> float:
         return self._progress
 
-    def _on_progress(self, task_id: int = 0, name: str = "", current: int = 0, total: int = 0,
-                     message: str = "", level: str = "info", title: str = "") -> None:
+    def _on_progress(
+        self,
+        task_id: int = 0,
+        name: str = "",
+        current: int = 0,
+        total: int = 0,
+        message: str = "",
+        level: str = "info",
+        title: str = "",
+    ) -> None:
         if not self._busy:
             return
         try:
@@ -583,7 +590,7 @@ class PluginBridge(QObject):
 
     def _market_page_items(self) -> List[Dict[str, Any]]:
         start = (self._market_page - 1) * MARKET_PAGE_SIZE
-        sliced = self._market_filtered[start:start + MARKET_PAGE_SIZE]
+        sliced = self._market_filtered[start : start + MARKET_PAGE_SIZE]
         return [self._decorate_market(item) for item in sliced]
 
     def _decorate_market(self, item: Dict[str, Any]) -> Dict[str, Any]:
@@ -623,7 +630,7 @@ class PluginBridge(QObject):
             return self._service.market_index(bool(force))
 
         def done(result: Any) -> None:
-            items, error = (result if isinstance(result, tuple) else (result, ""))
+            items, error = result if isinstance(result, tuple) else (result, "")
             self._market_items = list(items or [])
             self._market_error = str(error or "")
             self._market_loading = False
@@ -705,7 +712,8 @@ class PluginBridge(QObject):
 
         def work(ctx: Any) -> Any:
             return self._service.market_install(
-                pluginId, permissions,
+                pluginId,
+                permissions,
                 lambda stage, cur, total: ctx.progress(current=cur, total=total, message=str(stage)),
             )
 
@@ -737,8 +745,7 @@ class PluginBridge(QObject):
 
         def work(ctx: Any) -> Any:
             return self._service.market_update(
-                pluginId,
-                lambda stage, cur, total: ctx.progress(current=cur, total=total, message=str(stage)),
+                pluginId, lambda stage, cur, total: ctx.progress(current=cur, total=total, message=str(stage))
             )
 
         def done(result: Any) -> None:
@@ -807,8 +814,14 @@ class PluginBridge(QObject):
 
     # ── 任务 / 收尾 ─────────────────────────────────────────
 
-    def _submit(self, work: Callable[[], Any], name: str, done: Callable[[Any], None],
-                failed: Callable[[Any], None], with_progress: bool = False) -> None:
+    def _submit(
+        self,
+        work: Callable[[], Any],
+        name: str,
+        done: Callable[[Any], None],
+        failed: Callable[[Any], None],
+        with_progress: bool = False,
+    ) -> None:
         if self._closing:
             return
         if self._tasks is None:
@@ -817,6 +830,7 @@ class PluginBridge(QObject):
             except Exception as e:  # noqa: BLE001 - 没调度器时退化成同步
                 failed(e)
             return
+
         def guarded_done(result: Any) -> None:
             if not self._closing:
                 done(result)

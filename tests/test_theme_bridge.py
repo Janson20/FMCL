@@ -50,8 +50,18 @@ _APP = _qapp()
 
 #: 契约 §5.1 冻结的 12 个色键（顺序也冻结）。
 EXPECTED_COLOR_NAMES: Tuple[str, ...] = (
-    "bgDark", "bgMedium", "bgLight", "accent", "accentHover", "success",
-    "warning", "error", "textPrimary", "textSecondary", "cardBg", "cardBorder",
+    "bgDark",
+    "bgMedium",
+    "bgLight",
+    "accent",
+    "accentHover",
+    "success",
+    "warning",
+    "error",
+    "textPrimary",
+    "textSecondary",
+    "cardBg",
+    "cardBorder",
 )
 
 #: 5 个预设主题（`default` + 4 个彩色预设）。
@@ -251,8 +261,15 @@ def test_meta_object_exposes_the_frozen_surface(bridge: tb.ThemeBridge) -> None:
     )
     for token in ("fontFamily", "fontSizeBase", "spacingMd", "radiusMd", "iconSize"):
         assert token in properties, f"设计令牌 {token} 没注册成 Q_PROPERTY"
-    for slot in ("refresh", "setTheme", "setAccent", "importTheme", "availableThemes",
-                 "versionAccent", "applyVersionTheme"):
+    for slot in (
+        "refresh",
+        "setTheme",
+        "setAccent",
+        "importTheme",
+        "availableThemes",
+        "versionAccent",
+        "applyVersionTheme",
+    ):
         assert slot in methods, f"槽 {slot} 没注册进元对象，QML 调不到"
 
 
@@ -269,7 +286,13 @@ def test_design_tokens_are_positive_and_font_family_is_set(bridge: tb.ThemeBridg
     assert bridge.iconSize > 0
     # 取值来自 `ui/` 的实测分布（见桥的模块文档），这里把"量出来的那几个数"钉住
     assert (bridge.fontSizeSmall, bridge.fontSizeBase, bridge.fontSizeLarge, bridge.fontSizeTitle) == (10, 12, 14, 18)
-    assert (bridge.spacingXs, bridge.spacingSm, bridge.spacingMd, bridge.spacingLg, bridge.spacingXl) == (5, 10, 15, 20, 30)
+    assert (bridge.spacingXs, bridge.spacingSm, bridge.spacingMd, bridge.spacingLg, bridge.spacingXl) == (
+        5,
+        10,
+        15,
+        20,
+        30,
+    )
     assert (bridge.radiusSm, bridge.radiusMd, bridge.radiusLg) == (6, 8, 12)
     assert bridge.iconSize == 20
     # 返工 A 组新增的动效/布局令牌也要在元对象里（QML 读不到就是静默缺席）
@@ -294,9 +317,9 @@ def test_derived_tokens_are_exposed_and_not_black(bridge: tb.ThemeBridge) -> Non
         assert value.isValid(), f"{name} 不是有效颜色"
     # 兜底黑只该在"读不到主题值"时出现；正常主题下不该有一片黑
     opaque = [n for n in tb.TOKEN_KEYS if bridge._token(n).alpha() == 255]
-    assert all(bridge._token(n) != QColor(tb.FALLBACK_COLOR) for n in opaque), (
-        "有不透明令牌掉进了兜底黑 —— 派生公式里的键名写错时会这样"
-    )
+    assert all(
+        bridge._token(n) != QColor(tb.FALLBACK_COLOR) for n in opaque
+    ), "有不透明令牌掉进了兜底黑 —— 派生公式里的键名写错时会这样"
 
 
 def test_derived_tokens_follow_the_palette(bridge: tb.ThemeBridge, theme_engine: ThemeEngine) -> None:
@@ -354,22 +377,18 @@ def test_accent_text_switches_on_light_accents(theme_engine: ThemeEngine) -> Non
     全量跑时前面的用例会留下任意强调色 —— 第一版直接读环境，单跑绿、全量红。
     """
     dark_accent = tb.ThemeBridge(
-        engine=QQmlApplicationEngine(),
-        theme_engine=theme_engine,
-        config=_FakeConfig(accent_color="#e94560"),
+        engine=QQmlApplicationEngine(), theme_engine=theme_engine, config=_FakeConfig(accent_color="#e94560")
     )
     assert dark_accent.accent.name() == "#e94560", "强调色没设上，后面判据不成立"
     assert dark_accent.accentText.name() == "#ffffff", "偏暗的强调色应当配白字"
 
     light_accent = tb.ThemeBridge(
-        engine=QQmlApplicationEngine(),
-        theme_engine=theme_engine,
-        config=_FakeConfig(accent_color="#ffe066"),
+        engine=QQmlApplicationEngine(), theme_engine=theme_engine, config=_FakeConfig(accent_color="#ffe066")
     )
     assert light_accent.accent.name() == "#ffe066", "强调色没设上，后面判据不成立"
-    assert light_accent.accentText.lightness() < 128, (
-        f"亮强调色上仍然给白字（accentText={light_accent.accentText.name()}）—— 对比度不够"
-    )
+    assert (
+        light_accent.accentText.lightness() < 128
+    ), f"亮强调色上仍然给白字（accentText={light_accent.accentText.name()}）—— 对比度不够"
     assert tb.relative_luminance(QColor("#ffe066")) > tb.ACCENT_TEXT_LUMINANCE_THRESHOLD
     assert tb.relative_luminance(QColor("#e94560")) <= tb.ACCENT_TEXT_LUMINANCE_THRESHOLD
 
@@ -553,9 +572,7 @@ def test_import_theme_rejects_invalid_json(bridge: tb.ThemeBridge, tmp_path: Pat
     assert failed.count == 1 and "JSON" in failed.calls[0][0]
 
 
-def test_import_theme_accepts_a_real_file_and_refreshes_the_list(
-    bridge: tb.ThemeBridge, tmp_path: Path
-) -> None:
+def test_import_theme_accepts_a_real_file_and_refreshes_the_list(bridge: tb.ThemeBridge, tmp_path: Path) -> None:
     """合法主题文件 → True、`themesChanged` 发出、列表里出现新的 user 主题。"""
     theme_file = tmp_path / "custom.json"
     theme_file.write_text(
@@ -660,9 +677,7 @@ def test_bridge_survives_when_singleton_instance_returns_nothing(
 # ─── 6b. 引擎只认显式注入（缺陷 D-153） ─────────────────────────
 
 
-def test_engine_is_taken_only_from_explicit_injection(
-    theme_engine: ThemeEngine, config: _FakeConfig
-) -> None:
+def test_engine_is_taken_only_from_explicit_injection(theme_engine: ThemeEngine, config: _FakeConfig) -> None:
     """**D-153 的反向判据**：进程里就算有别的引擎，没注入就是不注入 —— 桥不许去猜。
 
     缺陷现象（阶段 1 证据脚本 `poc/_verify_group_b_independent.py` 第 5 节的红灯）：
@@ -674,9 +689,9 @@ def test_engine_is_taken_only_from_explicit_injection(
     （否则本用例就是空断言），再要求桥**看不见**它。
     """
     stray = QQmlApplicationEngine()  # 先造一个游离引擎（没挂 FluentUI 导入路径）
-    assert any(obj is stray for obj in gc.get_objects()), (
-        "游离引擎没被 gc 跟踪 —— 本用例模拟的『进程里有别的引擎』就不成立了，判据会退化成空断言"
-    )
+    assert any(
+        obj is stray for obj in gc.get_objects()
+    ), "游离引擎没被 gc 跟踪 —— 本用例模拟的『进程里有别的引擎』就不成立了，判据会退化成空断言"
 
     built = tb.ThemeBridge(theme_engine=theme_engine, config=config)  # 刻意不传 engine=
     assert built._current_engine() is None, "桥又去进程里猜引擎了（D-153 回归）"
@@ -725,8 +740,7 @@ def test_re_injecting_another_engine_moves_the_fluent_target(
 
 
 def test_fluent_log_levels_separate_the_middle_state_from_real_degradation(
-    theme_engine: ThemeEngine, config: _FakeConfig, bare_engine: QQmlApplicationEngine,
-    caplog: pytest.LogCaptureFixture,
+    theme_engine: ThemeEngine, config: _FakeConfig, bare_engine: QQmlApplicationEngine, caplog: pytest.LogCaptureFixture
 ) -> None:
     """两种"取不到 FluTheme"的日志级别不同（D-153 顺带定死的契约）。
 
@@ -758,16 +772,13 @@ def test_fluent_theme_gets_the_keys_and_dark_mode(
     见下面 `test_dark_mode_uses_the_fluentui_enum_not_qt_colorscheme`。
     """
     fake = _FakeFluTheme()
-    built = tb.ThemeBridge(engine=_FakeQmlEngine(fake, _fake_fluent_module(tmp_path)),
-                           theme_engine=theme_engine, config=config)
+    built = tb.ThemeBridge(
+        engine=_FakeQmlEngine(fake, _fake_fluent_module(tmp_path)), theme_engine=theme_engine, config=config
+    )
 
     assert built.fluentAvailable is True
     expected = {prop: built._token(token).name() for token, prop in tb.FLUENT_MAP}
-    actual = {
-        name: value.name()
-        for name, value in fake.written.items()
-        if name != tb.FLUENT_DARK_MODE_PROP
-    }
+    actual = {name: value.name() for name, value in fake.written.items() if name != tb.FLUENT_DARK_MODE_PROP}
     assert actual == expected, f"映射写错了:\n实际 {actual}\n预期 {expected}"
 
     # 切主题之后 FluTheme 要跟着变（否则 FluentUI 控件不跟随）
@@ -791,19 +802,16 @@ def test_dark_mode_uses_the_fluentui_enum_not_qt_colorscheme(
     实测证据：`poc/_probe_fluent_darkmode.py`（`darkMode=1 → dark=False`，`=2 → dark=True`）。
     """
     fake = _FakeFluTheme()
-    tb.ThemeBridge(engine=_FakeQmlEngine(fake, _fake_fluent_module(tmp_path)),
-                   theme_engine=theme_engine, config=config)
+    tb.ThemeBridge(engine=_FakeQmlEngine(fake, _fake_fluent_module(tmp_path)), theme_engine=theme_engine, config=config)
 
     assert tb.FLUENT_DARK == 2, "FluentUI 的 Dark 是 2（System=0 / Light=1 / Dark=2）"
     assert tb.FLUENT_LIGHT == 1
-    assert fake.written[tb.FLUENT_DARK_MODE_PROP] == 2, (
-        f"darkMode 写成了 {fake.written[tb.FLUENT_DARK_MODE_PROP]!r}；1 是 Light，界面上会出现浅色控件"
-    )
+    assert (
+        fake.written[tb.FLUENT_DARK_MODE_PROP] == 2
+    ), f"darkMode 写成了 {fake.written[tb.FLUENT_DARK_MODE_PROP]!r}；1 是 Light，界面上会出现浅色控件"
 
 
-def test_dark_mode_is_written_before_colors(
-    theme_engine: ThemeEngine, config: _FakeConfig, tmp_path: Path
-) -> None:
+def test_dark_mode_is_written_before_colors(theme_engine: ThemeEngine, config: _FakeConfig, tmp_path: Path) -> None:
     """**写序**：`darkMode` 必须在颜色之前 —— 缺陷 D-140。
 
     `darkMode` 真的变化时会触发 `darkModeChanged → darkChanged → refreshColors()`，
@@ -815,13 +823,14 @@ def test_dark_mode_is_written_before_colors(
     只要写序反了，注入的颜色就活不下来。
     """
     fake = _FakeFluThemeWithRefresh()
-    built = tb.ThemeBridge(engine=_FakeQmlEngine(fake, _fake_fluent_module(tmp_path)),
-                           theme_engine=theme_engine, config=config)
+    built = tb.ThemeBridge(
+        engine=_FakeQmlEngine(fake, _fake_fluent_module(tmp_path)), theme_engine=theme_engine, config=config
+    )
 
     assert fake.refreshes, "假 FluTheme 认为 darkMode 没变过（从 Light 切 Dark 应当触发一次刷新）"
-    assert fake.order[0] == tb.FLUENT_DARK_MODE_PROP, (
-        f"第一条写的不是 darkMode 而是 {fake.order[0]!r} —— refreshColors() 会把颜色冲掉"
-    )
+    assert (
+        fake.order[0] == tb.FLUENT_DARK_MODE_PROP
+    ), f"第一条写的不是 darkMode 而是 {fake.order[0]!r} —— refreshColors() 会把颜色冲掉"
     assert fake.order.index(tb.FLUENT_DARK_MODE_PROP) == 0
 
     # 语义判据（比顺序更本质）：注入的颜色在刷新之后**仍然是我们写的值**
@@ -833,14 +842,12 @@ def test_dark_mode_is_written_before_colors(
     # 切主题之后重新注入一遍，值必须跟着变（而不是停在默认值上）
     built.setTheme("ocean")
     assert fake.colors["primaryColor"].name() == "#00b4d8"
-    assert fake.colors["windowActiveBackgroundColor"].name() == built._token("windowBg").name(), (
-        "切主题后派生令牌没有跟着重算（windowBg 应当来自新主题的 bg_dark）"
-    )
+    assert (
+        fake.colors["windowActiveBackgroundColor"].name() == built._token("windowBg").name()
+    ), "切主题后派生令牌没有跟着重算（windowBg 应当来自新主题的 bg_dark）"
 
 
-def test_fluent_map_token_names_all_resolve(
-    bridge: tb.ThemeBridge,
-) -> None:
+def test_fluent_map_token_names_all_resolve(bridge: tb.ThemeBridge) -> None:
     """映射表左边的**令牌名**必须都能取到颜色（写错名字会静默变成黑色）。"""
     known = {camel for camel, _ in tb.COLOR_KEYS} | set(tb.TOKEN_KEYS)
     unknown = [token for token, _prop in tb.FLUENT_MAP if token not in known]
@@ -873,9 +880,9 @@ def test_main_qml_applies_the_theme_font(bridge: tb.ThemeBridge) -> None:
     try:
         assert main_qml.apply_theme_font(_FakeEngineForFont(bridge)) is True
         families = QGuiApplication.font().families()
-        assert families and families[0] == _family_from_bridge(bridge), (
-            f"应用级字体没设上：期望 {_family_from_bridge(bridge)!r}，实际 {families!r}"
-        )
+        assert families and families[0] == _family_from_bridge(
+            bridge
+        ), f"应用级字体没设上：期望 {_family_from_bridge(bridge)!r}，实际 {families!r}"
     finally:
         QGuiApplication.setFont(previous)
 
@@ -975,6 +982,6 @@ def test_register_bridges_keeps_later_qml_compilation_working(tmp_path: Path) ->
     assert engine._fmcl_bridges.get("Theme") is not None
 
     probe = tmp_path / "ControlsProbe.qml"
-    probe.write_text("import QtQuick\nimport QtQuick.Controls\nStackView { objectName: \"probe\" }\n", encoding="utf-8")
+    probe.write_text('import QtQuick\nimport QtQuick.Controls\nStackView { objectName: "probe" }\n', encoding="utf-8")
     component = QQmlComponent(engine, probe.as_uri())
     assert component.isReady(), f"注册桥之后 QtQuick.Controls 编不了了: {[e.toString() for e in component.errors()]}"

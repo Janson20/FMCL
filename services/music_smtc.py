@@ -38,17 +38,10 @@ _winsdk_import_error = None
 if platform.system().lower() == "windows":
     try:
         from winsdk.windows.foundation import Uri
-        from winsdk.windows.media import (
-            MediaPlaybackType,
-            SystemMediaTransportControlsTimelineProperties,
-        )
+        from winsdk.windows.media import MediaPlaybackType, SystemMediaTransportControlsTimelineProperties
         from winsdk.windows.media.core import MediaSource
         from winsdk.windows.media.playback import MediaPlayer
-        from winsdk.windows.storage.streams import (
-            DataWriter,
-            InMemoryRandomAccessStream,
-            RandomAccessStreamReference,
-        )
+        from winsdk.windows.storage.streams import DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference
 
         _winsdk_available = True
     except ImportError as e:
@@ -166,15 +159,9 @@ class SMTCController:
             code = int(args.button)
         except Exception:
             return
-        action = {
-            0: "play",
-            1: "pause",
-            2: "stop",
-            4: "seek_forward",
-            5: "seek_back",
-            6: "next",
-            7: "previous",
-        }.get(code, "")
+        action = {0: "play", 1: "pause", 2: "stop", 4: "seek_forward", 5: "seek_back", 6: "next", 7: "previous"}.get(
+            code, ""
+        )
         callback = self._callbacks.get(action) if action else None
         if not callable(callback) or not self._parent:
             return

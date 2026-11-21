@@ -35,12 +35,7 @@ from plugin_manager.dependency import (
     _parse_version,
     parse_dependencies,
 )
-from plugin_manager.hook_bus import (
-    HookBus,
-    HookHandler,
-    HookStrategy,
-    _HOOK_DEFAULT_STRATEGY,
-)
+from plugin_manager.hook_bus import HookBus, HookHandler, HookStrategy, _HOOK_DEFAULT_STRATEGY
 from plugin_manager.manifest import PLUGIN_MANIFEST_SCHEMA, PluginManifest
 from plugin_manager.permissions import (
     PermissionGrant,
@@ -230,13 +225,7 @@ def test_manifest_get_description_tolerates_plain_string():
 
 
 def test_manifest_schema_required_matches_documented_required_fields():
-    assert sorted(PLUGIN_MANIFEST_SCHEMA["required"]) == [
-        "author",
-        "id",
-        "min_fmcl_version",
-        "name",
-        "version",
-    ]
+    assert sorted(PLUGIN_MANIFEST_SCHEMA["required"]) == ["author", "id", "min_fmcl_version", "name", "version"]
 
 
 # ═══════════════════════════════════════════════════════════════════

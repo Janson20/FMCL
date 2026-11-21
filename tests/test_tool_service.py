@@ -188,16 +188,7 @@ def test_service_module_has_no_ui_imports():
     """静态再确认一次（scripts/check_services_purity.py 是权威检查）。"""
     src = (REPO_ROOT / "services" / "tool_service.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
-    banned = {
-        "tkinter",
-        "customtkinter",
-        "tkinterdnd2",
-        "tkinterweb",
-        "tkhtmlview",
-        "PySide6",
-        "shiboken6",
-        "ui",
-    }
+    banned = {"tkinter", "customtkinter", "tkinterdnd2", "tkinterweb", "tkhtmlview", "PySide6", "shiboken6", "ui"}
     found = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -701,8 +692,7 @@ def test_parse_coordinate(text, expected):
 
 
 @pytest.mark.parametrize(
-    ("x", "z", "rx", "rz"),
-    [(80, 80, 10, 10), (-80, -80, -10, -10), (-1, -1, -1, -1), (7, 7, 0, 0), (0, 0, 0, 0)],
+    ("x", "z", "rx", "rz"), [(80, 80, 10, 10), (-80, -80, -10, -10), (-1, -1, -1, -1), (7, 7, 0, 0), (0, 0, 0, 0)]
 )
 def test_convert_coordinates_to_nether_uses_floor_division(x, z, rx, rz):
     """记录现状：// 是向下取整，-1 // 8 == -1 而不是 0。"""
@@ -830,7 +820,12 @@ def test_daily_fortune_value_in_range_and_level_consistent():
 
 
 def test_daily_fortune_covers_all_six_levels():
-    seen = {S.daily_fortune(f"20{y:02d}-{m:02d}-{d:02d}").level_key for y in range(0, 100) for m in (1, 6, 12) for d in (1, 15, 28)}
+    seen = {
+        S.daily_fortune(f"20{y:02d}-{m:02d}-{d:02d}").level_key
+        for y in range(0, 100)
+        for m in (1, 6, 12)
+        for d in (1, 15, 28)
+    }
     assert seen == {
         "tool_fortune_terrible",
         "tool_fortune_bad",
@@ -1031,7 +1026,7 @@ def test_save_quiz_questions_creates_parent_dirs(tmp_path):
     assert path.exists()
 
 
-@pytest.mark.parametrize("content", ['{ 不是 json', '{"not": "a list"}', '"just a string"'])
+@pytest.mark.parametrize("content", ["{ 不是 json", '{"not": "a list"}', '"just a string"'])
 def test_load_quiz_questions_bad_content_returns_empty(tmp_path, content):
     path = tmp_path / "quiz.json"
     path.write_text(content, encoding="utf-8")
@@ -1259,9 +1254,7 @@ def test_download_multi_reports_progress_even_without_a_clock_tick(tmp_path, mon
     assert events, "亚时钟刻度的下载一次进度回调都没发（D-154 回归：emit 又被 `if elapsed > 0` 挡住了）"
     assert events[-1][0] == len(body), f"最后一条进度的已完成字节不是总大小: {events[-1]}"
     assert all(t == len(body) for _d, t, _s in events), f"总大小报错了: {events}"
-    assert all(s == 0.0 for _d, _t, s in events), (
-        f"没跨过时钟刻度时速率应当给 0.0（不要拿 0 去除）: {events}"
-    )
+    assert all(s == 0.0 for _d, _t, s in events), f"没跨过时钟刻度时速率应当给 0.0（不要拿 0 去除）: {events}"
 
 
 def test_download_multi_smaller_than_thread_count(tmp_path):
@@ -1290,12 +1283,7 @@ def test_download_multi_cancel_removes_parts(tmp_path):
     body = b"x" * 100
     session = FakeSession(body)
     dest = tmp_path / "o.bin"
-    outcome = S.download_multi(
-        "http://example.test/f",
-        str(dest),
-        session=session,
-        cancel_check=lambda: True,
-    )
+    outcome = S.download_multi("http://example.test/f", str(dest), session=session, cancel_check=lambda: True)
     assert outcome.status == "cancelled"
     assert not dest.exists()
     assert not list(tmp_path.glob("*.part*"))

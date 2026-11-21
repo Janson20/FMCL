@@ -44,12 +44,7 @@ from app.bridges.dialog_bridge import (  # noqa: E402
     QML_NAME,
     DialogBridge,
 )
-from app.bridges.dialog_host import (  # noqa: E402
-    PRESENT_KINDS,
-    DialogHost,
-    FALLBACK_KEY,
-    RecordingDialogHost,
-)
+from app.bridges.dialog_host import PRESENT_KINDS, DialogHost, FALLBACK_KEY, RecordingDialogHost  # noqa: E402
 from app.bridges.ui_port_qt import QtUIPort  # noqa: E402
 from app.ports import Choice, ProgressReport  # noqa: E402
 
@@ -342,7 +337,11 @@ class TestSixKindsParity:
     def test_ask_text_password_flag_is_passed_through(self, bridge):
         seen: List[Dict[str, Any]] = []
         bridge.dialogRequested.connect(seen.append)
-        bridge.present("ask_text", {"title": "t", "prompt": "p", "initial": "abc", "password": True, FALLBACK_KEY: None}, _Collector())
+        bridge.present(
+            "ask_text",
+            {"title": "t", "prompt": "p", "initial": "abc", "password": True, FALLBACK_KEY: None},
+            _Collector(),
+        )
         assert seen[-1]["password"] is True
         assert seen[-1]["initial"] == "abc"
 
@@ -430,7 +429,9 @@ class TestProgress:
         bridge.progressClosed.connect(lambda: closed.append(1))
 
         report = ProgressReport(title="下载", message="第一步", current=1, total=4)
-        bridge.show_progress({"report": report, "title": "下载", "heading": "下载中", "detail": None, "cancel_label": ""})
+        bridge.show_progress(
+            {"report": report, "title": "下载", "heading": "下载中", "detail": None, "cancel_label": ""}
+        )
         item = seen[-1]
         assert item["message"] == "第一步"
         assert item["determinate"] is True
@@ -465,7 +466,12 @@ class TestProgress:
     def test_cancel_progress_only_calls_back(self, bridge):
         calls: List[int] = []
         bridge.show_progress(
-            {"report": ProgressReport(title="t"), "title": "t", "cancel_label": "停", "on_cancel": lambda: calls.append(1)}
+            {
+                "report": ProgressReport(title="t"),
+                "title": "t",
+                "cancel_label": "停",
+                "on_cancel": lambda: calls.append(1),
+            }
         )
         state = bridge.progressState()
         assert state["cancellable"] is True
@@ -653,9 +659,7 @@ class TestQtUIPortEndToEnd:
 
     def test_worker_progress_and_title_matching_close(self, bridge, port):
         port.start()
-        run_in_worker(
-            lambda: port.show_progress(ProgressReport(title="下载", message="第一步", current=1, total=4))
-        )
+        run_in_worker(lambda: port.show_progress(ProgressReport(title="下载", message="第一步", current=1, total=4)))
         assert wait_until(lambda: bridge.progressState() != {}), "进度没有到达宿主"
         assert bridge.progressState()["fraction"] == 0.25
 

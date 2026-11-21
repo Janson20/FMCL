@@ -77,10 +77,7 @@ def _build_uri(args: str) -> str:
     return f"minecraft://launch?{query}" if query else "minecraft://launch"
 
 
-def prepare_environment(
-    build_type: str,
-    notify: Optional[Callable[[str], None]] = None,
-) -> None:
+def prepare_environment(build_type: str, notify: Optional[Callable[[str], None]] = None) -> None:
     """启动前环境检测与自动修复
 
     Args:
@@ -93,10 +90,7 @@ def prepare_environment(
 
 
 def _launch_gdk_injected(
-    version_dir: Path,
-    access_token: str,
-    args: str = "",
-    notify: Optional[Callable[[str], None]] = None,
+    version_dir: Path, access_token: str, args: str = "", notify: Optional[Callable[[str], None]] = None
 ) -> int:
     """认证注入启动 GDK 版本（BedrockBoot 多用户模式方案）：
 
@@ -185,10 +179,7 @@ def _official_launch_candidate() -> Optional[tuple]:
 
 
 def launch_gdk(
-    version_dir: Path,
-    args: str = "",
-    notify: Optional[Callable[[str], None]] = None,
-    msa_access_token: str = "",
+    version_dir: Path, args: str = "", notify: Optional[Callable[[str], None]] = None, msa_access_token: str = ""
 ) -> int:
     """启动 GDK 版本，返回游戏进程 PID
 
@@ -244,9 +235,7 @@ def launch_gdk(
                     cmdline, cwd=str(workdir), shell=True, creationflags=subprocess.CREATE_NO_WINDOW
                 )
             else:
-                proc = subprocess.Popen(
-                    [str(game_exe)], cwd=str(workdir), creationflags=subprocess.CREATE_NO_WINDOW
-                )
+                proc = subprocess.Popen([str(game_exe)], cwd=str(workdir), creationflags=subprocess.CREATE_NO_WINDOW)
         except Exception as e:
             errors.append(f"{label}: {e}")
             logger.warning(f"{label} 启动失败: {e}")
@@ -273,10 +262,7 @@ def launch_gdk(
 
 
 def launch_uwp(
-    version_dir: Path,
-    game_type: str,
-    args: str = "",
-    notify: Optional[Callable[[str], None]] = None,
+    version_dir: Path, game_type: str, args: str = "", notify: Optional[Callable[[str], None]] = None
 ) -> None:
     """启动 UWP 版本（注册 + 激活）"""
     package_name = PACKAGE_NAMES.get(game_type.lower())

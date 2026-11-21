@@ -60,11 +60,7 @@ TAB_SHADERS: str = "shaders"
 CLIENT_TABS: Tuple[str, ...] = (TAB_MODS, TAB_RESOURCE_PACKS, TAB_SHADERS)
 
 #: 标签页 → ``.minecraft`` 下的安装子目录（原 ``_resolve_install_dir`` 里的 ``subdirs``）。
-INSTALL_SUBDIRS: Dict[str, str] = {
-    TAB_MODS: "mods",
-    TAB_RESOURCE_PACKS: "resourcepacks",
-    TAB_SHADERS: "shaderpacks",
-}
+INSTALL_SUBDIRS: Dict[str, str] = {TAB_MODS: "mods", TAB_RESOURCE_PACKS: "resourcepacks", TAB_SHADERS: "shaderpacks"}
 
 #: 服务端「服务端模组」窗口判定"要版本隔离"的加载器关键字（原 ``_get_mods_dir`` 里那行，逐字）。
 SERVER_LOADER_MARKERS: Tuple[str, ...] = ("forge", "fabric", "neoforge")
@@ -76,10 +72,7 @@ SERVER_LOADER_MARKERS: Tuple[str, ...] = ("forge", "fabric", "neoforge")
 
 
 def search_client_tab(
-    tab_key: str,
-    query: str,
-    game_version: Optional[str],
-    mod_loader: Optional[str],
+    tab_key: str, query: str, game_version: Optional[str], mod_loader: Optional[str]
 ) -> Optional[SearchOutcome]:
     """双源（Modrinth + CurseForge）搜索一个标签页（原 ``ModBrowserWindow._do_tab_search`` 的 ``try`` 块）。
 
@@ -121,11 +114,7 @@ def search_client_tab(
 
 
 def search_ai_merged_tab(
-    tab_key: str,
-    query: str,
-    token: str,
-    game_version: Optional[str],
-    mod_loader: Optional[str],
+    tab_key: str, query: str, token: str, game_version: Optional[str], mod_loader: Optional[str]
 ) -> SearchOutcome:
     """AI 关键词扩展 + 多词合并搜索（原 ``ModBrowserWindow._do_ai_search`` 的调用，逐字）。
 
@@ -147,11 +136,7 @@ def search_ai_merged_tab(
 
 
 def search_server_page(
-    query: str,
-    game_version: Optional[str],
-    mod_loader: Optional[str],
-    offset: int,
-    limit: int,
+    query: str, game_version: Optional[str], mod_loader: Optional[str], offset: int, limit: int
 ) -> SearchOutcome:
     """服务端模组**单页**搜索（原 ``ServerModBrowserWindow._do_search`` 的调用，逐字）。
 
@@ -162,11 +147,7 @@ def search_server_page(
     import modrinth
 
     result = modrinth.search_server_mods(
-        query=query,
-        game_version=game_version,
-        mod_loader=mod_loader,
-        offset=offset,
-        limit=limit,
+        query=query, game_version=game_version, mod_loader=mod_loader, offset=offset, limit=limit
     )
     return split_result(result)
 
@@ -257,10 +238,7 @@ def resolve_install_dir(
 
 
 def match_installed_instance(
-    callbacks: Dict[str, Any],
-    version_id: str,
-    game_version: Optional[str],
-    mod_loader: Optional[str],
+    callbacks: Dict[str, Any], version_id: str, game_version: Optional[str], mod_loader: Optional[str]
 ) -> Optional[str]:
     """在已安装版本中查找与目标版本/加载器匹配的实例文件夹名（原 ``_match_installed_instance``，逐字）。
 
@@ -383,36 +361,24 @@ def install_mod(
 
 
 def install_resource_pack(
-    project_id: str,
-    game_version: str,
-    resourcepacks_dir: str,
-    status_callback: Optional[Callable[[str], None]] = None,
+    project_id: str, game_version: str, resourcepacks_dir: str, status_callback: Optional[Callable[[str], None]] = None
 ) -> Tuple[bool, Any]:
     """下载并安装一个资源包（原 ``ModBrowserWindow._install_resource_pack`` 的调用，逐字）。"""
     from modrinth import install_resource_pack as mr_install
 
     return mr_install(
-        project_id,
-        game_version=game_version,
-        resourcepacks_dir=resourcepacks_dir,
-        status_callback=status_callback,
+        project_id, game_version=game_version, resourcepacks_dir=resourcepacks_dir, status_callback=status_callback
     )
 
 
 def install_shader(
-    project_id: str,
-    game_version: str,
-    shaderpacks_dir: str,
-    status_callback: Optional[Callable[[str], None]] = None,
+    project_id: str, game_version: str, shaderpacks_dir: str, status_callback: Optional[Callable[[str], None]] = None
 ) -> Tuple[bool, Any]:
     """下载并安装一个光影包（原 ``ModBrowserWindow._install_shader`` 的调用，逐字）。"""
     from modrinth import install_shader as mr_install
 
     return mr_install(
-        project_id,
-        game_version=game_version,
-        shaderpacks_dir=shaderpacks_dir,
-        status_callback=status_callback,
+        project_id, game_version=game_version, shaderpacks_dir=shaderpacks_dir, status_callback=status_callback
     )
 
 
@@ -431,11 +397,7 @@ def server_install_mod(
     from modrinth import install_mod_with_deps
 
     return install_mod_with_deps(
-        project_id,
-        game_version=game_version,
-        mod_loader=mod_loader,
-        mods_dir=mods_dir,
-        status_callback=status_callback,
+        project_id, game_version=game_version, mod_loader=mod_loader, mods_dir=mods_dir, status_callback=status_callback
     )
 
 
@@ -552,11 +514,7 @@ def normalize_versions(source: str, raw_versions: Optional[Sequence[Dict[str, An
 
 
 def project_versions(
-    source: str,
-    project_id: str,
-    game_version: Optional[str] = None,
-    mod_loader: Optional[str] = None,
-    limit: int = 100,
+    source: str, project_id: str, game_version: Optional[str] = None, mod_loader: Optional[str] = None, limit: int = 100
 ) -> List[Dict[str, Any]]:
     """项目的版本/文件列表（归一化）。"""
     if source == "curseforge":
@@ -627,10 +585,7 @@ def version_dependency_preview(
                     continue
                 if info:
                     names[pid] = info.get("title", "") or ""
-    return [
-        {"project_id": d["project_id"], "kind": d["kind"], "name": names.get(d["project_id"], "")}
-        for d in deps
-    ]
+    return [{"project_id": d["project_id"], "kind": d["kind"], "name": names.get(d["project_id"], "")} for d in deps]
 
 
 def describe_version(version_id: Optional[str], mc_dir: Optional[Path] = None) -> Dict[str, Optional[str]]:
@@ -846,32 +801,21 @@ class ModBrowserService(Service):
 
     @staticmethod
     def search_client_tab(
-        tab_key: str,
-        query: str,
-        game_version: Optional[str],
-        mod_loader: Optional[str],
+        tab_key: str, query: str, game_version: Optional[str], mod_loader: Optional[str]
     ) -> Optional[SearchOutcome]:
         """双源搜索一个标签页（未知标签页返回 ``None``）。"""
         return search_client_tab(tab_key, query, game_version, mod_loader)
 
     @staticmethod
     def search_ai_merged_tab(
-        tab_key: str,
-        query: str,
-        token: str,
-        game_version: Optional[str],
-        mod_loader: Optional[str],
+        tab_key: str, query: str, token: str, game_version: Optional[str], mod_loader: Optional[str]
     ) -> SearchOutcome:
         """AI 关键词扩展 + 合并搜索（``hits`` / ``keywords``）。"""
         return search_ai_merged_tab(tab_key, query, token, game_version, mod_loader)
 
     @staticmethod
     def search_server_page(
-        query: str,
-        game_version: Optional[str],
-        mod_loader: Optional[str],
-        offset: int,
-        limit: int,
+        query: str, game_version: Optional[str], mod_loader: Optional[str], offset: int, limit: int
     ) -> SearchOutcome:
         """服务端模组单页搜索（后端分页口径）。"""
         return search_server_page(query, game_version, mod_loader, offset, limit)
@@ -905,20 +849,12 @@ class ModBrowserService(Service):
     ) -> str:
         """安装目标目录（原 ``_resolve_install_dir``）。"""
         return resolve_install_dir(
-            callbacks,
-            tab_key,
-            default_game_version,
-            version_id,
-            get_selected_version,
-            get_selected_loader,
+            callbacks, tab_key, default_game_version, version_id, get_selected_version, get_selected_loader
         )
 
     @staticmethod
     def match_installed_instance(
-        callbacks: Dict[str, Any],
-        version_id: str,
-        game_version: Optional[str],
-        mod_loader: Optional[str],
+        callbacks: Dict[str, Any], version_id: str, game_version: Optional[str], mod_loader: Optional[str]
     ) -> Optional[str]:
         """已安装实例匹配（原 ``_match_installed_instance``）。"""
         return match_installed_instance(callbacks, version_id, game_version, mod_loader)
@@ -1002,9 +938,7 @@ class ModBrowserService(Service):
         name_limit: int = DEPENDENCY_NAME_LIMIT,
     ) -> List[Dict[str, Any]]:
         """某个版本的依赖预览。"""
-        return version_dependency_preview(
-            source, project_id, version_id, game_version, mod_loader, name_limit
-        )
+        return version_dependency_preview(source, project_id, version_id, game_version, mod_loader, name_limit)
 
     @staticmethod
     def game_version_options() -> List[str]:
@@ -1049,8 +983,7 @@ class ModBrowserService(Service):
     ) -> Tuple[bool, Any, List[str]]:
         """按指定版本安装（``version_id`` 为空 = 最新兼容版本）。"""
         return install_chosen_version(
-            source, tab_key, project_id, title, version_id,
-            game_version, mod_loader, target_dir, status_callback,
+            source, tab_key, project_id, title, version_id, game_version, mod_loader, target_dir, status_callback
         )
 
 

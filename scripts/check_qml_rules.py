@@ -369,7 +369,7 @@ class SourceIndex:
         return len(self.text)
 
     def line_text(self, line: int) -> str:
-        return self.text[self.line_start(line):self.line_end(line)]
+        return self.text[self.line_start(line) : self.line_end(line)]
 
 
 @dataclass(frozen=True)
@@ -449,7 +449,7 @@ def scan_source(text: str, index: SourceIndex) -> Scanned:
                     break  # 单双引号里的裸换行 = 未闭合，别把后面整个文件当成字符串
                 j += 1
             inner_end = min(j, n)
-            strings.append(StringSpan(i, i + 1, inner_end, ch, text[i + 1:inner_end]))
+            strings.append(StringSpan(i, i + 1, inner_end, ch, text[i + 1 : inner_end]))
             if not closed:
                 notes.append(f"字符串字面量未闭合（从第 {index.line_col(i)[0]} 行开始）")
                 end = inner_end
@@ -652,14 +652,14 @@ def check_r1(project: ProjectInfo) -> Checked:
             value = m.group(2).strip()
             if value.lower() == MATERIAL_NORMAL:
                 continue
-            out.append(_violation("R1", ctx, m.start(),
-                                  f'窗口材质 effect: "{value}" —— 必须显式写成 effect: "normal"（纯色）'))
+            out.append(
+                _violation("R1", ctx, m.start(), f'窗口材质 effect: "{value}" —— 必须显式写成 effect: "normal"（纯色）')
+            )
         for m in WINDOW_EFFECT_RE.finditer(ctx.without_comments):
             value = m.group(2).strip()
             if value.lower() == MATERIAL_NORMAL:
                 continue
-            out.append(_violation("R1", ctx, m.start(),
-                                  f'windowEffect 被设成 "{value}" —— 只能是 "normal"'))
+            out.append(_violation("R1", ctx, m.start(), f'windowEffect 被设成 "{value}" —— 只能是 "normal"'))
     return out, files, ""
 
 
@@ -739,7 +739,7 @@ def py_literal_sources(ctx: FileCtx) -> Iterator[Tuple[int, str]]:
         if end_line is None or end_col is None:
             continue
         start = _py_offset(ctx, node)
-        raw = ctx.text[start:_py_char_offset(ctx, end_line, end_col)]
+        raw = ctx.text[start : _py_char_offset(ctx, end_line, end_col)]
         if raw[:1] in ("r", "R"):  # 原始字符串不解释转义
             continue
         yield start, raw
@@ -754,8 +754,14 @@ def check_r2(project: ProjectInfo) -> Checked:
         for offset, ch in enumerate(ctx.text):
             desc = _emoji_desc(ord(ch))
             if desc:
-                out.append(_violation("R2", ctx, offset,
-                                      f"出现 emoji 码点 U+{ord(ch):04X}（{desc}）—— 图标一律用 qml/assets/icons 下的 SVG"))
+                out.append(
+                    _violation(
+                        "R2",
+                        ctx,
+                        offset,
+                        f"出现 emoji 码点 U+{ord(ch):04X}（{desc}）—— 图标一律用 qml/assets/icons 下的 SVG",
+                    )
+                )
         if ctx.kind == "py":
             if ensure_tree(ctx) is None:
                 continue  # 解析不了的文件由 R7 报语法错误，这里不重复刷屏
@@ -763,15 +769,24 @@ def check_r2(project: ProjectInfo) -> Checked:
                 for esc_off, cp in escaped_codepoints(raw):
                     desc = _emoji_desc(cp)
                     if desc:
-                        out.append(_violation("R2", ctx, start + esc_off,
-                                              f"用转义写法藏起来的 emoji（解码 U+{cp:04X}：{desc}）"))
+                        out.append(
+                            _violation(
+                                "R2", ctx, start + esc_off, f"用转义写法藏起来的 emoji（解码 U+{cp:04X}：{desc}）"
+                            )
+                        )
         elif ctx.scanned is not None:
             for span in ctx.scanned.strings:
                 for esc_off, cp in escaped_codepoints(span.text):
                     desc = _emoji_desc(cp)
                     if desc:
-                        out.append(_violation("R2", ctx, span.inner_start + esc_off,
-                                              f"用转义写法藏起来的 emoji（解码 U+{cp:04X}：{desc}）"))
+                        out.append(
+                            _violation(
+                                "R2",
+                                ctx,
+                                span.inner_start + esc_off,
+                                f"用转义写法藏起来的 emoji（解码 U+{cp:04X}：{desc}）",
+                            )
+                        )
     return out, files, ""
 
 
@@ -805,16 +820,31 @@ def check_r3(project: ProjectInfo) -> Checked:
         for span in ctx.scanned.strings:
             hit = CJK_RE.search(span.text)
             if hit is not None:
-                out.append(_violation("R3", ctx, span.inner_start + hit.start(),
-                                      f"字符串字面量里有硬编码文本「{source_excerpt(span.text)}」—— "
-                                      '界面文案必须走 i18n：绑定写 Tr.map["键"]、命令式写 Tr.t("键")'))
+                out.append(
+                    _violation(
+                        "R3",
+                        ctx,
+                        span.inner_start + hit.start(),
+                        f"字符串字面量里有硬编码文本「{source_excerpt(span.text)}」—— "
+                        '界面文案必须走 i18n：绑定写 Tr.map["键"]、命令式写 Tr.t("键")',
+                    )
+                )
             for esc_off, cp in escaped_codepoints(span.text):
                 if _is_cjk(cp):
-                    out.append(_violation("R3", ctx, span.inner_start + esc_off,
-                                          f"用转义写法写死的中文（解码 U+{cp:04X}）—— 同样要走 i18n 键"))
+                    out.append(
+                        _violation(
+                            "R3",
+                            ctx,
+                            span.inner_start + esc_off,
+                            f"用转义写法写死的中文（解码 U+{cp:04X}）—— 同样要走 i18n 键",
+                        )
+                    )
         for m in CJK_RE.finditer(ctx.code):
-            out.append(_violation("R3", ctx, m.start(),
-                                  f"字符串与注释之外出现裸 CJK「{m.group(0)}」—— 只可能是正则字面量或中文标识符"))
+            out.append(
+                _violation(
+                    "R3", ctx, m.start(), f"字符串与注释之外出现裸 CJK「{m.group(0)}」—— 只可能是正则字面量或中文标识符"
+                )
+            )
     return out, files, ""
 
 
@@ -826,8 +856,7 @@ BINDING_KEY_RE = re.compile(r"^\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*:")
 #: 且**不能**用惰性 `[^:]*?`：那会让 `property string info:` 里的名字匹配成 `o`
 #: （惰性段一路吃到 `info` 的最后一个字符，剩一个字符刚好满足 `\w*`）。
 PROPERTY_DECL_RE = re.compile(
-    r"^\s*(?:readonly\s+|default\s+|required\s+)*property\s+"
-    r"(?:[A-Za-z_][\w.<>\[\],]*\s+)?([A-Za-z_]\w*)\s*:"
+    r"^\s*(?:readonly\s+|default\s+|required\s+)*property\s+" r"(?:[A-Za-z_][\w.<>\[\],]*\s+)?([A-Za-z_]\w*)\s*:"
 )
 HANDLER_KEY_RE = re.compile(r"^on[A-Z]")
 STATEMENT_DELIMS = "{};"
@@ -836,8 +865,24 @@ STATEMENT_DELIMS = "{};"
 #: `return {` 尤其重要：多行 JS 对象字面量 `return {\n  label: Tr.t("x")\n}` 里的
 #: `label:` 长得和 QML 绑定一模一样，不把它定性成 JS 就会误报。
 JS_OPENER_WORDS = (
-    "try", "else", "do", "finally", "function", "catch", "return", "throw", "yield",
-    "await", "case", "new", "typeof", "delete", "void", "in", "of", "instanceof",
+    "try",
+    "else",
+    "do",
+    "finally",
+    "function",
+    "catch",
+    "return",
+    "throw",
+    "yield",
+    "await",
+    "case",
+    "new",
+    "typeof",
+    "delete",
+    "void",
+    "in",
+    "of",
+    "instanceof",
 )
 
 
@@ -867,7 +912,7 @@ def _word_before(text: str, pos: int) -> str:
     k = pos
     while k >= 0 and (text[k].isalnum() or text[k] == "_"):
         k -= 1
-    return text[k + 1:pos + 1]
+    return text[k + 1 : pos + 1]
 
 
 def _key_before_colon(text: str, colon: int) -> str:
@@ -877,7 +922,7 @@ def _key_before_colon(text: str, colon: int) -> str:
     end = k + 1
     while k >= 0 and (text[k].isalnum() or text[k] in "_."):
         k -= 1
-    return text[k + 1:end]
+    return text[k + 1 : end]
 
 
 def _is_handler_key(key: str) -> bool:
@@ -927,7 +972,7 @@ def _leading_key(segment: str) -> Optional[str]:
     m = BINDING_KEY_RE.match(segment)
     if m is None:
         return None
-    rest = segment[m.end():]
+    rest = segment[m.end() :]
     if "," in rest or ";" in rest:
         return None
     return m.group(1)
@@ -952,7 +997,7 @@ def _statement_key(masked: str, index: SourceIndex, offset: int) -> Optional[str
     while j >= 1:
         if opener >= 0 and j < opener_line:
             break
-        segment = masked[index.line_start(j):index.line_end(j)]
+        segment = masked[index.line_start(j) : index.line_end(j)]
         key = _leading_key(segment)
         if key is not None:
             return key
@@ -965,7 +1010,7 @@ def _statement_key(masked: str, index: SourceIndex, offset: int) -> Optional[str
 def binding_owner(ctx: FileCtx, offset: int) -> Optional[str]:
     """判断 offset 处的 `Tr.t(` 是否处在绑定表达式里；是则返回宿主键，否则 None。"""
     masked = ctx.code
-    if "Qt.binding" in masked[max(0, offset - 300):offset]:
+    if "Qt.binding" in masked[max(0, offset - 300) : offset]:
         return "Qt.binding(...)"  # 显式造绑定，不看上下文
     opener = _enclosing_brace(masked, offset)
     if opener >= 0:
@@ -991,9 +1036,15 @@ def check_r4(project: ProjectInfo) -> Checked:
             owner = binding_owner(ctx, m.start())
             if owner is None:
                 continue
-            out.append(_violation("R4", ctx, m.start(),
-                                  f"绑定表达式里出现 Tr.t(（宿主键 {owner}）—— 绑定只跟踪属性读取、"
-                                  '不跟踪函数返回值，语言切换时不会重算；请改成 Tr.map["键"]'))
+            out.append(
+                _violation(
+                    "R4",
+                    ctx,
+                    m.start(),
+                    f"绑定表达式里出现 Tr.t(（宿主键 {owner}）—— 绑定只跟踪属性读取、"
+                    '不跟踪函数返回值，语言切换时不会重算；请改成 Tr.map["键"]',
+                )
+            )
     return out, files, ""
 
 
@@ -1003,19 +1054,39 @@ def check_r4(project: ProjectInfo) -> Checked:
 #: 用固定清单而不是"看磁盘上有什么"：fixture 目录里没有这些包，
 #: 靠扫磁盘的话这条规则在负例上永远判不出来（等于没测过）。
 PY_TOP_LEVELS: Tuple[str, ...] = (
-    "achievement_defs", "achievement_engine", "achievement_sync", "api", "app",
-    "backup_manager", "config", "curseforge", "download_config", "downloader", "launcher",
-    "main", "minecraft_launcher_lib", "mirror", "models", "modrinth", "plugin_manager",
-    "secure_storage", "services", "structured_logger", "third_party", "trees", "ui",
-    "updater", "validation", "version_utils",
+    "achievement_defs",
+    "achievement_engine",
+    "achievement_sync",
+    "api",
+    "app",
+    "backup_manager",
+    "config",
+    "curseforge",
+    "download_config",
+    "downloader",
+    "launcher",
+    "main",
+    "minecraft_launcher_lib",
+    "mirror",
+    "models",
+    "modrinth",
+    "plugin_manager",
+    "secure_storage",
+    "services",
+    "structured_logger",
+    "third_party",
+    "trees",
+    "ui",
+    "updater",
+    "validation",
+    "version_utils",
 )
 
 #: QML 允许直接 import 的 Python 侧名字（其余一律违规）
 ALLOWED_PY_IMPORTS: Tuple[str, ...] = ("services", "app.bridges")
 
 IMPORT_RE = re.compile(
-    r"""^[ \t]*import[ \t]+(?P<uri>"[^"\n]*"|'[^'\n]*'|[A-Za-z_][\w.]*)(?:[ \t]+(?P<ver>[\d.]+))?""",
-    re.MULTILINE,
+    r"""^[ \t]*import[ \t]+(?P<uri>"[^"\n]*"|'[^'\n]*'|[A-Za-z_][\w.]*)(?:[ \t]+(?P<ver>[\d.]+))?""", re.MULTILINE
 )
 LOCAL_TYPE_USE_RE = re.compile(r"(?<![\w.])([A-Z][A-Za-z0-9_]*)[ \t]*\{")
 
@@ -1028,8 +1099,9 @@ def load_component_whitelist(base: Path) -> Tuple[Optional[Set[str]], str]:
     """
     path = base / COMPONENTS_WHITELIST
     if not path.exists():
-        return None, (f"{COMPONENTS_WHITELIST} 还不存在 —— "
-                      "R5 的「白名单外自研组件」判定本次跳过，文件一落地就自动生效")
+        return None, (
+            f"{COMPONENTS_WHITELIST} 还不存在 —— " "R5 的「白名单外自研组件」判定本次跳过，文件一落地就自动生效"
+        )
     text = load_text(path) or ""
     names: Set[str] = set()
     for found in re.finditer(r"`([A-Za-z_][A-Za-z0-9_]*)`", text):
@@ -1061,19 +1133,31 @@ def check_r5(project: ProjectInfo) -> Checked:
                 continue  # Qt / FluentUI / FMCL 等 QML 模块
             if any(uri == a or uri.startswith(a + ".") for a in ALLOWED_PY_IMPORTS):
                 continue
-            out.append(_violation("R5", ctx, m.start(),
-                                  f"页面直接 import 了 Python 模块 {uri} —— "
-                                  "QML 只能通过 app.bridges 暴露的桥访问 Python（契约第三节红线 1）"))
+            out.append(
+                _violation(
+                    "R5",
+                    ctx,
+                    m.start(),
+                    f"页面直接 import 了 Python 模块 {uri} —— "
+                    "QML 只能通过 app.bridges 暴露的桥访问 Python（契约第三节红线 1）",
+                )
+            )
         if project.whitelist is None:
             continue
         for m in LOCAL_TYPE_USE_RE.finditer(ctx.code):
             name = m.group(1)
             if name not in project.local_types or name in project.whitelist:
                 continue
-            out.append(_violation("R5", ctx, m.start(),
-                                  f"使用了白名单外的自研组件 {name}（定义在 {project.local_types[name]}）—— "
-                                  "页面只允许用 qml/components/ 白名单里的件；"
-                                  "确需例外请登记 REGISTERED_EXCEPTIONS"))
+            out.append(
+                _violation(
+                    "R5",
+                    ctx,
+                    m.start(),
+                    f"使用了白名单外的自研组件 {name}（定义在 {project.local_types[name]}）—— "
+                    "页面只允许用 qml/components/ 白名单里的件；"
+                    "确需例外请登记 REGISTERED_EXCEPTIONS",
+                )
+            )
     return out, files, project.whitelist_note
 
 
@@ -1094,13 +1178,22 @@ def check_r6(project: ProjectInfo) -> Checked:
     for ctx in project.overlays_ctxs():
         files.append(ctx.rel)
         for m in TRANSPARENT_COLOR_RE.finditer(ctx.without_comments):
-            out.append(_violation("R6", ctx, m.start(),
-                                  '悬浮窗里出现 color: "transparent"（或 "#00000000"）—— '
-                                  "无合成器的 X11 下会黑屏；整窗透明用 Window.opacity、底色用实色"
-                                  ""))
+            out.append(
+                _violation(
+                    "R6",
+                    ctx,
+                    m.start(),
+                    '悬浮窗里出现 color: "transparent"（或 "#00000000"）—— '
+                    "无合成器的 X11 下会黑屏；整窗透明用 Window.opacity、底色用实色"
+                    "",
+                )
+            )
         for m in CLEAR_RGBA_RE.finditer(ctx.without_comments):
-            out.append(_violation("R6", ctx, m.start(),
-                                  "悬浮窗里出现 Qt.rgba(0, 0, 0, 0)（与 transparent 同一个坑）—— 请改实色"))
+            out.append(
+                _violation(
+                    "R6", ctx, m.start(), "悬浮窗里出现 Qt.rgba(0, 0, 0, 0)（与 transparent 同一个坑）—— 请改实色"
+                )
+            )
     return out, files, ""
 
 
@@ -1108,7 +1201,11 @@ def check_r6(project: ProjectInfo) -> Checked:
 
 #: worker 函数体里禁止调用的方法名（都落在"碰引擎 / 直接写 QObject"这条红线上）
 WORKER_FORBIDDEN_CALLS: Tuple[str, ...] = (
-    "rootObjects", "rootContext", "setContextProperty", "createComponent", "setProperty",
+    "rootObjects",
+    "rootContext",
+    "setContextProperty",
+    "createComponent",
+    "setProperty",
 )
 
 #: 对"名字里含 engine"的对象，worker 里还禁止这些动作
@@ -1224,9 +1321,15 @@ def _r7_invoke_method(ctx: FileCtx, tree: ast.Module) -> List[Violation]:
     out: List[Violation] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and _callee_dotted(node).endswith("QMetaObject.invokeMethod"):
-            out.append(_violation("R7", ctx, _py_offset(ctx, node),
-                                  "出现 QMetaObject.invokeMethod —— 契约第六节决策 10："
-                                  "var 参数签名不匹配会静默失败，Python→QML 一律发信号"))
+            out.append(
+                _violation(
+                    "R7",
+                    ctx,
+                    _py_offset(ctx, node),
+                    "出现 QMetaObject.invokeMethod —— 契约第六节决策 10："
+                    "var 参数签名不匹配会静默失败，Python→QML 一律发信号",
+                )
+            )
     return out
 
 
@@ -1249,25 +1352,48 @@ def _r7_worker_body(ctx: FileCtx, tree: ast.Module) -> List[Violation]:
                 last = name.split(".")[-1]
                 if name.startswith("self.") and last in qt_names:
                     inplace = "（原地改列表/字典）" if isinstance(target, ast.Subscript) else ""
-                    out.append(_violation("R7", ctx, _py_offset(ctx, node),
-                                          f"worker 函数 {func.name}() 里直接写 QML 可见属性 self.{last}{inplace}"
-                                          " —— 跨线程一律 emit 信号（Qt 会自动 Queued 投递）"))
+                    out.append(
+                        _violation(
+                            "R7",
+                            ctx,
+                            _py_offset(ctx, node),
+                            f"worker 函数 {func.name}() 里直接写 QML 可见属性 self.{last}{inplace}"
+                            " —— 跨线程一律 emit 信号（Qt 会自动 Queued 投递）",
+                        )
+                    )
                 elif "engine" in name.lower():
-                    out.append(_violation("R7", ctx, _py_offset(ctx, node),
-                                          f"worker 函数 {func.name}() 里给引擎相关对象赋值（{name}）"
-                                          " —— 工作线程绝不碰 QML 引擎"))
+                    out.append(
+                        _violation(
+                            "R7",
+                            ctx,
+                            _py_offset(ctx, node),
+                            f"worker 函数 {func.name}() 里给引擎相关对象赋值（{name}）" " —— 工作线程绝不碰 QML 引擎",
+                        )
+                    )
             if isinstance(node, ast.Call):
                 callee = _callee_dotted(node)
                 if not callee:
                     continue
                 last = callee.split(".")[-1]
                 if last in WORKER_FORBIDDEN_CALLS:
-                    out.append(_violation("R7", ctx, _py_offset(ctx, node),
-                                          f"worker 函数 {func.name}() 里调用 {callee}() —— "
-                                          "工作线程绝不触碰 QML 引擎 / QObject 属性（契约第三节红线 3）"))
+                    out.append(
+                        _violation(
+                            "R7",
+                            ctx,
+                            _py_offset(ctx, node),
+                            f"worker 函数 {func.name}() 里调用 {callee}() —— "
+                            "工作线程绝不触碰 QML 引擎 / QObject 属性（契约第三节红线 3）",
+                        )
+                    )
                 elif last in ENGINE_FORBIDDEN_ACTIONS and "engine" in callee.lower():
-                    out.append(_violation("R7", ctx, _py_offset(ctx, node),
-                                          f"worker 函数 {func.name}() 里调用 {callee}() —— 引擎操作只能在主线程"))
+                    out.append(
+                        _violation(
+                            "R7",
+                            ctx,
+                            _py_offset(ctx, node),
+                            f"worker 函数 {func.name}() 里调用 {callee}() —— 引擎操作只能在主线程",
+                        )
+                    )
     return out
 
 
@@ -1283,8 +1409,15 @@ def check_r7(project: ProjectInfo) -> Checked:
             try:
                 ast.parse(ctx.text, filename=ctx.rel)
             except SyntaxError as e:
-                out.append(Violation("R7", ctx.rel, e.lineno or 1, e.offset or 1,
-                                     f"桥文件无法解析（{e.msg}）—— 语法先修好，线程红线才判得动"))
+                out.append(
+                    Violation(
+                        "R7",
+                        ctx.rel,
+                        e.lineno or 1,
+                        e.offset or 1,
+                        f"桥文件无法解析（{e.msg}）—— 语法先修好，线程红线才判得动",
+                    )
+                )
             continue
         out.extend(_r7_invoke_method(ctx, tree))
         out.extend(_r7_worker_body(ctx, tree))
@@ -1349,19 +1482,27 @@ def check_r8(project: ProjectInfo) -> Checked:
             literal = m.group(0)
             if _r8_is_transparent_hex(literal):
                 continue
-            out.append(_violation(
-                "R8", ctx, m.start(),
-                f"出现硬编码颜色 {literal} —— 颜色必须来自 Theme.*（或 Theme.fontSize* 之类的设计"
-                "令牌），否则切主题时这里不跟随（缺陷 D-102 / 风险 R-15）；"
-                "确实需要固定色请在 REGISTERED_EXCEPTIONS 登记并写明任务号",
-            ))
+            out.append(
+                _violation(
+                    "R8",
+                    ctx,
+                    m.start(),
+                    f"出现硬编码颜色 {literal} —— 颜色必须来自 Theme.*（或 Theme.fontSize* 之类的设计"
+                    "令牌），否则切主题时这里不跟随（缺陷 D-102 / 风险 R-15）；"
+                    "确实需要固定色请在 REGISTERED_EXCEPTIONS 登记并写明任务号",
+                )
+            )
         for m in RGBA_LITERAL_RE.finditer(text):
             if _r8_is_transparent_rgba(m.group(1)):
                 continue
-            out.append(_violation(
-                "R8", ctx, m.start(),
-                f"出现硬编码颜色 {source_excerpt(m.group(0))} —— 同上，请改用 Theme.* 里的同名键",
-            ))
+            out.append(
+                _violation(
+                    "R8",
+                    ctx,
+                    m.start(),
+                    f"出现硬编码颜色 {source_excerpt(m.group(0))} —— 同上，请改用 Theme.* 里的同名键",
+                )
+            )
     return out, files, ""
 
 
@@ -1375,26 +1516,60 @@ def check_r8(project: ProjectInfo) -> Checked:
 #: 拦下来只会逼着人给它们套一层没有意义的包装器。
 NATIVE_CONTROL_TYPES: Tuple[str, ...] = (
     # 按钮族
-    "Button", "RoundButton", "ToolButton", "DelayButton",
+    "Button",
+    "RoundButton",
+    "ToolButton",
+    "DelayButton",
     # 勾选 / 开关族
-    "CheckBox", "RadioButton", "Switch",
+    "CheckBox",
+    "RadioButton",
+    "Switch",
     # 输入族
-    "TextField", "TextArea", "Label", "Tumbler",
+    "TextField",
+    "TextArea",
+    "Label",
+    "Tumbler",
     # 选择族
-    "ComboBox", "SpinBox", "DoubleSpinBox", "Slider", "RangeSlider", "Dial",
+    "ComboBox",
+    "SpinBox",
+    "DoubleSpinBox",
+    "Slider",
+    "RangeSlider",
+    "Dial",
     # 进度族
-    "ProgressBar", "BusyIndicator",
+    "ProgressBar",
+    "BusyIndicator",
     # 滚动族
-    "ScrollBar", "ScrollView", "ScrollIndicator",
+    "ScrollBar",
+    "ScrollView",
+    "ScrollIndicator",
     # 委托族
-    "ItemDelegate", "CheckDelegate", "RadioDelegate", "SwitchDelegate", "SwipeDelegate",
+    "ItemDelegate",
+    "CheckDelegate",
+    "RadioDelegate",
+    "SwitchDelegate",
+    "SwipeDelegate",
     # 菜单 / 工具条族
-    "Menu", "MenuItem", "MenuSeparator", "MenuBar", "MenuBarItem",
-    "TabBar", "TabButton", "ToolBar", "ToolSeparator",
+    "Menu",
+    "MenuItem",
+    "MenuSeparator",
+    "MenuBar",
+    "MenuBarItem",
+    "TabBar",
+    "TabButton",
+    "ToolBar",
+    "ToolSeparator",
     # 弹层族
-    "Dialog", "DialogButtonBox", "Popup", "Drawer", "ToolTip",
+    "Dialog",
+    "DialogButtonBox",
+    "Popup",
+    "Drawer",
+    "ToolTip",
     # 表格 / 视图族
-    "TableView", "TreeView", "HorizontalHeaderView", "VerticalHeaderView",
+    "TableView",
+    "TreeView",
+    "HorizontalHeaderView",
+    "VerticalHeaderView",
     # 页面指示器
     "PageIndicator",
 )
@@ -1477,7 +1652,7 @@ NATIVE_CONTROL_EXEMPT: Dict[str, str] = {
     "qml/FatalError.qml": (
         "启动期致命错误的兜底窗（main_qml.py: show_fatal_error 用**另一个引擎**加载它，"
         "只注入 fatalTitle/fatalMessage）—— 它连 Theme/Tr 都没有，只能用 Qt 原生控件"
-    ),
+    )
 }
 
 
@@ -1517,16 +1692,23 @@ def check_r9(project: ProjectInfo) -> Checked:
                 continue
             hint = NATIVE_WRAPPER_HINT.get(type_name, "")
             suggestion = f"换成自研件 {hint}" if hint else "先往组件库补一个自研件（COMPONENTS.md 第四节）"
-            out.append(_violation(
-                "R9", ctx, m.start(),
-                f"界面里出现原生控件 {type_name} —— 请{suggestion}：本项目跑的是 QtQuick Controls 的 "
-                "Basic 样式，原生控件的颜色来自系统调色板，在锁定深色的界面里必然是浅色的外来件，"
-                "而且不跟随 Theme.*（与 D-102 同一类问题）",
-            ))
+            out.append(
+                _violation(
+                    "R9",
+                    ctx,
+                    m.start(),
+                    f"界面里出现原生控件 {type_name} —— 请{suggestion}：本项目跑的是 QtQuick Controls 的 "
+                    "Basic 样式，原生控件的颜色来自系统调色板，在锁定深色的界面里必然是浅色的外来件，"
+                    "而且不跟随 Theme.*（与 D-102 同一类问题）",
+                )
+            )
     note = ""
     if exempt_hits:
-        note = ("豁免的零依赖兜底窗：" + "、".join(sorted(exempt_hits))
-                + "（理由见 NATIVE_CONTROL_EXEMPT；豁免由 tests/test_qml_rules_gate.py 钉住）")
+        note = (
+            "豁免的零依赖兜底窗："
+            + "、".join(sorted(exempt_hits))
+            + "（理由见 NATIVE_CONTROL_EXEMPT；豁免由 tests/test_qml_rules_gate.py 钉住）"
+        )
     return out, files, note
 
 
@@ -1580,7 +1762,8 @@ def run_gate(base: Path, only: Optional[Sequence[str]] = None) -> GateReport:
         report.notes.append(
             f"{QML_ROOT}/ 下目前一个 QML/JS 文件都没有 —— "
             "R1/R3/R4/R5/R6 的判定范围为空，本次不产生任何结论；闸门的判定能力由 "
-            "poc/qml_rules_fixtures/ 下的负例证明（见 tests/test_qml_rules_gate.py）")
+            "poc/qml_rules_fixtures/ 下的负例证明（见 tests/test_qml_rules_gate.py）"
+        )
 
     active = [rid for rid in RULE_IDS if only is None or rid in only]
     used_keys: Set[str] = set()
@@ -1622,8 +1805,10 @@ def render_human(report: GateReport, show_ok: bool = False, strict: bool = False
     """人读输出；返回退出码。"""
     print("=" * 88)
     print(f"QML 规则闸门  base = {report.base}")
-    print(f"扫描范围：{QML_ROOT}/ {report.qml_files} 个文件（.qml/.js/.svg）、"
-          f"{BRIDGES_ROOT}/ {report.bridge_files} 个 .py")
+    print(
+        f"扫描范围：{QML_ROOT}/ {report.qml_files} 个文件（.qml/.js/.svg）、"
+        f"{BRIDGES_ROOT}/ {report.bridge_files} 个 .py"
+    )
     print("=" * 88)
 
     for result in report.results:
@@ -1642,8 +1827,10 @@ def render_human(report: GateReport, show_ok: bool = False, strict: bool = False
             for violation in items:
                 print(violation.render())
         for violation, reason, task in result.registered:
-            print(f"  [REGISTERED] {violation.path}:{violation.line}:{violation.column}  [{violation.rule}] "
-                  f"{violation.detail}")
+            print(
+                f"  [REGISTERED] {violation.path}:{violation.line}:{violation.column}  [{violation.rule}] "
+                f"{violation.detail}"
+            )
             print(f"        理由: {reason}")
             print(f"        归属任务: {task}")
         parts = ["通过" if not result.violations else f"失败（{len(result.violations)} 处未登记）"]
@@ -1665,14 +1852,18 @@ def render_human(report: GateReport, show_ok: bool = False, strict: bool = False
     print("\n" + "=" * 88)
     strict_fail = strict and report.registered_count > 0
     if report.ok and not strict_fail:
-        print(f"QML 规则检查通过：{report.qml_files + report.bridge_files} 个文件、0 处未登记违规、"
-              f"{report.registered_count} 处已登记例外")
+        print(
+            f"QML 规则检查通过：{report.qml_files + report.bridge_files} 个文件、0 处未登记违规、"
+            f"{report.registered_count} 处已登记例外"
+        )
         if report.registered_count:
             print("已登记例外见 --list-known；各自归属任务完成后必须移除登记。")
         return 0
-    print(f"QML 规则检查失败：{len(report.violations)} 处未登记违规、"
-          f"{report.registered_count} 处已登记例外、{len(report.expired)} 条登记过期"
-          + ("（--strict：已登记例外也算失败）" if strict_fail else ""))
+    print(
+        f"QML 规则检查失败：{len(report.violations)} 处未登记违规、"
+        f"{report.registered_count} 处已登记例外、{len(report.expired)} 条登记过期"
+        + ("（--strict：已登记例外也算失败）" if strict_fail else "")
+    )
     print("规则判据见 scripts/check_qml_rules.py 顶部文档；违规要修代码，不要往 REGISTERED_EXCEPTIONS 里加。")
     return 1
 
@@ -1691,15 +1882,12 @@ def render_json(report: GateReport, strict: bool = False) -> Dict[str, object]:
                 "note": result.note,
                 "violations": [v.as_json() for v in result.violations],
                 "registered": [
-                    {"violation": v.as_json(), "reason": reason, "task": task}
-                    for v, reason, task in result.registered
+                    {"violation": v.as_json(), "reason": reason, "task": task} for v, reason, task in result.registered
                 ],
             }
             for result in report.results
         ],
-        "expired_registrations": [
-            {"key": key, "reason": reason, "task": task} for key, reason, task in report.expired
-        ],
+        "expired_registrations": [{"key": key, "reason": reason, "task": task} for key, reason, task in report.expired],
         "notes": report.notes,
         "summary": {
             "violations": len(report.violations),
@@ -1713,10 +1901,12 @@ def render_json(report: GateReport, strict: bool = False) -> Dict[str, object]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="QML 规则闸门")
-    parser.add_argument("--base", default=str(REPO_ROOT),
-                        help="基准目录（默认仓库根；fixture 测试用 poc/qml_rules_fixtures/bad 之类）")
-    parser.add_argument("--rule", choices=RULE_IDS, action="append",
-                        help="只跑某条规则，可重复（如 --rule R3 --rule R4）")
+    parser.add_argument(
+        "--base", default=str(REPO_ROOT), help="基准目录（默认仓库根；fixture 测试用 poc/qml_rules_fixtures/bad 之类）"
+    )
+    parser.add_argument(
+        "--rule", choices=RULE_IDS, action="append", help="只跑某条规则，可重复（如 --rule R3 --rule R4）"
+    )
     parser.add_argument("--json", action="store_true", help="以 JSON 输出（stdout 只有 JSON）")
     parser.add_argument("--list", action="store_true", help="打印规则与扫描范围后退出")
     parser.add_argument("--list-known", action="store_true", help="打印已登记例外后退出")

@@ -57,8 +57,16 @@ LYRIC_W, LYRIC_H = 600, 140
 #: 假屏幕（逻辑像素）；offscreen 的真屏幕是 800x800，这里刻意换成 800x600 让
 #: "右上角/下方居中"两类默认位置算得出来且各处不同
 SCREEN = ob.ScreenInfo(name="FAKE-SCREEN", dpr=1.0, logical=(0, 0, 800, 600), physical=(0, 0, 800, 600))
-METRICS = {"cpu_percent": 42.0, "cpu_freq": "3420 MHz", "mem_percent": 61.0, "mem_used": "9.8 GB",
-           "mem_total": "16.0 GB", "gpu_util": "18%", "gpu_temp": "54 C", "gpu_mem": "1.2 GB / 8.0 GB"}
+METRICS = {
+    "cpu_percent": 42.0,
+    "cpu_freq": "3420 MHz",
+    "mem_percent": 61.0,
+    "mem_used": "9.8 GB",
+    "mem_total": "16.0 GB",
+    "gpu_util": "18%",
+    "gpu_temp": "54 C",
+    "gpu_mem": "1.2 GB / 8.0 GB",
+}
 
 
 def _qapp() -> QGuiApplication:
@@ -156,17 +164,13 @@ class Harness:
             metrics_provider=lambda: dict(METRICS),
             executor=lambda fn: fn(),  # 同步执行：指标测试不需要真线程
         )
-        self.theme = tb.ThemeBridge(
-            engine=self.engine, theme_engine=ThemeEngine(self.theme_dir), config=self.config,
-        )
+        self.theme = tb.ThemeBridge(engine=self.engine, theme_engine=ThemeEngine(self.theme_dir), config=self.config)
         self.tr = TrBridge(config=self.config, locales=LOCALES)
         self.runtime = RuntimeBridge()
         self.messages = _Messages()
         self.windows: List[Any] = []
         context = self.engine.rootContext()
-        for name, obj in (
-            ("Theme", self.theme), ("Tr", self.tr), ("Runtime", self.runtime), ("Overlay", self.overlay),
-        ):
+        for name, obj in (("Theme", self.theme), ("Tr", self.tr), ("Runtime", self.runtime), ("Overlay", self.overlay)):
             context.setContextProperty(name, obj)
         _KEEP_ALIVE.extend([self.engine, self.overlay, self.theme, self.tr, self.runtime])
 
@@ -175,13 +179,13 @@ class Harness:
         before = len(self.engine.rootObjects())
         self.engine.load(QUrl.fromLocalFile(str(qml_path)))
         roots = self.engine.rootObjects()
-        assert len(roots) == before + 1, (
-            f"QML 没建出窗口：{qml_path}\nQML 消息：{self.messages.problems() or self.messages.lines}"
-        )
+        assert (
+            len(roots) == before + 1
+        ), f"QML 没建出窗口：{qml_path}\nQML 消息：{self.messages.problems() or self.messages.lines}"
         window = roots[-1]
-        assert window.objectName() == object_name, (
-            f"objectName 必须是 {object_name}（桥按它兜底找窗口），实际 {window.objectName()!r}"
-        )
+        assert (
+            window.objectName() == object_name
+        ), f"objectName 必须是 {object_name}（桥按它兜底找窗口），实际 {window.objectName()!r}"
         self.windows.append(window)
         QTest.qWait(60)  # 至少渲染一帧
         self.assert_clean()
@@ -217,10 +221,12 @@ def harness() -> Any:
 @pytest.fixture
 def saved_harness() -> Any:
     """带"上次退出时存下来的位置"的一套环境（模拟重启后恢复）。"""
-    made = Harness(geometry={
-        "monitor": {"x": 123, "y": 45, "width": 400, "height": 200, "opacity": 0.8},
-        "lyric": {"x": 77, "y": 88, "width": 600, "height": 140, "opacity": 0.9},
-    })
+    made = Harness(
+        geometry={
+            "monitor": {"x": 123, "y": 45, "width": 400, "height": 200, "opacity": 0.8},
+            "lyric": {"x": 77, "y": 88, "width": 600, "height": 140, "opacity": 0.9},
+        }
+    )
     try:
         yield made
     finally:
@@ -271,26 +277,29 @@ def _flags_ok(window: Any) -> None:
 def test_monitor_window_flags_opacity_and_solid_color(harness: Any) -> None:
     window = harness.load(MONITOR_QML, "monitorOverlay")
     _flags_ok(window)
-    assert (window.width(), window.height()) == (MONITOR_W, MONITOR_H), (
-        "尺寸必须精确等于请求值 —— FluWindow 会按 appBar 高度把 200 撑成 230（阶段 0 第 11.1 节）"
-    )
+    assert (window.width(), window.height()) == (
+        MONITOR_W,
+        MONITOR_H,
+    ), "尺寸必须精确等于请求值 —— FluWindow 会按 appBar 高度把 200 撑成 230（阶段 0 第 11.1 节）"
     assert window.opacity() == pytest.approx(0.80), "整窗不透明度（等价旧 Tk 的 attributes -alpha）"
     color = window.property("color")
     assert isinstance(color, QColor)
     assert color.alpha() == 255, f"窗口底色必须是不透光的实色（闸门 R6 的语义）: {color.name(QColor.HexArgb)}"
     assert color != QColor(Qt.transparent)
     expected = harness.theme.bgDark
-    assert (color.red(), color.green(), color.blue()) == (expected.red(), expected.green(), expected.blue()), (
-        "颜色只能来自 Theme.*（闸门 R8）"
-    )
+    assert (color.red(), color.green(), color.blue()) == (
+        expected.red(),
+        expected.green(),
+        expected.blue(),
+    ), "颜色只能来自 Theme.*（闸门 R8）"
 
 
 def test_monitor_window_starts_hidden_and_becomes_visible_through_the_bridge(harness: Any) -> None:
     window = harness.load(MONITOR_QML, "monitorOverlay")
     assert window.isVisible() is False, "建窗时不能可见（hostReady 两段式可见性）"
-    assert harness.overlay.apply_calls == [("monitor", False)], (
-        f"补丁必须在窗口可见**之前**打（阶段 0 第 11.4 节）: {harness.overlay.apply_calls}"
-    )
+    assert harness.overlay.apply_calls == [
+        ("monitor", False)
+    ], f"补丁必须在窗口可见**之前**打（阶段 0 第 11.4 节）: {harness.overlay.apply_calls}"
     harness.overlay.showMonitor()
     QTest.qWait(60)
     assert window.isVisible() is True
@@ -306,9 +315,10 @@ def test_monitor_window_starts_hidden_and_becomes_visible_through_the_bridge(har
 
 def test_monitor_default_position_is_the_top_right_corner(harness: Any) -> None:
     window = harness.load(MONITOR_QML, "monitorOverlay")
-    assert (window.x(), window.y()) == (800 - MONITOR_W - 10, 50), (
-        f"默认右上角（旧 ui/app_monitor.py:68 的规则）: {(window.x(), window.y())}"
-    )
+    assert (window.x(), window.y()) == (
+        800 - MONITOR_W - 10,
+        50,
+    ), f"默认右上角（旧 ui/app_monitor.py:68 的规则）: {(window.x(), window.y())}"
     assert harness.overlay.positionFor("monitor")["source"] == "default"
 
 
@@ -348,13 +358,9 @@ def test_drag_moves_the_window_by_exactly_the_pointer_delta(harness: Any) -> Non
     window = harness.load(MONITOR_QML, "monitorOverlay")
     QTest.qWait(60)
     delta = drag(window, QPoint(200, 100), [QPoint(240, 130), QPoint(280, 140)])
-    assert delta == (80, 40), (
-        f"拖拽位移必须精确等于鼠标位移（增量累加，阶段 0 决策 4）: {delta}"
-    )
+    assert delta == (80, 40), f"拖拽位移必须精确等于鼠标位移（增量累加，阶段 0 决策 4）: {delta}"
     assert harness.overlay.save_calls == 1, "拖拽结束时落盘一次"
-    assert len(harness.overlay.reported) >= 2, (
-        f"拖动过程中要每帧回报位置（桥只更新内存）: {harness.overlay.reported}"
-    )
+    assert len(harness.overlay.reported) >= 2, f"拖动过程中要每帧回报位置（桥只更新内存）: {harness.overlay.reported}"
     assert harness.overlay.reported[-1] == ("monitor", window.x(), window.y())
 
 
@@ -380,10 +386,10 @@ def test_drag_then_save_then_restore_brings_the_window_back(harness: Any) -> Non
     drag(window, QPoint(200, 100), [QPoint(120, 60)])  # 再拖走（也会落盘）
     harness.overlay.restorePosition()  # 读配置 -> 推回窗口
     QTest.qWait(60)
-    assert (window.x(), window.y()) == (harness.overlay.geometryFor("monitor")["x"],
-                                        harness.overlay.geometryFor("monitor")["y"]), (
-        "restorePosition 之后窗口坐标必须等于桥里的位置"
-    )
+    assert (window.x(), window.y()) == (
+        harness.overlay.geometryFor("monitor")["x"],
+        harness.overlay.geometryFor("monitor")["y"],
+    ), "restorePosition 之后窗口坐标必须等于桥里的位置"
     assert harness.overlay.geometryFor("monitor")["source"] == "restored"
     harness.assert_clean()
 
@@ -413,9 +419,7 @@ def test_lyric_window_flags_opacity_and_bottom_center_default(harness: Any) -> N
     assert window.property("color").alpha() == 255, "实色底（不许 transparent）"
     # 下方居中：x = (屏幕宽 - 窗宽) / 2，y = 屏幕高 - 窗高 - 80（旧实现的规则）
     assert (window.x(), window.y()) == ((800 - LYRIC_W) // 2, 600 - LYRIC_H - 80)
-    assert harness.overlay.apply_calls == [("lyric", False)], (
-        f"补丁必须在窗口可见之前打: {harness.overlay.apply_calls}"
-    )
+    assert harness.overlay.apply_calls == [("lyric", False)], f"补丁必须在窗口可见之前打: {harness.overlay.apply_calls}"
     harness.assert_clean()
 
 
@@ -484,8 +488,10 @@ def test_lyric_opacity_buttons_go_through_the_bridge(harness: Any) -> None:
     """+/- 按钮改的是桥里的不透明度（步长/边界在服务层），窗口 opacity 跟着走。"""
     window = harness.load(LYRIC_QML, "lyricOverlay")
     button = harness.find(window, "lyricOpacityDown")
-    center = QPoint(int(button.property("x") + button.property("width") / 2),
-                    int(button.property("y") + button.property("height") / 2))
+    center = QPoint(
+        int(button.property("x") + button.property("width") / 2),
+        int(button.property("y") + button.property("height") / 2),
+    )
     click(window, center)
     assert harness.overlay.lyricProps["opacity"] == pytest.approx(0.80), "0.85 - 0.05"
     QTest.qWait(40)
@@ -499,8 +505,10 @@ def test_lyric_close_button_hides_the_window(harness: Any) -> None:
     QTest.qWait(60)
     assert window.isVisible() is True
     button = harness.find(window, "lyricCloseButton")
-    center = QPoint(int(button.property("x") + button.property("width") / 2),
-                    int(button.property("y") + button.property("height") / 2))
+    center = QPoint(
+        int(button.property("x") + button.property("width") / 2),
+        int(button.property("y") + button.property("height") / 2),
+    )
     click(window, center)
     QTest.qWait(60)
     assert window.isVisible() is False, "点关闭按钮应当隐藏歌词窗（走 Overlay.hideLyric）"
@@ -555,5 +563,3 @@ def test_negative_probe_window_shows_the_assertions_can_go_red(harness: Any) -> 
     finally:
         probe.deleteLater()
         QTest.qWait(20)
-
-

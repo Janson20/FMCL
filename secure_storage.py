@@ -255,7 +255,9 @@ def encrypt_token(plaintext: str) -> Optional[str]:
         if cipher:
             return cipher.encrypt(plaintext.encode("utf-8")).decode("utf-8")
         logger.error("cryptography 库不可用，无法加密 Token")
-        _notify_error("加密不可用", "cryptography 库未安装或加载失败，Token 不会被保存。\n请安装: pip install cryptography")
+        _notify_error(
+            "加密不可用", "cryptography 库未安装或加载失败，Token 不会被保存。\n请安装: pip install cryptography"
+        )
         return None
     except Exception as e:
         logger.error(f"加密 Token 失败: {e}")

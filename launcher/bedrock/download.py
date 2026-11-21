@@ -19,14 +19,7 @@ class DownloadError(RuntimeError):
     """下载失败"""
 
 
-def _download_part(
-    url: str,
-    start: int,
-    end: int,
-    part_file: Path,
-    stop_event: threading.Event,
-    timeout: int,
-) -> None:
+def _download_part(url: str, start: int, end: int, part_file: Path, stop_event: threading.Event, timeout: int) -> None:
     """下载单个分片到 part 文件"""
     headers = {"User-Agent": USER_AGENT, "Range": f"bytes={start}-{end}"}
     with requests.get(url, headers=headers, stream=True, timeout=timeout) as resp:

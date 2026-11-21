@@ -1,6 +1,5 @@
 """咪咕音乐 音源插件"""
 
-
 # ---------------------------------------------------------------------------
 # Vendored from FMCL (https://github.com/Janson20/FMCL) — ui/music_source/mg.py
 # Licensed under GPL-3.0-only, same as this project.
@@ -82,11 +81,7 @@ class MiGuMusicSource(BaseMusicSource):
                 continue
             # songmid 取 18 位 contentId（listen.do 播放接口要求该 ID；旧版无此字段时回退 id）
             song_id = str(
-                item.get("contentId")
-                or item.get("id")
-                or item.get("songId")
-                or item.get("copyrightId")
-                or ""
+                item.get("contentId") or item.get("id") or item.get("songId") or item.get("copyrightId") or ""
             )
             if not song_id or song_id in seen:
                 continue

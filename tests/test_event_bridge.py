@@ -25,12 +25,7 @@ import pytest
 from PySide6.QtCore import QObject, QThread, Slot
 from PySide6.QtGui import QGuiApplication
 
-from app.bridges.event_bridge import (
-    EVENT_SIGNAL_MAP,
-    WATCHED_BY_DEFAULT,
-    EventBridge,
-    resolve_signal_name,
-)
+from app.bridges.event_bridge import EVENT_SIGNAL_MAP, WATCHED_BY_DEFAULT, EventBridge, resolve_signal_name
 from app.events import EventBus
 
 NAMED_SIGNALS: Tuple[str, ...] = (

@@ -66,8 +66,11 @@ def pump_game_output(
     seen = False
     try:
         for line_bytes in stdout:
-            line = line_bytes.decode("utf-8", errors="replace").rstrip() if isinstance(line_bytes, bytes) \
+            line = (
+                line_bytes.decode("utf-8", errors="replace").rstrip()
+                if isinstance(line_bytes, bytes)
                 else str(line_bytes).rstrip()
+            )
             if not line:
                 continue
             on_line(line)
@@ -591,7 +594,6 @@ class MinecraftLauncher:
                 self._set_progress(progress)
 
         return {"setStatus": set_status, "setProgress": set_progress, "setMax": self._set_max}
-
 
     def check_and_setup_environment(self) -> None:
         """检查并设置环境"""
@@ -1139,9 +1141,7 @@ class MinecraftLauncher:
             else:
                 # 仅安装原版 Minecraft
                 logger.info(f"正在安装 Minecraft {version_id}")
-                self._mcllib.install.install_minecraft_version(
-                    version_id, self.minecraft_dir, callback=callback
-                )
+                self._mcllib.install.install_minecraft_version(version_id, self.minecraft_dir, callback=callback)
                 logger.info(f"Minecraft {version_id} 安装成功")
                 slog.info("version_installed", version=version_id, loader="vanilla", installed_version_id=version_id)
                 self._emit_plugin_hook("version.post_install", version_id=version_id, success=True)
@@ -1588,6 +1588,7 @@ class MinecraftLauncher:
                 检测与"检测到就关管道"都在 `pump_game_output` 里（可单测），
                 这里只负责把回调接到本实例的事件与钩子上。
                 """
+
                 def _on_line(line: str) -> None:
                     _early_output_lines.append(line)
                     _write_stdout(line + "\n")
@@ -2780,9 +2781,7 @@ class MinecraftLauncher:
             return False, "基岩版仅支持 Windows 系统"
         try:
             threading.Thread(
-                target=self._bedrock_launch_worker,
-                args=(manager, name, args, access_token),
-                daemon=True,
+                target=self._bedrock_launch_worker, args=(manager, name, args, access_token), daemon=True
             ).start()
             return True, "启动中"
         except Exception as e:
@@ -3046,15 +3045,17 @@ class MinecraftLauncher:
             rel = artifact.get("path", "")
             if not rel:
                 continue
-            files.append({
-                "path": self.config.minecraft_dir / "libraries" / rel,
-                # mcllib 的 `install_libraries()` 只下 `url != ""` 且有 `path` 的库
-                # （`minecraft_launcher_lib/install.py:103-115`）—— 这里照抄同一个判据，
-                # 免得清单里混进"安装器根本不会下"的条目，修复一跑就报"下不了"。
-                "url": str(artifact.get("url") or ""),
-                "sha1": str(artifact["sha1"]),
-                "kind": "library",
-            })
+            files.append(
+                {
+                    "path": self.config.minecraft_dir / "libraries" / rel,
+                    # mcllib 的 `install_libraries()` 只下 `url != ""` 且有 `path` 的库
+                    # （`minecraft_launcher_lib/install.py:103-115`）—— 这里照抄同一个判据，
+                    # 免得清单里混进"安装器根本不会下"的条目，修复一跑就报"下不了"。
+                    "url": str(artifact.get("url") or ""),
+                    "sha1": str(artifact["sha1"]),
+                    "kind": "library",
+                }
+            )
 
         downloads = version_data.get("downloads")
         if isinstance(downloads, dict):
@@ -3064,12 +3065,14 @@ class MinecraftLauncher:
                 if jar_path is None:
                     # 文件不在了也要能修：官方安装器的布局是 `versions/{id}/{id}.jar`
                     jar_path = versions_dir / version_id / f"{version_id}.jar"
-                files.append({
-                    "path": jar_path,
-                    "url": str(client.get("url") or ""),
-                    "sha1": str(client["sha1"]),
-                    "kind": "client",
-                })
+                files.append(
+                    {
+                        "path": jar_path,
+                        "url": str(client.get("url") or ""),
+                        "sha1": str(client["sha1"]),
+                        "kind": "client",
+                    }
+                )
 
         return files
 
@@ -3174,8 +3177,13 @@ class MinecraftLauncher:
         if version_json is None:
             logger.error(f"修复失败：版本 JSON 不存在 ({version_id})")
             return {
-                "ok": False, "reason": "json_missing", "total": 0,
-                "missing": 0, "broken": 0, "repaired": 0, "failed": [],
+                "ok": False,
+                "reason": "json_missing",
+                "total": 0,
+                "missing": 0,
+                "broken": 0,
+                "repaired": 0,
+                "failed": [],
             }
 
         version_data = self._read_version_json_data(version_json)
@@ -3197,9 +3205,7 @@ class MinecraftLauncher:
             logger.warning(f"待修复文件 {len(todo)} 条，超过上限 {self.MAX_REPAIR_FILES}，只修前一批")
             todo = todo[: self.MAX_REPAIR_FILES]
 
-        logger.info(
-            f"开始修复 {version_id}: 缺失 {len(missing)} 个 / 损坏 {len(broken)} 个 / 本次重下 {len(todo)} 个"
-        )
+        logger.info(f"开始修复 {version_id}: 缺失 {len(missing)} 个 / 损坏 {len(broken)} 个 / 本次重下 {len(todo)} 个")
 
         callback = self._get_callback(on_progress, cancel_check)
         callback.get("setMax", lambda _n: None)(len(todo))
@@ -3273,8 +3279,7 @@ class MinecraftLauncher:
         这是**唯一**的窗口检测结果：由核心层那个消费 stdout 的读取线程置位
         （见 `_read_subprocess_output`），界面侧只轮询它，不再各自去抢管道。
         """
-        return bool(getattr(self, "_window_detected", None) is not None
-                    and self._window_detected.is_set())
+        return bool(getattr(self, "_window_detected", None) is not None and self._window_detected.is_set())
 
     def clear_window_detected(self) -> None:
         """清掉窗口检测标志（每次启动游戏之前调一次，否则第二次启动会立刻"已检测"）。"""
@@ -3341,4 +3346,3 @@ class MinecraftLauncher:
     def get_mirror_name(self) -> str:
         """获取当前镜像源名称"""
         return self._mirror.get_mirror_name()
-

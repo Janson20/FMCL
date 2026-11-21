@@ -9,8 +9,10 @@ from typing import Dict, List
 try:
     from shiboken6 import isValid as _qt_valid
 except Exception:  # pragma: no cover - 非 PySide 环境仅用于静态检查
+
     def _qt_valid(_obj):
         return True
+
 
 from PySide6.QtCore import QObject, Property, Signal, Slot
 
@@ -19,9 +21,11 @@ from ..sources import netease
 
 logger = logging.getLogger(__name__)
 
+
 class _Emitter(QObject):
     loaded = Signal(str, object)
     detailLoaded = Signal(str, object)
+
 
 class DiscoverController(QObject):
     """发现页数据。所有接口都尽力而为，失败时返回空列表并由 UI 降级。"""
@@ -151,12 +155,8 @@ class DiscoverController(QObject):
             return
         self._recommend = list(result.get("recommend") or [])
         self._toplists = list(result.get("toplists") or [])
-        self._new_songs_model.set_tracks(
-            [Track.from_music_info(mi) for mi in (result.get("new_songs") or [])]
-        )
-        self._daily_model.set_tracks(
-            [Track.from_music_info(mi) for mi in (result.get("daily") or [])]
-        )
+        self._new_songs_model.set_tracks([Track.from_music_info(mi) for mi in (result.get("new_songs") or [])])
+        self._daily_model.set_tracks([Track.from_music_info(mi) for mi in (result.get("daily") or [])])
         self._loaded_once = True
         self.dataChanged.emit()
         if not self._recommend and not self._toplists:
@@ -174,9 +174,7 @@ class DiscoverController(QObject):
         self._detail_loading = True
         self._detail_model.clear()
         self.detailChanged.emit()
-        threading.Thread(
-            target=self._detail_worker, args=(playlist_id,), daemon=True, name="playlist-detail"
-        ).start()
+        threading.Thread(target=self._detail_worker, args=(playlist_id,), daemon=True, name="playlist-detail").start()
 
     def _detail_worker(self, playlist_id: str) -> None:
         meta: Dict = {}

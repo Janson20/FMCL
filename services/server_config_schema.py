@@ -32,12 +32,7 @@ CATEGORIES: List[Dict[str, str]] = [
 # kind / default / min / max / values（ENUM 为 [(原始值, i18n 后缀), ...]）
 _OPTIONS: List[Dict[str, Any]] = [
     # 🌍 世界与游戏
-    {
-        "key": "level-name",
-        "category": "world",
-        "i18n": "scfg_level_name",
-        "kind": STR,
-    },
+    {"key": "level-name", "category": "world", "i18n": "scfg_level_name", "kind": STR},
     {
         "key": "level-type",
         "category": "world",
@@ -51,42 +46,12 @@ _OPTIONS: List[Dict[str, Any]] = [
             ("minecraft\\:single_biome_surface", "scfg_level_type_v_single_biome"),
         ],
     },
-    {
-        "key": "level-seed",
-        "category": "world",
-        "i18n": "scfg_level_seed",
-        "kind": STR,
-    },
-    {
-        "key": "allow-nether",
-        "category": "world",
-        "i18n": "scfg_allow_nether",
-        "kind": BOOL,
-    },
-    {
-        "key": "generate-structures",
-        "category": "world",
-        "i18n": "scfg_generate_structures",
-        "kind": BOOL,
-    },
-    {
-        "key": "spawn-monsters",
-        "category": "world",
-        "i18n": "scfg_spawn_monsters",
-        "kind": BOOL,
-    },
-    {
-        "key": "spawn-animals",
-        "category": "world",
-        "i18n": "scfg_spawn_animals",
-        "kind": BOOL,
-    },
-    {
-        "key": "spawn-npcs",
-        "category": "world",
-        "i18n": "scfg_spawn_npcs",
-        "kind": BOOL,
-    },
+    {"key": "level-seed", "category": "world", "i18n": "scfg_level_seed", "kind": STR},
+    {"key": "allow-nether", "category": "world", "i18n": "scfg_allow_nether", "kind": BOOL},
+    {"key": "generate-structures", "category": "world", "i18n": "scfg_generate_structures", "kind": BOOL},
+    {"key": "spawn-monsters", "category": "world", "i18n": "scfg_spawn_monsters", "kind": BOOL},
+    {"key": "spawn-animals", "category": "world", "i18n": "scfg_spawn_animals", "kind": BOOL},
+    {"key": "spawn-npcs", "category": "world", "i18n": "scfg_spawn_npcs", "kind": BOOL},
     {
         "key": "spawn-protection",
         "category": "world",
@@ -95,24 +60,9 @@ _OPTIONS: List[Dict[str, Any]] = [
         "min": 0,
         "max": 10000,
     },
-    {
-        "key": "allow-flight",
-        "category": "world",
-        "i18n": "scfg_allow_flight",
-        "kind": BOOL,
-    },
-    {
-        "key": "hardcore",
-        "category": "world",
-        "i18n": "scfg_hardcore",
-        "kind": BOOL,
-    },
-    {
-        "key": "force-gamemode",
-        "category": "world",
-        "i18n": "scfg_force_gamemode",
-        "kind": BOOL,
-    },
+    {"key": "allow-flight", "category": "world", "i18n": "scfg_allow_flight", "kind": BOOL},
+    {"key": "hardcore", "category": "world", "i18n": "scfg_hardcore", "kind": BOOL},
+    {"key": "force-gamemode", "category": "world", "i18n": "scfg_force_gamemode", "kind": BOOL},
     {
         "key": "max-world-size",
         "category": "world",
@@ -154,38 +104,11 @@ _OPTIONS: List[Dict[str, Any]] = [
             ("hard", "scfg_difficulty_v_hard"),
         ],
     },
-    {
-        "key": "pvp",
-        "category": "players",
-        "i18n": "scfg_pvp",
-        "kind": BOOL,
-    },
-    {
-        "key": "max-players",
-        "category": "players",
-        "i18n": "scfg_max_players",
-        "kind": INT,
-        "min": 1,
-        "max": 1000,
-    },
-    {
-        "key": "online-mode",
-        "category": "players",
-        "i18n": "scfg_online_mode",
-        "kind": BOOL,
-    },
-    {
-        "key": "white-list",
-        "category": "players",
-        "i18n": "scfg_white_list",
-        "kind": BOOL,
-    },
-    {
-        "key": "enforce-whitelist",
-        "category": "players",
-        "i18n": "scfg_enforce_whitelist",
-        "kind": BOOL,
-    },
+    {"key": "pvp", "category": "players", "i18n": "scfg_pvp", "kind": BOOL},
+    {"key": "max-players", "category": "players", "i18n": "scfg_max_players", "kind": INT, "min": 1, "max": 1000},
+    {"key": "online-mode", "category": "players", "i18n": "scfg_online_mode", "kind": BOOL},
+    {"key": "white-list", "category": "players", "i18n": "scfg_white_list", "kind": BOOL},
+    {"key": "enforce-whitelist", "category": "players", "i18n": "scfg_enforce_whitelist", "kind": BOOL},
     {
         "key": "player-idle-timeout",
         "category": "players",
@@ -211,18 +134,8 @@ _OPTIONS: List[Dict[str, Any]] = [
         "max": 4,
         "advanced": True,
     },
-    {
-        "key": "enable-command-block",
-        "category": "players",
-        "i18n": "scfg_enable_command_block",
-        "kind": BOOL,
-    },
-    {
-        "key": "hide-online-players",
-        "category": "players",
-        "i18n": "scfg_hide_online_players",
-        "kind": BOOL,
-    },
+    {"key": "enable-command-block", "category": "players", "i18n": "scfg_enable_command_block", "kind": BOOL},
+    {"key": "hide-online-players", "category": "players", "i18n": "scfg_hide_online_players", "kind": BOOL},
     {
         "key": "enforce-secure-profile",
         "category": "players",
@@ -238,33 +151,10 @@ _OPTIONS: List[Dict[str, Any]] = [
         "advanced": True,
     },
     # 🌐 网络与连接
-    {
-        "key": "motd",
-        "category": "network",
-        "i18n": "scfg_motd",
-        "kind": STR,
-    },
-    {
-        "key": "server-port",
-        "category": "network",
-        "i18n": "scfg_server_port",
-        "kind": INT,
-        "min": 1,
-        "max": 65535,
-    },
-    {
-        "key": "enable-status",
-        "category": "network",
-        "i18n": "scfg_enable_status",
-        "kind": BOOL,
-    },
-    {
-        "key": "server-ip",
-        "category": "network",
-        "i18n": "scfg_server_ip",
-        "kind": STR,
-        "advanced": True,
-    },
+    {"key": "motd", "category": "network", "i18n": "scfg_motd", "kind": STR},
+    {"key": "server-port", "category": "network", "i18n": "scfg_server_port", "kind": INT, "min": 1, "max": 65535},
+    {"key": "enable-status", "category": "network", "i18n": "scfg_enable_status", "kind": BOOL},
+    {"key": "server-ip", "category": "network", "i18n": "scfg_server_ip", "kind": STR, "advanced": True},
     {
         "key": "network-compression-threshold",
         "category": "network",
@@ -281,13 +171,7 @@ _OPTIONS: List[Dict[str, Any]] = [
         "kind": BOOL,
         "advanced": True,
     },
-    {
-        "key": "enable-query",
-        "category": "network",
-        "i18n": "scfg_enable_query",
-        "kind": BOOL,
-        "advanced": True,
-    },
+    {"key": "enable-query", "category": "network", "i18n": "scfg_enable_query", "kind": BOOL, "advanced": True},
     {
         "key": "query.port",
         "category": "network",
@@ -297,13 +181,7 @@ _OPTIONS: List[Dict[str, Any]] = [
         "max": 65535,
         "advanced": True,
     },
-    {
-        "key": "enable-rcon",
-        "category": "network",
-        "i18n": "scfg_enable_rcon",
-        "kind": BOOL,
-        "advanced": True,
-    },
+    {"key": "enable-rcon", "category": "network", "i18n": "scfg_enable_rcon", "kind": BOOL, "advanced": True},
     {
         "key": "rcon.port",
         "category": "network",
@@ -313,13 +191,7 @@ _OPTIONS: List[Dict[str, Any]] = [
         "max": 65535,
         "advanced": True,
     },
-    {
-        "key": "rcon.password",
-        "category": "network",
-        "i18n": "scfg_rcon_password",
-        "kind": STR,
-        "advanced": True,
-    },
+    {"key": "rcon.password", "category": "network", "i18n": "scfg_rcon_password", "kind": STR, "advanced": True},
     {
         "key": "broadcast-rcon-to-ops",
         "category": "network",
@@ -335,14 +207,7 @@ _OPTIONS: List[Dict[str, Any]] = [
         "advanced": True,
     },
     # ⚡ 性能优化
-    {
-        "key": "view-distance",
-        "category": "performance",
-        "i18n": "scfg_view_distance",
-        "kind": INT,
-        "min": 3,
-        "max": 32,
-    },
+    {"key": "view-distance", "category": "performance", "i18n": "scfg_view_distance", "kind": INT, "min": 3, "max": 32},
     {
         "key": "simulation-distance",
         "category": "performance",
@@ -377,13 +242,7 @@ _OPTIONS: List[Dict[str, Any]] = [
         "kind": BOOL,
         "advanced": True,
     },
-    {
-        "key": "resource-pack",
-        "category": "resource",
-        "i18n": "scfg_resource_pack",
-        "kind": STR,
-        "advanced": True,
-    },
+    {"key": "resource-pack", "category": "resource", "i18n": "scfg_resource_pack", "kind": STR, "advanced": True},
     {
         "key": "resource-pack-prompt",
         "category": "resource",
@@ -410,18 +269,8 @@ LAUNCH_OPTIONS: List[Dict[str, Any]] = [
         "default": "2G",
         "choices": ["1G", "2G", "4G", "6G", "8G", "12G", "16G"],
     },
-    {
-        "key": "@eula",
-        "category": "startup",
-        "i18n": "scfg_eula",
-        "kind": INFO,
-    },
-    {
-        "key": "@dir",
-        "category": "startup",
-        "i18n": "scfg_server_dir",
-        "kind": INFO,
-    },
+    {"key": "@eula", "category": "startup", "i18n": "scfg_eula", "kind": INFO},
+    {"key": "@dir", "category": "startup", "i18n": "scfg_server_dir", "kind": INFO},
 ]
 
 

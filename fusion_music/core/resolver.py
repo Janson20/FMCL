@@ -28,18 +28,17 @@ logger = logging.getLogger(__name__)
 _DURATION_TOLERANCE_RATIO = 0.2
 _DURATION_TOLERANCE_MIN_SEC = 10
 
-AUDIO_EXTENSIONS = {
-    ".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".opus", ".aiff", ".ape", ".mp4", ".m4s"
-}
+AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".opus", ".aiff", ".ape", ".mp4", ".m4s"}
+
 
 @dataclass
 class Resolved:
     """解析结果。"""
 
-    track: Track           # 实际拿去播放的曲目（兜底后可能换了音源）
-    target: str            # 本地路径或 http(s) URL
-    is_local: bool         # target 是否为本地文件
-    quality: str           # 实际使用的音质档位
+    track: Track  # 实际拿去播放的曲目（兜底后可能换了音源）
+    target: str  # 本地路径或 http(s) URL
+    is_local: bool  # target 是否为本地文件
+    quality: str  # 实际使用的音质档位
     fallback: bool = False  # 是否发生了跨源兜底
     requested: Optional[Track] = None  # 用户最初点播的曲目（兜底时为原曲）
 
@@ -55,9 +54,11 @@ class Resolved:
     def display_track(self) -> Track:
         return self.requested or self.track
 
+
 # ──────────────────────────────────────────────────────────────
 # 校验（逐字沿用 FMCL 的判据）
 # ──────────────────────────────────────────────────────────────
+
 
 def validate_audio_file_header(filepath: str) -> bool:
     """校验音频文件头，拦截 HTML 错误页 / 空文件。
@@ -68,6 +69,7 @@ def validate_audio_file_header(filepath: str) -> bool:
     ``False``。
     """
     return bool(naming.sniff_file_suffix(filepath))
+
 
 def validate_audio_duration(filepath: str, expected_seconds: int) -> bool:
     """校验实际时长与期望时长的偏差，拦截 VIP 试听片段。
@@ -82,6 +84,7 @@ def validate_audio_duration(filepath: str, expected_seconds: int) -> bool:
     tolerance = max(_DURATION_TOLERANCE_MIN_SEC, int(expected_seconds * _DURATION_TOLERANCE_RATIO))
     return abs(actual - expected_seconds) <= tolerance
 
+
 def probe_duration(filepath: str) -> int:
     """用 mutagen 读取时长（秒），失败返回 0。"""
     try:
@@ -94,9 +97,11 @@ def probe_duration(filepath: str) -> int:
         pass
     return 0
 
+
 # ──────────────────────────────────────────────────────────────
 # 解析
 # ──────────────────────────────────────────────────────────────
+
 
 def resolve(
     track: Track,
@@ -116,11 +121,7 @@ def resolve(
             logger.warning("本地文件不存在: %s", track.path)
             return None
         return Resolved(
-            track=track,
-            target=track.path,
-            is_local=True,
-            quality=_local_quality(track.path),
-            requested=track,
+            track=track, target=track.path, is_local=True, quality=_local_quality(track.path), requested=track
         )
 
     # ── 在线曲目 ────────────────────────────────────────────
@@ -150,9 +151,7 @@ def resolve(
 
     # ── 跨源兜底 ────────────────────────────────────────────
     if allow_fallback and track.name:
-        result = sources.resolve_track(
-            track.to_music_info(), quality, excluded_sources=exclude_sources
-        )
+        result = sources.resolve_track(track.to_music_info(), quality, excluded_sources=exclude_sources)
         if result:
             info, fb_url, fb_quality = result
             fb_track = Track.from_music_info(info)
@@ -171,6 +170,7 @@ def resolve(
     logger.warning("解析失败，所有音源均不可用: %s - %s", track.name, track.singer)
     return None
 
+
 def _effective_quality(track: Track, requested: str, actual: str = "") -> str:
     """实际播放的音质档位。
 
@@ -187,6 +187,7 @@ def _effective_quality(track: Track, requested: str, actual: str = "") -> str:
             return "128k"
     return requested
 
+
 def _local_quality(path: str) -> str:
     ext = Path(path).suffix.lower()
     if ext == ".flac":
@@ -199,9 +200,8 @@ def _local_quality(path: str) -> str:
         return "320k"
     return "320k"
 
-def _maybe_localize(
-    track: Track, url: str, *, cache_media: bool, quality: str = ""
-) -> Optional[Tuple[str, bool]]:
+
+def _maybe_localize(track: Track, url: str, *, cache_media: bool, quality: str = "") -> Optional[Tuple[str, bool]]:
     """决定直接流式播放还是先下载到本地。
 
     返回 ``(目标, 是否本地文件)``；``None`` 表示该地址不可用。
@@ -226,9 +226,7 @@ def _maybe_localize(
     if suffix not in AUDIO_EXTENSIONS:
         suffix = ".mp3"
     identity = cache.media_identity(track.source, track.songmid, quality)
-    local = cache.cached_media(
-        url, suffix=suffix, headers=headers, cookies=cookies, identity=identity
-    )
+    local = cache.cached_media(url, suffix=suffix, headers=headers, cookies=cookies, identity=identity)
     if not local:
         return None
     if not validate_audio_file_header(local):
@@ -247,6 +245,7 @@ def _maybe_localize(
         return None
     cache.touch(local)
     return (local, True)
+
 
 def resolve_local_metadata(path: str) -> Optional[Track]:
     """读取本地音频文件的标签，构造 :class:`Track`。
@@ -291,6 +290,7 @@ def resolve_local_metadata(path: str) -> Optional[Track]:
         path=str(p.resolve()),
     )
 
+
 def _embedded_cover(path: str) -> str:
     """把音频文件里内嵌的封面写进封面缓存，返回 ``file://`` URL（没有返回空串）。
 
@@ -304,6 +304,7 @@ def _embedded_cover(path: str) -> str:
     if not data:
         return ""
     return cache.store_cover_bytes(path, data, mime) or ""
+
 
 def read_picture(path: str) -> Tuple[bytes, str]:
     """从音频文件里取第一张内嵌封面，返回 ``(数据, MIME)``；没有返回 ``(b"", "")``。
@@ -356,6 +357,7 @@ def read_picture(path: str) -> Tuple[bytes, str]:
             return data, mime
     return b"", ""
 
+
 def _first(tags: Dict[str, object], keys) -> str:
     for k in keys:
         v = tags.get(k)
@@ -367,6 +369,7 @@ def _first(tags: Dict[str, object], keys) -> str:
         else:
             return str(v)
     return ""
+
 
 def scan_local_folder(folder: str, extensions=None) -> list:
     """递归扫描文件夹中的音频文件。"""

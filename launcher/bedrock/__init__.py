@@ -21,18 +21,8 @@ from launcher.bedrock import appx as appx_mod
 from launcher.bedrock import env as env_mod
 from launcher.bedrock import launch as launch_mod
 from launcher.bedrock.extractor import extract_gdk_package
-from launcher.bedrock.download import (
-    DownloadError,
-    check_md5,
-    download_file,
-    verify_variation_md5,
-)
-from launcher.bedrock.source import (
-    build_mirror_urls,
-    get_build_info,
-    load_version_db,
-    resolve_download_url,
-)
+from launcher.bedrock.download import DownloadError, check_md5, download_file, verify_variation_md5
+from launcher.bedrock.source import build_mirror_urls, get_build_info, load_version_db, resolve_download_url
 
 CONFIG_SUB_PATH = Path("config") / "BedrockBoot2" / "config.json"
 BB_VERSION_FILE = Path("config") / "BedrockBoot2" / ".bb.version"
@@ -185,12 +175,7 @@ class BedrockManager:
         build_type = "GDK" if (folder / "MicrosoftGame.Config").exists() else "UWP"
         game_type = "preview" if ("preview" in pack_name.lower() or "beta" in pack_name.lower()) else "release"
         return {
-            "Info": {
-                "BuildType": build_type,
-                "Version": version,
-                "VersionName": folder.name,
-                "VersionType": game_type,
-            },
+            "Info": {"BuildType": build_type, "Version": version, "VersionName": folder.name, "VersionType": game_type},
             "Config": {},
         }
 
@@ -319,12 +304,7 @@ class BedrockManager:
         return self._read_installed_info(folder) or {"name": name, "version": version, "build_type": build_type}
 
     def _install_gdk(
-        self,
-        package_path: Path,
-        folder: Path,
-        game_type: str,
-        name: str,
-        stop_event: Optional[threading.Event],
+        self, package_path: Path, folder: Path, game_type: str, name: str, stop_event: Optional[threading.Event]
     ) -> None:
         """安装 GDK 版本（解压 XVD 容器，委托 .NET BedrockLauncher.Core）"""
         self._notify("正在解压游戏（GDK）...")
@@ -364,9 +344,7 @@ class BedrockManager:
         """安装 UWP 版本（解压 + 修改清单 + 注册）"""
         self._notify("正在解压游戏（UWP）...")
         appx_mod.extract_appx(
-            package_path,
-            folder,
-            progress_cb=lambda cur, total: self._progress(cur, total, "正在解压游戏（UWP）"),
+            package_path, folder, progress_cb=lambda cur, total: self._progress(cur, total, "正在解压游戏（UWP）")
         )
         self._notify("正在修改应用清单...")
         appx_mod.edit_manifest(folder, name)
@@ -418,10 +396,7 @@ class BedrockManager:
             return self._wait_uwp(game_type, on_exit, stop_event)
 
     def _wait_gdk(
-        self,
-        game_pid: int,
-        on_exit: Optional[Callable[[int], None]],
-        stop_event: Optional[threading.Event],
+        self, game_pid: int, on_exit: Optional[Callable[[int], None]], stop_event: Optional[threading.Event]
     ) -> bool:
         """等待 GDK 游戏进程退出"""
         import time
@@ -453,10 +428,7 @@ class BedrockManager:
         return True
 
     def _wait_uwp(
-        self,
-        game_type: str,
-        on_exit: Optional[Callable[[int], None]],
-        stop_event: Optional[threading.Event],
+        self, game_type: str, on_exit: Optional[Callable[[int], None]], stop_event: Optional[threading.Event]
     ) -> bool:
         """等待 UWP 游戏进程退出（轮询游戏进程名）"""
         import time
@@ -518,4 +490,3 @@ class BedrockManager:
             return launch_mod.find_game_process(game_type) is not None
         except Exception:
             return False
-

@@ -123,9 +123,7 @@ def _dpapi_protect(data: bytes) -> Optional[bytes]:
         kernel32 = ctypes.windll.kernel32
         blob_in = _DataBlob(len(data), ctypes.cast(ctypes.create_string_buffer(data), ctypes.POINTER(ctypes.c_char)))
         blob_out = _DataBlob()
-        ok = crypt32.CryptProtectData(
-            ctypes.byref(blob_in), None, None, None, None, 0, ctypes.byref(blob_out)
-        )
+        ok = crypt32.CryptProtectData(ctypes.byref(blob_in), None, None, None, None, 0, ctypes.byref(blob_out))
         if not ok:
             return None
         try:
@@ -146,9 +144,7 @@ def _dpapi_unprotect(data: bytes) -> Optional[bytes]:
         kernel32 = ctypes.windll.kernel32
         blob_in = _DataBlob(len(data), ctypes.cast(ctypes.create_string_buffer(data), ctypes.POINTER(ctypes.c_char)))
         blob_out = _DataBlob()
-        ok = crypt32.CryptUnprotectData(
-            ctypes.byref(blob_in), None, None, None, None, 0, ctypes.byref(blob_out)
-        )
+        ok = crypt32.CryptUnprotectData(ctypes.byref(blob_in), None, None, None, None, 0, ctypes.byref(blob_out))
         if not ok:
             return None
         try:
@@ -238,12 +234,7 @@ def _load_or_create_master_key() -> _MasterKey:
         salt = _load_or_create_salt()
         from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-        kdf = PBKDF2HMAC(
-            algorithm=hashes.SHA256(),
-            length=KEY_BYTES,
-            salt=salt,
-            iterations=PBKDF2_ITERATIONS,
-        )
+        kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=KEY_BYTES, salt=salt, iterations=PBKDF2_ITERATIONS)
         return _MasterKey(kdf.derive(password.encode("utf-8")), "password")
 
     key_path = paths.key_file()
@@ -347,9 +338,7 @@ class CredentialVault:
         if kdf_name == KDF_PBKDF2:
             from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-            kdf = PBKDF2HMAC(
-                algorithm=hashes.SHA256(), length=KEY_BYTES, salt=salt, iterations=iterations
-            )
+            kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=KEY_BYTES, salt=salt, iterations=iterations)
             return kdf.derive(master.raw)
         hkdf = HKDF(algorithm=hashes.SHA256(), length=KEY_BYTES, salt=salt, info=HKDF_INFO)
         return hkdf.derive(master.raw)
@@ -427,16 +416,7 @@ class CredentialVault:
 
             meta = {
                 k: envelope[k]
-                for k in (
-                    "format_version",
-                    "cipher",
-                    "kdf",
-                    "iterations",
-                    "salt",
-                    "nonce",
-                    "key_source",
-                    "saved_at",
-                )
+                for k in ("format_version", "cipher", "kdf", "iterations", "salt", "nonce", "key_source", "saved_at")
                 if k in envelope
             }
             aad = json.dumps(meta, sort_keys=True, separators=(",", ":")).encode("utf-8")

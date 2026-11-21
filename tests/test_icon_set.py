@@ -81,8 +81,9 @@ REQUIRED_ICONS = (
 ).split()
 
 ICON_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
-CJK_RE = re.compile(r"[\u3000-\u303f\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff"
-                    r"\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]")
+CJK_RE = re.compile(
+    r"[\u3000-\u303f\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff" r"\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]"
+)
 MAX_SVG_BYTES = 2048
 
 
@@ -93,9 +94,9 @@ MAX_SVG_BYTES = 2048
 def emoji_map() -> dict:
     assert MAP_PATH.is_file(), f"映射表不存在: {MAP_PATH}"
     data = json.loads(MAP_PATH.read_text(encoding="utf-8"))
-    assert isinstance(data.get("emoji"), dict) and isinstance(data.get("exempt"), dict), (
-        "emoji-map.json 必须有 emoji 段与 exempt 段"
-    )
+    assert isinstance(data.get("emoji"), dict) and isinstance(
+        data.get("exempt"), dict
+    ), "emoji-map.json 必须有 emoji 段与 exempt 段"
     return data
 
 
@@ -127,14 +128,21 @@ def svg_problems(path: Path) -> list:
     if "currentColor" not in text:
         problems.append("没有 currentColor（没法跟随主题上色）")
     lowered = text.lower()
-    for bad, why in (("<script", "含 <script>"), ("gradient", "含渐变（项目 UI 红线 5）"),
-                     ("<image", "内嵌了位图"), ("xlink:href", "引用了外部资源")):
+    for bad, why in (
+        ("<script", "含 <script>"),
+        ("gradient", "含渐变（项目 UI 红线 5）"),
+        ("<image", "内嵌了位图"),
+        ("xlink:href", "引用了外部资源"),
+    ):
         if bad in lowered:
             problems.append(why)
     if CJK_RE.search(text):
         problems.append("含中日韩文字（图标里不许有文字，文案要走 i18n）")
-    drawable = [el.tag.split("}")[-1] for el in root.iter() if el.tag.split("}")[-1] in
-                ("path", "rect", "circle", "ellipse", "polygon", "line", "polyline")]
+    drawable = [
+        el.tag.split("}")[-1]
+        for el in root.iter()
+        if el.tag.split("}")[-1] in ("path", "rect", "circle", "ellipse", "polygon", "line", "polyline")
+    ]
     if not drawable:
         problems.append("没有任何可见元素")
     for el in root.iter():
@@ -213,8 +221,7 @@ def scan_code_emoji() -> set:
     """
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location(
-        "_icon_set_gate", REPO_ROOT / "scripts" / "check_qml_rules.py")
+    spec = importlib.util.spec_from_file_location("_icon_set_gate", REPO_ROOT / "scripts" / "check_qml_rules.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules["_icon_set_gate"] = module
     spec.loader.exec_module(module)
@@ -263,15 +270,11 @@ def test_every_mapped_emoji_is_in_the_inventory(emoji_map):
     listed = doc_codepoints()
     mapped = {ord(c) for c in emoji_map["emoji"]} | {ord(c) for c in emoji_map["exempt"]}
     stale = sorted(mapped - listed)
-    assert stale == [], (
-        "映射表里登记但清单里没有的 emoji（条目过期）: "
-        + ", ".join(f"U+{cp:04X} {chr(cp)}" for cp in stale)
+    assert stale == [], "映射表里登记但清单里没有的 emoji（条目过期）: " + ", ".join(
+        f"U+{cp:04X} {chr(cp)}" for cp in stale
     )
     extra = sorted(listed - mapped)
-    assert extra == [], (
-        "清单里有、映射表里没有归属的 emoji: "
-        + ", ".join(f"U+{cp:04X} {chr(cp)}" for cp in extra)
-    )
+    assert extra == [], "清单里有、映射表里没有归属的 emoji: " + ", ".join(f"U+{cp:04X} {chr(cp)}" for cp in extra)
 
 
 def test_inventory_covers_every_code_emoji(emoji_map):
@@ -279,9 +282,7 @@ def test_inventory_covers_every_code_emoji(emoji_map):
     if not DOC_PATH.is_file():
         pytest.skip(f"清单未生成: {DOC_PATH}")
     missing = sorted(scan_code_emoji() - doc_codepoints())
-    assert missing == [], (
-        "代码里有、清单里没有的 emoji: " + ", ".join(f"U+{cp:04X} {chr(cp)}" for cp in missing)
-    )
+    assert missing == [], "代码里有、清单里没有的 emoji: " + ", ".join(f"U+{cp:04X} {chr(cp)}" for cp in missing)
 
 
 def test_mapped_icons_cover_the_required_semantics(emoji_map):
@@ -349,8 +350,9 @@ def test_every_icon_renders_to_a_non_empty_image(svg_files):
         if image.isNull() or image.size().width() != 24:
             problems.append(f"{path.name}: QImage 渲染失败")
             continue
-        painted = sum(1 for y in range(image.height()) for x in range(image.width())
-                      if image.pixelColor(x, y).alpha() > 0)
+        painted = sum(
+            1 for y in range(image.height()) for x in range(image.width()) if image.pixelColor(x, y).alpha() > 0
+        )
         if painted == 0:
             problems.append(f"{path.name}: 渲染出来是空的（0 个非透明像素）")
         elif painted < 20:
@@ -482,10 +484,12 @@ def test_every_icon_loads_and_paints_in_qml(tmp_path, svg_files):
 
     out = subprocess.run(
         [sys.executable, "-X", "utf8", "-c", QML_PROBE, str(payload), str(base)],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
         # 必须显式给 encoding + errors：不带它时 subprocess 会用本地码页（本机 gbk）解码，
         # 遇到 UTF-8 字节就在 reader 线程抛 UnicodeDecodeError，stderr 直接变 None。
-        encoding="utf-8", errors="replace",
+        encoding="utf-8",
+        errors="replace",
         cwd=str(REPO_ROOT),
         env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
     )
@@ -502,11 +506,11 @@ def test_every_icon_loads_and_paints_in_qml(tmp_path, svg_files):
         problems.append("grabWindow() 返回空图（offscreen 下抓帧失败）")
     for index, path in enumerate(svg_files):
         if result["loaded"].get(str(index)) != 24:
-            problems.append(f"{path.name}: Image.implicitWidth = {result['loaded'].get(str(index))}"
-                            "（加载失败是 0）")
+            problems.append(f"{path.name}: Image.implicitWidth = {result['loaded'].get(str(index))}" "（加载失败是 0）")
         elif result["painted"].get(str(index), 0) < 10:
-            problems.append(f"{path.name}: 该格只画了 {result['painted'].get(str(index), 0)} 个像素"
-                            "（抓帧后背景色没被动过）")
+            problems.append(
+                f"{path.name}: 该格只画了 {result['painted'].get(str(index), 0)} 个像素" "（抓帧后背景色没被动过）"
+            )
     assert problems == [], "QML 加载/绘制问题:\n" + "\n".join(f"  - {p}" for p in problems)
 
 
@@ -591,11 +595,11 @@ def test_icon_url_uses_the_colored_provider_when_it_is_installed():
 
     url = runtime.iconUrl("check")
     assert url.startswith(icon_provider.ICON_URL_PREFIX), f"没走上色 provider: {url!r}"
-    name, color = icon_provider.parse_request(url[len(icon_provider.ICON_URL_PREFIX):])
+    name, color = icon_provider.parse_request(url[len(icon_provider.ICON_URL_PREFIX) :])
     assert name == "check"
-    assert color.lower() == str(palette.COLORS["text_secondary"]).lower(), (
-        f"默认图标色不是主题的二级文字色（拿到 {color!r}）—— 那会退化成黑色图标"
-    )
+    assert (
+        color.lower() == str(palette.COLORS["text_secondary"]).lower()
+    ), f"默认图标色不是主题的二级文字色（拿到 {color!r}）—— 那会退化成黑色图标"
     assert color.lower() != "#000000", "默认颜色还是黑的，D-141 没修好"
 
 
@@ -628,9 +632,12 @@ def test_icon_url_falls_back_to_file_url_without_a_provider():
 def test_guard_rejects_svg_with_script(tmp_path):
     """**负例**：含 `<script>` 的 SVG 必须被判不合格。"""
     bad = tmp_path / "evil.svg"
-    bad.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
-                   'viewBox="0 0 24 24"><script>alert(1)</script>'
-                   '<path d="M0 0h24v24H0Z" fill="currentColor"/></svg>', encoding="utf-8")
+    bad.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
+        'viewBox="0 0 24 24"><script>alert(1)</script>'
+        '<path d="M0 0h24v24H0Z" fill="currentColor"/></svg>',
+        encoding="utf-8",
+    )
     problems = svg_problems(bad)
     assert any("script" in p for p in problems), f"含 script 的 SVG 没被拦下: {problems}"
 
@@ -638,43 +645,62 @@ def test_guard_rejects_svg_with_script(tmp_path):
 def test_guard_rejects_svg_with_gradient_and_scriptless_but_empty(tmp_path):
     """**负例**：渐变、内嵌位图、空文件、写死颜色都必须被拦下。"""
     gradient = tmp_path / "grad.svg"
-    gradient.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
-                        'viewBox="0 0 24 24"><linearGradient id="g"><stop offset="0"/>'
-                        '</linearGradient><path d="M0 0h4v4H0Z" fill="url(#g)"/></svg>',
-                        encoding="utf-8")
+    gradient.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
+        'viewBox="0 0 24 24"><linearGradient id="g"><stop offset="0"/>'
+        '</linearGradient><path d="M0 0h4v4H0Z" fill="url(#g)"/></svg>',
+        encoding="utf-8",
+    )
     assert any("渐变" in p for p in svg_problems(gradient))
 
     hardcoded = tmp_path / "hard.svg"
-    hardcoded.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
-                         'viewBox="0 0 24 24"><path d="M0 0h4v4H0Z" fill="#123456"/></svg>',
-                         encoding="utf-8")
+    hardcoded.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
+        'viewBox="0 0 24 24"><path d="M0 0h4v4H0Z" fill="#123456"/></svg>',
+        encoding="utf-8",
+    )
     assert any("currentColor" in p for p in svg_problems(hardcoded))
 
     empty = tmp_path / "empty.svg"
-    empty.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
-                     'viewBox="0 0 24 24"></svg>', encoding="utf-8")
+    empty.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" ' 'viewBox="0 0 24 24"></svg>', encoding="utf-8"
+    )
     assert any("可见元素" in p for p in svg_problems(empty))
 
     wrong_box = tmp_path / "box.svg"
-    wrong_box.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
-                         '<path d="M0 0h4v4H0Z" fill="currentColor"/></svg>', encoding="utf-8")
+    wrong_box.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+        '<path d="M0 0h4v4H0Z" fill="currentColor"/></svg>',
+        encoding="utf-8",
+    )
     assert any("viewBox" in p for p in svg_problems(wrong_box))
 
 
 def test_guard_rejects_map_entry_with_missing_icon(tmp_path):
     """**负例**：映射表指向不存在的图标，检查必须报错（不是静默通过）。"""
     fake = {
-        "emoji": {"X": {"icon": "no-such-icon.svg", "codepoint": "U+0058", "name": "LATIN CAPITAL"
-                        " LETTER X", "kind": "ui", "reason": "故意造的错误条目"}},
+        "emoji": {
+            "X": {
+                "icon": "no-such-icon.svg",
+                "codepoint": "U+0058",
+                "name": "LATIN CAPITAL" " LETTER X",
+                "kind": "ui",
+                "reason": "故意造的错误条目",
+            }
+        },
         "exempt": {},
     }
     problems = map_problems(fake, icon_dir=ICON_DIR)
     assert any("不存在" in p for p in problems), f"缺失图标没被拦下: {problems}"
 
-    wrong_cp = {"emoji": {"X": {"icon": "check.svg", "codepoint": "U+0059", "kind": "ui",
-                                "reason": "码点写错"}}, "exempt": {}}
+    wrong_cp = {
+        "emoji": {"X": {"icon": "check.svg", "codepoint": "U+0059", "kind": "ui", "reason": "码点写错"}},
+        "exempt": {},
+    }
     assert any("codepoint" in p for p in map_problems(wrong_cp, ICON_DIR))
 
-    bad_kind = {"emoji": {"X": {"icon": "check.svg", "codepoint": "U+0058", "kind": "nope",
-                                "reason": "判定非法"}}, "exempt": {}}
+    bad_kind = {
+        "emoji": {"X": {"icon": "check.svg", "codepoint": "U+0058", "kind": "nope", "reason": "判定非法"}},
+        "exempt": {},
+    }
     assert any("kind" in p for p in map_problems(bad_kind, ICON_DIR))

@@ -62,6 +62,7 @@ logger = logging.getLogger(__name__)
 #: 契约第四节冻结的 QML 注册名（由 2.2 入口 ``setContextProperty`` 注册）。
 QML_NAME = "Hotkeys"
 
+
 class HotkeyBackendUnavailable(RuntimeError):
     """后端不可用（``keyboard`` 缺失、无桌面、无权限）。桥会接住它并降级。"""
 
@@ -261,8 +262,7 @@ class HotkeyBridge(QObject):
             return
         if threading.current_thread() is not threading.main_thread():
             logger.error(
-                "HotkeyBridge 建在非主线程（%s）：接收者必须属于主线程且有事件循环",
-                threading.current_thread().name,
+                "HotkeyBridge 建在非主线程（%s）：接收者必须属于主线程且有事件循环", threading.current_thread().name
             )
 
     # ─── 属性 ───────────────────────────────────────────────
@@ -286,10 +286,7 @@ class HotkeyBridge(QObject):
     def activeHotkeys(self) -> List[Dict[str, str]]:
         """已注册热键的详情（``name`` / ``combo`` / ``description``），供设置页显示。"""
         with self._lock:
-            return [
-                {"name": e.name, "combo": e.combo, "description": e.description}
-                for e in self._active.values()
-            ]
+            return [{"name": e.name, "combo": e.combo, "description": e.description} for e in self._active.values()]
 
     def _backend_available(self) -> bool:
         try:
@@ -343,8 +340,7 @@ class HotkeyBridge(QObject):
             self._active[key] = HotkeyEntry(name=key, combo=text, description=note, handle=handle)
         if conflict:
             logger.warning(
-                "组合键 %s 已被 %s 占用，%s 会与它同时触发（本轮不拦截，见模块文档）",
-                text, ", ".join(conflict), key,
+                "组合键 %s 已被 %s 占用，%s 会与它同时触发（本轮不拦截，见模块文档）", text, ", ".join(conflict), key
             )
         if not self._backend_available():
             logger.warning("热键 %s (%s) 已记账，但后端不可用，不会真的生效", key, text)
