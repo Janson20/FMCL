@@ -340,8 +340,10 @@ class TestDiagnoseCrash:
     def test_crash_types_table_is_intact(self):
         assert len(CRASH_TYPES) == 11
         for entry in CRASH_TYPES:
-            assert set(entry) == {"name", "icon", "required", "optional", "cause", "advice"}
+            #: `actions` 是批次 1 加的"下一步"动作 id 列表（见 services/crash_actions.py）
+            assert set(entry) == {"name", "icon", "required", "optional", "cause", "advice", "actions"}
             assert entry["required"] and entry["optional"]
+            assert isinstance(entry["actions"], list)
 
 
 # ─── collect_ai_context ─────────────────────────────────────

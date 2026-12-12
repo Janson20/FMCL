@@ -36,6 +36,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
+from services import crash_actions
 from services.base import Service
 from services.errors import InvalidArgument, NetworkError, NotFound
 
@@ -60,6 +61,7 @@ CRASH_TYPES = [
         "optional": ["mixin apply for mod", ".mixins.json"],
         "cause": "优化类模组（如 Sodium、OptiFine）在修改游戏底层代码时注入失败，可能因目标代码不存在、签名不匹配或版本错误。",
         "advice": "检查崩溃报告中 .mixins.json 前的模组名，更新或移除该模组。",
+        "actions": ["disable_recent_mods", "open_instance_folder"],
     },
     {
         "name": "模组加载异常",
@@ -68,6 +70,7 @@ CRASH_TYPES = [
         "optional": ["Could not execute entrypoint stage"],
         "cause": "某个模组初始化失败（配置文件错误、注册表溢出等）。",
         "advice": "查看崩溃报告中 Suspected Mod 字段或 Mod List 中标记为 E 的模组，更新或移除该模组。",
+        "actions": ["disable_recent_mods", "open_instance_folder"],
     },
     {
         "name": "依赖缺失/版本错误",
@@ -76,6 +79,7 @@ CRASH_TYPES = [
         "optional": ["Missing mod", "Requires", "depends"],
         "cause": "缺少必需的模组、模组版本与游戏或其他模组不兼容，或 API 版本不匹配。",
         "advice": "安装缺失的依赖模组，或更新相关模组到兼容版本。",
+        "actions": ["open_verify", "open_instance_folder"],
     },
     {
         "name": "模组冲突",
@@ -84,6 +88,7 @@ CRASH_TYPES = [
         "optional": ["conflict", "incompatible", "already registered", "Duplicate"],
         "cause": "两个或多个模组同时修改同一游戏内容，或模组之间不兼容。",
         "advice": "查看 Suspected Mods 字段，逐个禁用可疑模组定位冲突来源。",
+        "actions": ["disable_recent_mods", "open_instance_folder"],
     },
     {
         "name": "内存溢出",
@@ -92,6 +97,7 @@ CRASH_TYPES = [
         "optional": ["Unable to allocate", "heap space", "Metaspace", "GC overhead limit exceeded"],
         "cause": "分配给 Minecraft 的内存不足、内存泄漏（通常由模组引起）或数据集过大。",
         "advice": "在启动器设置中增加最大内存分配（建议 4-8GB），或检查是否有模组导致内存泄漏。",
+        "actions": ["disable_recent_mods", "open_instance_folder"],
     },
     {
         "name": "渲染与图形错误",
@@ -100,6 +106,7 @@ CRASH_TYPES = [
         "optional": ["GL error", "Shader", "Tesselator", "Rendering", "GPU", "Driver"],
         "cause": "显卡驱动问题、过时的 OpenGL 版本、着色器编译错误或显卡不兼容。",
         "advice": "更新显卡驱动，移除或更新光影/渲染优化模组，确保显卡支持所需 OpenGL 版本。",
+        "actions": ["open_instance_folder", "retry_launch"],
     },
     {
         "name": "线程与并发错误",
@@ -108,6 +115,7 @@ CRASH_TYPES = [
         "optional": ["Deadlock", "Thread stuck", "Wait timed out"],
         "cause": "模组在多线程环境下未正确处理同步。",
         "advice": "更新相关模组，或尝试移除最近添加的模组。",
+        "actions": ["disable_recent_mods", "retry_launch"],
     },
     {
         "name": "网络同步错误",
@@ -116,6 +124,7 @@ CRASH_TYPES = [
         "optional": ["Read timed out", "Packet handler", "NetworkManager"],
         "cause": "模组自定义网络包未正确注册、数据结构不一致或网络环境不稳定。",
         "advice": "检查网络连接，更新涉及网络功能的模组。",
+        "actions": ["retry_launch", "open_instance_folder"],
     },
     {
         "name": "世界生成错误",
@@ -124,6 +133,7 @@ CRASH_TYPES = [
         "optional": ["Chunk Loading", "Structure", "Biome", "Feature"],
         "cause": "模组的生物群系、结构或特征注册错误、生成算法有 bug，或与其他修改世界生成的模组冲突。",
         "advice": "更新涉及世界生成的模组，或创建新世界测试。",
+        "actions": ["open_instance_folder", "retry_launch"],
     },
     {
         "name": "服务端/客户端逻辑错误",
@@ -132,6 +142,7 @@ CRASH_TYPES = [
         "optional": ["Dedicated Server", "Logic error"],
         "cause": "模组未正确区分逻辑客户端与逻辑服务器，导致数据不同步。",
         "advice": "更新相关模组，检查模组是否支持当前游戏版本。",
+        "actions": ["open_instance_folder", "retry_launch"],
     },
     {
         "name": "Java 虚拟机崩溃",
@@ -140,6 +151,7 @@ CRASH_TYPES = [
         "optional": ["Problematic frame", "fatal error"],
         "cause": "Java 版本不兼容、JVM 参数错误、本地代码崩溃（通常由模组触发）或硬件/驱动问题。",
         "advice": "更换兼容的 Java 版本，检查 JVM 参数，更新显卡驱动。",
+        "actions": ["change_java", "retry_launch"],
     },
 ]
 
@@ -208,6 +220,7 @@ def diagnose_crash(crash_files: dict) -> list:
                     "icon": crash_type["icon"],
                     "cause": crash_type["cause"],
                     "advice": crash_type["advice"],
+                    "actions": list(crash_type.get("actions") or []),
                     "score": required_hits + optional_hits * 0.5,
                 }
             )
@@ -217,11 +230,14 @@ def diagnose_crash(crash_files: dict) -> list:
     return matched[:3]  # 最多返回前 3 个最可能的崩溃类型
 
 
-def describe_crash(crash_files: Dict[str, Any], exit_code: int = -1) -> Dict[str, Any]:
+def describe_crash(crash_files: Dict[str, Any], exit_code: int = -1, *, instance_id: str = "") -> Dict[str, Any]:
     """把“崩溃文件 + 诊断结果”整理成界面能直接渲染的一份快照。
 
     QML 只读这份普通字典，不需要知道 CRASH_TYPES 的 icon/score 细节；
     icon 是 emoji（服务层的历史字段），这里刻意不往界面层透传。
+
+    `actions` 是"下一步"动作 id（见 `services/crash_actions.py`）：标签由桥补，
+    因为文案归界面层；这里是纯数据。
     """
     files = dict(crash_files or {})
     diagnoses = [
@@ -229,6 +245,7 @@ def describe_crash(crash_files: Dict[str, Any], exit_code: int = -1) -> Dict[str
             "name": str(item.get("name", "")),
             "cause": str(item.get("cause", "")),
             "advice": str(item.get("advice", "")),
+            "actions": list(item.get("actions") or []),
             "score": float(item.get("score", 0.0) or 0.0),
         }
         for item in diagnose_crash(files)
@@ -236,6 +253,8 @@ def describe_crash(crash_files: Dict[str, Any], exit_code: int = -1) -> Dict[str
     report = str(files.get("crash_report") or "")
     return {
         "exitCode": int(exit_code),
+        "instanceId": str(instance_id or ""),
+        "actions": crash_actions.plan(diagnoses),
         "hasCrashReport": bool(report),
         "hasCrashReportList": bool(files.get("crash_report_list")),
         "hasGameLog": bool(files.get("game_log")),
@@ -1009,9 +1028,11 @@ class CrashService(Service):
         return collect_server_ai_context(exit_code, version_id, server_log_lines, log_buffer)
 
     @staticmethod
-    def describe_crash(crash_files: Dict[str, Any], exit_code: int = -1) -> Dict[str, Any]:
+    def describe_crash(
+        crash_files: Dict[str, Any], exit_code: int = -1, *, instance_id: str = ""
+    ) -> Dict[str, Any]:
         """转发 :func:`describe_crash`。"""
-        return describe_crash(crash_files, exit_code)
+        return describe_crash(crash_files, exit_code, instance_id=instance_id)
 
     # ─── 崩溃现场导出 / 日志分享 ─────────────────────────────
 

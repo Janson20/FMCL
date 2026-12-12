@@ -47,6 +47,7 @@ SERVICE_FACTORIES: Tuple[Tuple[str, str], ...] = (
     ("online", "services.online_service:OnlineService"),
     ("plugin", "services.plugin_service:PluginService"),
     ("plugin_browser", "services.plugin_browser_service:PluginBrowserService"),
+    ("preflight", "services.preflight_service:PreflightService"),
     ("resource", "services.resource_service:ResourceService"),
     ("server", "services.server_service:ServerService"),
     ("settings", "services.settings_service:SettingsService"),

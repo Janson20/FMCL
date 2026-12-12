@@ -114,6 +114,7 @@ QML_DYNAMIC_IMPORTS: Tuple[str, ...] = (
     "app.bridges.shell_bridge",
     "app.bridges.home_bridge",
     "app.bridges.version_bridge",
+    "app.bridges.preflight_bridge",
     "app.bridges.install_bridge",
     # 设置、日志、存储（回收站）、关于
     "app.bridges.settings_bridge",
@@ -166,6 +167,7 @@ QML_DYNAMIC_IMPORTS: Tuple[str, ...] = (
     "services.online_service",
     # 插件服务（管理与市场共用）
     "services.plugin_service",
+    "services.preflight_service",
     # 更新服务
     "services.update_service",
     "services.plugin_browser_service",

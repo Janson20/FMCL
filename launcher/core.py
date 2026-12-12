@@ -383,6 +383,39 @@ class MinecraftLauncher:
 
         return current_java
 
+    # ─── 启动前体检用的公开入口（内部实现保持不变）──────────────
+
+    def resolve_java(self, version_id: str, current_java: str = "") -> str:
+        """解析某个实例实际会用的 Java 可执行文件；失败返回空串。
+
+        体检只关心"点启动时会不会连 Java 都找不到"，所以这里不加任何额外判定 ——
+        规则全部留在 ``_resolve_java_executable`` 里，公开入口只做转发与兜底。
+        """
+        try:
+            return str(self._resolve_java_executable(str(version_id or ""), str(current_java or "")) or "")
+        except Exception as e:  # noqa: BLE001 - 体检失败降级成"没解析到"，不阻断启动
+            logger.warning(f"解析 Java 失败（{version_id}）: {e}")
+            return ""
+
+    def java_major_of(self, java_path: str) -> Optional[int]:
+        """探测 java 可执行文件的主版本；探测失败返回 None。"""
+        try:
+            return self._get_java_major_version(str(java_path or ""))
+        except Exception as e:  # noqa: BLE001
+            logger.debug(f"探测 Java 版本失败（{java_path}）: {e}")
+            return None
+
+    def required_java_major(self, version_id: str) -> int:
+        """该实例要求的最低 Java 主版本（0 = 没有额外要求）。"""
+        try:
+            if self._detect_mod_loader_type(version_id) == "cleanroom":
+                return int(self._get_cleanroom_min_java(version_id) or 0)
+            if self._is_mmc_instance(version_id):
+                return int(self._get_mmc_min_java(version_id) or 0)
+        except Exception as e:  # noqa: BLE001 - 判定失败按"无要求"处理
+            logger.debug(f"读取 Java 要求失败（{version_id}）: {e}")
+        return 0
+
     def _ensure_java_runtime(self, version_id: str) -> str:
         current = self._resolve_java_executable(version_id, "java")
         if current != "java" and os.path.isfile(current):

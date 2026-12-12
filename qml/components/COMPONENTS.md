@@ -68,6 +68,7 @@ R5 的解析器把文档里 **任何被单反引号包住的大驼峰词**都当
 | `ServerExitDialog` | 服务器退出质量确认 + AI 分析（从控制台页移到壳层）：任意页面都能弹，`是` / `否（AI 分析日志）`、分析中 / 结果 / 失败同卡切换；由 `App.qml` 直接驱动，不走 DialogHost 队列 | `serverId` `exitInfo` `analyzing` `resultText` `errorText` `promptError` `closeRequested()` `analyzeRequested()` |
 | `TextInputDialog` | 单行文本输入框（`ask_text`；页面内直接实例化时打开 `modalScrim`） | `request` `fieldText` `modalScrim` `accept()` `cancel()` `submitted(value)` `cancelled()` |
 | `ChoiceDialog` | 选项框（选项即按钮，点了立即作答） | `request` `options` `primaryIndex` `select(value)` |
+| `LaunchPreflightDialog` | 启动前体检被拦下时的检查表：逐项结论 + 修复 / 仍然启动 / 关闭 | `report` `busy`；信号 `closeRequested()` `repairRequested()` `launchAnywayRequested()` |
 | `TrashDialog` | 回收站弹窗：条目列表、恢复（同名时改名/覆盖/取消三选）、彻底删除、清空 | `rows` `sizeText` `maxDays` `busy` `error`；信号 `closeRequested()` `restoreRequested(id)` `overwriteRequested(id)` `purgeRequested(id)` `emptyRequested()` `openFolderRequested()` |
 | `ProgressDialog` | 进度面板（确定进度 / 不确定转圈 / 可取消） | `request` `report` `cancellable` `requestCancel()` |
 | `LogView` | 通用日志面板 / 控制台（`qml/pages/dev/LogDemo.qml` 是它的自查页）：ListModel + 列表视图虚拟化、按块裁剪（内存硬上限 `maxLines + trimChunk`）、用户上滚后不再抢滚动位置；日志内容由调用方喂进来，组件不读文件、不碰服务 | `maxLines` `trimChunk` `lineCount` `autoScroll` `searchText` `title` `emptyText` `showToolbar` `append(line,level)` `appendLines(list)` `clear()` `copyAll()` `cleared()` `copied(n)` |

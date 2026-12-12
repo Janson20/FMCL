@@ -55,6 +55,8 @@ CONTEXT_BRIDGES: Tuple[Tuple[str, str, str], ...] = (
     ("Shell", "app.bridges.shell_bridge", "ShellBridge"),
     ("Home", "app.bridges.home_bridge", "HomeBridge"),
     ("Versions", "app.bridges.version_bridge", "VersionsBridge"),
+    # 启动前体检：被拦下的启动与"仍然启动"都走这座桥（首页与版本页共用）。
+    ("Preflight", "app.bridges.preflight_bridge", "PreflightBridge"),
     ("Install", "app.bridges.install_bridge", "InstallBridge"),
     # 设置域：草稿、主题、Java、语言（Settings）；日志（Logs）；关于（About）。
     ("Settings", "app.bridges.settings_bridge", "SettingsBridge"),

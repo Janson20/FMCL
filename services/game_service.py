@@ -205,6 +205,7 @@ class GameService(Service):
         minimize_after: Optional[bool] = None,
         server_ip: Optional[str] = None,
         server_port: int = 25565,
+        force: bool = False,
     ) -> Any:
         """启动一个版本（非阻塞）。返回 ``TaskHandle``（测试可 ``wait()``）。
 
@@ -213,6 +214,7 @@ class GameService(Service):
             minimize_after: 窗口出现后是否最小化启动器。None = 读配置
                 （``get_minimize_on_game_launch()``，与旧界面的 `minimize_var` 同源）。
             server_ip / server_port: 联机直连参数（3.13 用；默认不直连）。
+            force: 跳过启动前体检。界面上的"仍然启动"走这个口；测试也用它绕开体检。
         """
         version = str(version_id or "").strip()
         if not version:
@@ -220,6 +222,17 @@ class GameService(Service):
             return None
 
         minimize = self._read_minimize_default() if minimize_after is None else bool(minimize_after)
+
+        if not force:
+            report = self._preflight(version)
+            if report:
+                if str(report.get("level")) == "block":
+                    # 确定性失败：不进入启动流程，把报告交给界面弹"启动前检查"。
+                    self._emit("on_preflight_blocked", version, report)
+                    self._emit_status("preflight_blocked", "warning", {"version": version})
+                    return None
+                self._emit("on_preflight_report", version, report)
+
         with self._lock:
             self._minimize_after = minimize
             self._killed_by_user = False
@@ -241,6 +254,20 @@ class GameService(Service):
             name=f"game.launch.{version}",
             on_error=lambda e, v=version: self._on_launch_error(v, e),
         )
+
+    def _preflight(self, version: str) -> Dict[str, Any]:
+        """取启动前体检报告；服务缺席或体检本身出错时返回空字典（当作"没问题"）。"""
+        try:
+            service = self.try_get("preflight")
+        except Exception:  # noqa: BLE001 - 没有体检服务就按旧行为直接启动
+            return {}
+        if service is None:
+            return {}
+        try:
+            return dict(service.check(version))
+        except Exception as e:  # noqa: BLE001 - 体检失败绝不阻断启动
+            self.log.warning("启动前体检失败（已跳过）: %s", e)
+            return {}
 
     def _launch_sync(
         self, version: str, minimize: bool, server_ip: Optional[str], server_port: int

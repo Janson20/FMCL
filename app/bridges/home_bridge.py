@@ -40,6 +40,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from services.game_service import STATE_LAUNCHING, STATE_RUNNING, STATE_WAITING
+from services import crash_actions
 from services.i18n_service import _
 
 logger = logging.getLogger("app.bridges.home_bridge")
@@ -93,6 +94,8 @@ class HomeBridge(QObject):
     crashSaveFailed = Signal(str)
     #: 请求重新展示公告（首页的"公告入口"，A-22）。
     noticeRequested = Signal()
+    #: 崩溃弹窗"下一步"动作的结果：动作 id / 是否成功 / 已翻译的一句话。
+    crashActionFinished = Signal(str, bool, str)
 
     def __init__(self, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
@@ -121,6 +124,8 @@ class HomeBridge(QObject):
         self._crash_generation = 0
         self._crash_export_running = False
         self._crash_share_running = False
+        #: 本次崩溃的实例 id（"下一步"动作要用；空串表示拿不到）。
+        self._crash_instance = ""
 
         # ── 全部是普通 Python 属性（工作线程会写它们，R7 只允许这么写）──
         self._account_summary: Dict[str, Any] = {}
@@ -682,7 +687,14 @@ class HomeBridge(QObject):
             self._crash_export_running = False
             self._crash_share_running = False
             self._crash_analysis_running = False
-            info = self._describe_crash(files, code)
+            instance = ""
+            if self._game is not None:
+                try:
+                    instance = str(self._game.current_version or "")
+                except Exception:  # noqa: BLE001 - 拿不到实例只是少几个动作
+                    instance = ""
+            self._crash_instance = instance
+            info = self._describe_crash(files, code, instance)
             has_artifact = bool(files.get("crash_report") or files.get("jvm_crash_log"))
             if code == 0 and has_artifact:
                 # 退出码 0 但有本次新生成的崩溃报告：不能对用户说“正常退出”。
@@ -696,22 +708,117 @@ class HomeBridge(QObject):
             logger.warning("游戏崩溃（退出码 %s），崩溃文件: %s", exit_code, sorted(crash_files))
         self._refresh_game_state()
 
-    def _describe_crash(self, crash_files: Dict[str, Any], exit_code: int) -> Dict[str, Any]:
-        """崩溃文件 → 界面快照（诊断失败时也要给出可渲染的兜底表）。"""
+    # ─── 崩溃后的"下一步"动作 ───────────────────────────────
+
+    @Slot(str)
+    def crashAction(self, actionId: str) -> None:  # noqa: N802
+        """执行崩溃弹窗里的一个动作；结果统一走 `crashActionFinished`。
+
+        所有动作都**只做一件小事**：禁用最近模组、重试启动、打开实例目录、跳 Java 设置、
+        触发文件校验。真正的失败原因回给界面（弹窗里一行提示），不弹二次对话框。
+        """
+        action = str(actionId or "").strip()
+        version = str(self._crash_instance or "")
+        ok = False
+        message = ""
+        try:
+            if action == crash_actions.DISABLE_RECENT_MODS:
+                names = crash_actions.disable_recent_mods(self._instance_mods_dir(version))
+                ok = bool(names)
+                message = (
+                    _("crash_action_done", count=len(names))
+                    if names
+                    else _("crash_action_none_recent")
+                )
+            elif action == crash_actions.RETRY_LAUNCH:
+                if self._game is not None and version:
+                    self._game.launch(version, force=True)
+                    ok = True
+                    message = _("crash_action_retrying")
+            elif action == crash_actions.OPEN_INSTANCE_FOLDER:
+                path = self._instance_dir(version)
+                opened = bool(path) and bool(QDesktopServices.openUrl(QUrl.fromLocalFile(path)))
+                ok = opened
+                if not opened:
+                    message = _("rm_open_folder_failed", error=path or version)
+            elif action == crash_actions.CHANGE_JAVA:
+                if self._nav is not None:
+                    self._nav.push("settings/java")
+                    ok = True
+            elif action == crash_actions.OPEN_VERIFY:
+                service = self._service(self._context, "version")
+                if service is not None and version:
+                    service.verify(version)
+                    ok = True
+                if self._nav is not None and version:
+                    self._nav.push("versions/detail", {"version": version})
+        except Exception as e:  # noqa: BLE001 - 动作失败只回报，不抛给界面
+            logger.warning("崩溃动作 %s 执行失败: %s", action, e)
+            ok = False
+            message = _("crash_action_failed", error=str(e))
+        self.crashActionFinished.emit(action, ok, message)
+        if message:
+            self.statusMessage.emit(message, "success" if ok else "error")
+
+    def _minecraft_dir(self) -> str:
+        """当前 .minecraft 目录（动作要用；取不到返回空串）。"""
+        launcher = self._service(self._context, "launcher")
+        try:
+            if launcher is not None:
+                value = str(launcher.get_minecraft_dir() or "")
+                if value:
+                    return value
+        except Exception as e:  # noqa: BLE001 - 退回配置里的目录
+            logger.warning("取 .minecraft 目录失败: %s", e)
+        try:
+            return str(getattr(self._context.config, "minecraft_dir", "") or "")
+        except Exception:  # noqa: BLE001
+            return ""
+
+    def _instance_dir(self, version: str) -> str:
+        base = self._minecraft_dir()
+        if not base or not version:
+            return ""
+        return str(Path(base) / "versions" / version)
+
+    def _instance_mods_dir(self, version: str) -> str:
+        """实例隔离的 mods 优先，其次全局 mods（与资源页同一口径）。"""
+        base = self._minecraft_dir()
+        if not base:
+            return ""
+        root = Path(base)
+        isolated = root / "versions" / version / "mods"
+        return str(isolated if isolated.is_dir() else root / "mods")
+
+    def _describe_crash(
+        self, crash_files: Dict[str, Any], exit_code: int, instance_id: str = ""
+    ) -> Dict[str, Any]:
+        """崩溃文件 → 界面快照（诊断失败时也要给出可渲染的兜底表）。
+
+        动作 id 在这里补上 `labelKey`：文案归界面层，服务层只给 id。
+        """
+        info: Dict[str, Any] = {}
         if self._crash is not None:
             try:
-                return dict(self._crash.describe_crash(crash_files, exit_code))
+                info = dict(self._crash.describe_crash(crash_files, exit_code, instance_id=instance_id))
             except Exception as e:  # noqa: BLE001 - 诊断失败只降级，不能吞掉崩溃提示
                 logger.warning("整理崩溃信息失败: %s", e)
-        return {
-            "exitCode": int(exit_code),
-            "hasCrashReport": bool(crash_files.get("crash_report")),
-            "hasCrashReportList": bool(crash_files.get("crash_report_list")),
-            "hasGameLog": bool(crash_files.get("game_log")),
-            "hasDebugLog": bool(crash_files.get("debug_log")),
-            "hasJvmCrashLog": bool(crash_files.get("jvm_crash_log")),
-            "diagnoses": [],
-        }
+                info = {}
+        if not info:
+            info = {
+                "exitCode": int(exit_code),
+                "instanceId": str(instance_id or ""),
+                "hasCrashReport": bool(crash_files.get("crash_report")),
+                "hasCrashReportList": bool(crash_files.get("crash_report_list")),
+                "hasGameLog": bool(crash_files.get("game_log")),
+                "hasDebugLog": bool(crash_files.get("debug_log")),
+                "hasJvmCrashLog": bool(crash_files.get("jvm_crash_log")),
+                "diagnoses": [],
+                "actions": [],
+            }
+        info["actions"] = crash_actions.describe(info.get("actions") or [])
+        info.setdefault("instanceId", str(instance_id or ""))
+        return info
 
     def _ai_token(self) -> str:
         """净读 AI Token：优先核心回调，取不到再退回配置单例（与旧窗口同源）。"""

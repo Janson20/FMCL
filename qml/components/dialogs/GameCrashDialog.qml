@@ -52,8 +52,12 @@ Item {
     signal saveResultRequested(string path)
     //: Markdown 代码块的复制按钮（转给壳层写剪贴板并显示提示）。
     signal copyRequested(string text)
+    //: 崩溃弹窗里的"下一步"动作（禁用最近模组 / 重试启动 / 打开实例目录 / 换 Java / 校验文件）。
+    signal actionRequested(string id)
 
     readonly property var diagnoses: (crashInfo && crashInfo.diagnoses) ? crashInfo.diagnoses : []
+    //: 由桥补好 labelKey 的动作列表：`[{id, labelKey}]`。
+    readonly property var actions: (crashInfo && crashInfo.actions) ? crashInfo.actions : []
     readonly property bool hasResult: resultText.length > 0
     readonly property bool canAnalyze: !!(crashInfo && crashInfo.canAnalyze)
     readonly property bool hasCrashReport: !!(crashInfo && crashInfo.hasCrashReport)
@@ -310,6 +314,36 @@ Item {
             wrapMode: TextEdit.WrapAnywhere
             readOnly: true
             selectByMouse: true
+        }
+
+        // ── 下一步：把高频修复动作变成能点的按钮 ──
+        RowLayout {
+            objectName: "gameCrashNextActions"
+            Layout.fillWidth: true
+            spacing: Theme?.spacingSm ?? 8
+            visible: root.actions.length > 0
+
+            Text {
+                objectName: "gameCrashNextTitle"
+                text: Tr?.map["crash_actions_title"] ?? "crash_actions_title"
+                color: Theme?.textSecondary ?? "transparent"
+                font.pixelSize: Theme?.fontSizeSmall ?? 11
+            }
+
+            Repeater {
+                model: root.actions
+
+                delegate: FmButton {
+                    objectName: "gameCrashNextAction-" + String(modelData.id)
+                    primary: index === 0
+                    text: Tr ? (Tr.map[String(modelData.labelKey)] ?? String(modelData.labelKey))
+                             : String(modelData.labelKey)
+                    enabled: !root.busy
+                    onClicked: root.actionRequested(String(modelData.id))
+                }
+            }
+
+            Item { Layout.fillWidth: true }
         }
 
         RowLayout {

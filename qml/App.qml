@@ -440,6 +440,12 @@ FluWindow {
             app.crashErrorText = String(message)
         }
 
+        //: 崩溃弹窗"下一步"动作的结果：只回一行提示，不额外弹窗。
+        function onCrashActionFinished(action, ok, message) {
+            app.crashActionLevel = ok ? "success" : "error"
+            app.crashActionMessage = String(message || "")
+        }
+
         function onCrashExportStarted() {
             app.crashExporting = true
             app.crashActionLevel = "info"
@@ -708,6 +714,10 @@ FluWindow {
             if (typeof Home !== "undefined" && Home)
                 Home.requestCrashAnalysis()
         }
+        onActionRequested: function (id) {
+            if (typeof Home !== "undefined" && Home)
+                Home.crashAction(String(id))
+        }
         onOpenFileRequested: function (kind) {
             if (typeof Home !== "undefined" && Home)
                 Home.openCrashFile(String(kind))
@@ -736,6 +746,39 @@ FluWindow {
             app.crashActionMessage = copied
                     ? (Tr?.map["agent_copied"] ?? "agent_copied")
                     : (Tr?.map["agent_copy_failed"] ?? "agent_copy_failed")
+        }
+    }
+
+    // ── 启动前体检被拦下（批次 1）────────────────────────────────────
+    // 由 `Preflight` 桥驱动：报告里有 block 项时 GameService 不会真的启动，
+    // 弹窗给出"修复 / 仍然启动 / 关闭"三个出口。
+    LaunchPreflightDialog {
+        id: launchPreflightDialog
+        anchors.fill: parent
+        z: 148
+        visible: (typeof Preflight !== "undefined" && Preflight && Preflight.blocked) ? true : false
+        report: (typeof Preflight !== "undefined" && Preflight) ? Preflight.report : ({})
+        onCloseRequested: {
+            if (typeof Preflight !== "undefined" && Preflight)
+                Preflight.dismiss()
+        }
+        onRepairRequested: {
+            if (typeof Preflight !== "undefined" && Preflight)
+                Preflight.repair()
+        }
+        onLaunchAnywayRequested: {
+            if (typeof Preflight !== "undefined" && Preflight)
+                Preflight.launchAnyway()
+        }
+    }
+
+    //: 体检警告（不拦启动时）走状态条。
+    Connections {
+        target: (typeof Preflight !== "undefined" && Preflight) ? Preflight : null
+
+        function onStatusMessage(text, level) {
+            if (Shell)
+                Shell.setStatus(text, level)
         }
     }
 
