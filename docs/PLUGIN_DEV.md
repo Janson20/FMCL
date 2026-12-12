@@ -8,13 +8,12 @@
 
 ### 1. 创建插件项目
 
-```
-my-plugin/
-├── plugin.json         # 插件清单（必需）
-├── __init__.py         # 入口模块（必需，必须导出 PluginBase 子类）
-├── icon.png            # 插件图标（可选，推荐 128x128 PNG）
-└── ...                 # 其他模块文件
-```
+| 文件 | 必需 | 说明 |
+| --- | --- | --- |
+| `plugin.json` | 是 | 插件清单 |
+| `__init__.py` | 是 | 入口模块，必须导出 `PluginBase` 子类 |
+| `icon.png` | 否 | 插件图标，推荐 128x128 PNG |
+| 其他模块 | 否 | 插件自带的 Python 模块与资源 |
 
 ### 2. 编写 plugin.json
 
@@ -24,7 +23,7 @@ my-plugin/
   "name": "我的插件",
   "version": "1.0.0",
   "author": "Your Name",
-  "min_fmcl_version": "2.10.4",
+  "min_fmcl_version": "3.0.0",
   "description": {
     "zh_CN": "这是一个示例插件",
     "en_US": "An example plugin"
@@ -147,7 +146,7 @@ SCANNED → LOADING → LOADED → ENABLED → (DISABLED | ERROR)
   "name": "我的插件",
   "version": "2.0.0",
   "author": "Your Name",
-  "min_fmcl_version": "2.10.4",
+  "min_fmcl_version": "3.0.0",
   "ui_api": 2,
   "permissions": ["ui.extend", "data.store"]
 }

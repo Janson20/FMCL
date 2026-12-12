@@ -1,110 +1,103 @@
 # 贡献指南
 
-感谢你考虑为 FMCL 贡献力量！
+感谢你考虑为 FMCL 贡献代码或文档。提交前请先确认没有重复的 Issue，较大改动建议先在
+[Discussions](https://github.com/Janson20/FMCL/discussions) 或 Issue 中说明方案。
 
-## 本地开发准备
+---
 
-### 前置要求
+## 1. 本地准备
 
-- Python 3.10+
-- Node.js 18+（用于 Git hooks）
+### 环境要求
+
+- Python 3.10–3.11（`pyproject.toml` 锁定 `>=3.10,<3.12`）
+- [uv](https://docs.astral.sh/uv/)：依赖与虚拟环境
+- Node.js 18+：仅用于 Husky + Commitlint 提交钩子
 - Git
 
-### 1. 克隆仓库
+### 克隆与安装
 
 ```bash
 git clone https://github.com/Janson20/FMCL.git
 cd FMCL
-```
 
-### 2. 安装依赖
-
-```bash
-# Python 依赖（以 uv.lock 为准）
-uv sync
-
-# Node.js 依赖（用于 Git hooks）
+uv sync                 # dev 与 ui 都是默认组，含 PySide6 6.7.3
 npm install
-npm run prepare
+npm run prepare         # 安装 Git hooks
 
-# 安装 pre-commit hooks（可选，但推荐）
+# 可选：pre-commit
 uv tool install pre-commit
 pre-commit install
 ```
 
-### 3. 运行程序
+不要用 `pip install` 直接改 `.venv`；新增依赖用 `uv add`（开发期用 `uv add --group dev`），
+并提交更新后的 `uv.lock`。
+
+### 运行
 
 ```bash
-python main.py
+uv run python main.py
 ```
 
-## 开发工作流
+Linux 首次运行前需要 Qt 运行库，详见 [docs/SETUP.md](docs/SETUP.md)。
 
-### 1. 创建分支
+---
+
+## 2. 开发工作流
+
+### 2.1 创建分支
 
 ```bash
 git checkout -b feat/my-feature
-# 或
 git checkout -b fix/my-bug-fix
 ```
 
-### 2. 进行修改
+### 2.2 代码规范
 
-请遵循以下代码规范：
+- 格式：`black`（行宽 120）与 `isort`（profile: black）；
+- 检查：`flake8` 与 `mypy`（`--ignore-missing-imports`）；
+- 类型注解：公共函数尽量补全；
+- 界面文本必须走 i18n，并补齐 `zh_CN` / `zh_TW` / `en_US` / `ja_JP` 四语言键；
+- 界面颜色只来自主题变量，不使用渐变，不在界面中使用 emoji；
+- 业务逻辑放 `services/`：该层禁止导入 Qt、`tkinter`、`ui.*`；
+- 复用优先：相同或相似功能先改造成通用实现，不要为同一种交互写第二套。
 
-- **代码风格**：使用 `black`（行宽 120）+ `isort` 自动格式化
-- **类型注解**：尽可能为公共函数添加类型注解
-- **国际化**：所有 UI 文本必须添加国际化支持
-- **主题色**：支持主题色切换
-- **错误处理**：处理所有边界情况和异常
-
-### 3. 运行检查
-
-在提交前运行以下命令确保代码质量：
+### 2.3 提交前检查
 
 ```bash
-# 代码检查
-make lint
-
-# 运行测试
-make test
-
-# 自动格式化代码
-python -m black --line-length=120 .
-python -m isort --profile=black --line-length=120 .
+uv run make lint                           # flake8 + mypy
+uv run python scripts/check_services_purity.py
+uv run python scripts/check_callback_keys.py --fail-on-soft
+uv run python scripts/check_i18n.py
+uv run python scripts/check_qml_rules.py
 ```
 
-或者如果安装了 pre-commit hooks，提交时会自动执行代码检查。
-
-### 4. 提交变更
-
-本项目使用 [约定式提交](https://www.conventionalcommits.org/) 规范。
+### 2.4 测试
 
 ```bash
-git commit -m "feat: 添加新功能"
-git commit -m "fix(ui): 修复版本选择器显示错误"
-git commit -m "docs: 更新安装文档"
-git commit -m "refactor: 重构下载模块"
+uv run pytest -q                  # 全量（pytest-xdist 并行）
+uv run pytest -q -n0              # 串行排查偶发失败
+uv run pytest -q -m "not slow"    # 跳过重度用例
 ```
 
-提交信息格式：
-```
-<type>(<scope>): <subject>
+- 新增或修改的行为请补最小必要测试，优先扩展现有测试文件，而不是新建一套；
+- 涉及真实应用装配的测试要用 `tests/config_isolation.py` 隔离配置写盘、
+  `tests/single_instance_isolation.py` 隔离单实例守卫；
+- 不要为 getter/setter、DTO、纯配置等无分支代码写测试。
 
-<body>
+---
 
-<footer>
-```
+## 3. 提交规范
 
-**类型说明：**
+使用[约定式提交](https://www.conventionalcommits.org/)，提交内容用中文，标题不超过 100 字符，
+结尾不加句号。
 
 | 类型 | 说明 |
-|------|------|
+| --- | --- |
 | `feat` | 新功能 |
 | `fix` | 修复 Bug |
 | `docs` | 文档更新 |
 | `style` | 代码格式（不影响功能） |
-| `refactor` | 重构代码 |
+| `refactor` | 重构 |
 | `perf` | 性能优化 |
 | `test` | 测试相关 |
 | `build` | 构建系统 |
@@ -112,85 +105,58 @@ git commit -m "refactor: 重构下载模块"
 | `chore` | 其他变动 |
 | `revert` | 回滚提交 |
 
-### 5. 推送并创建 PR
+格式：`<type>(<scope>): <subject>`，例如：
 
-```bash
-git push origin feat/my-feature
+```text
+feat: 添加多 .minecraft 目录支持
+fix(ui): 修复版本列表刷新后丢失选中项
+docs: 重写 README 与使用指南
 ```
 
-然后前往 GitHub 创建 Pull Request，确保：
+---
 
-- PR 标题清晰地描述变更内容
-- 关联相关 Issue（如有）
-- 已通过所有 CI 检查
-- 已添加或更新相关测试
-- 已更新相关文档
+## 4. 文档
 
-## 代码规范
+- 功能更新必须同步修改 `README.md`；
+- 交互与边界变化同步 `docs/FEATURES.md` 与 `docs/USAGE.md`；
+- 配置项变化同步 `docs/CONFIGURATION.md`；
+- 构建与依赖变化同步 `docs/SETUP.md`；
+- 插件协议变化同步 `docs/PLUGIN_DEV.md`；
+- 文档不使用 emoji，不使用 ASCII 字符画，结构图用 mermaid。
 
-### Python
+---
 
-- 目标 Python 版本：3.10+
-- 行宽：120 字符
-- 使用 `black` 作为代码格式化工具
-- 使用 `isort` 管理导入顺序（profile: black）
-- 使用 `flake8` 进行代码检查
-- 使用 `mypy` 进行类型检查（`--ignore-missing-imports`）
+## 5. 项目结构
 
-### 项目结构
+| 目录 | 职责 |
+| --- | --- |
+| `main.py` / `main_qml.py` | 入口与 QML 装配 |
+| `qml/` | QML 界面：壳层、页面、组件、浮层 |
+| `app/` | 服务定位、任务调度、UI 端口、事件总线、启动时序；`bridges/` 为 QML 适配 |
+| `services/` | 业务服务（零界面依赖，由静态检查固化） |
+| `launcher/` | 安装、启动、服务器、整合包与校验 |
+| `fusion_music/` | 音乐播放、音源、歌单、歌词与凭据 |
+| `plugin_manager/` | 插件清单、权限、钩子、加载与市场 |
+| `scripts/` | 构建、发布、安装与静态检查 |
+| `tests/` | 单元、接口、QML 冒烟与视觉回归 |
+| `docs/` | 用户与开发者文档 |
 
-```
-FMCL/
-├── main.py                    # 主程序入口
-├── config.py                  # 配置管理
-├── launcher/                  # 启动器核心逻辑
-├── minecraft_launcher_lib/    # Minecraft 启动库
-├── plugin_manager/            # 插件系统
-├── ui/                        # 用户界面
-├── scripts/                   # 辅助脚本
-├── tests/                     # 测试用例
-├── docs/                      # 文档
-└── .github/                   # GitHub 配置
-    ├── workflows/             # CI/CD 工作流
-    ├── ISSUE_TEMPLATE/        # Issue 模板
-    └── PULL_REQUEST_TEMPLATE.md
-```
+完整分层与依赖规则见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
-## 测试
+---
 
-- 在 `tests/` 目录下添加测试文件
-- 测试文件命名：`test_<module_name>.py`
-- 测试函数命名：`test_<function_name>`
-- 运行测试：`make test` 或 `python -m pytest tests/ -v`
+## 6. Pull Request
 
-## 文档
+- 标题清晰描述改动，关联相关 Issue；
+- 通过全部 CI 检查（格式、静态检查、测试）；
+- 补上必要测试与文档；
+- 一个 PR 只做一件事，避免混入无关格式化改动。
 
-- 新功能必须更新 `README.md`
-- 功能变更需更新 `./docs` 中的相关文档
-- 必要时更新 `TERMS_OF_USE.md`
+---
 
-## 发布流程
+## 7. 获取帮助
 
-版本发布由 CI 自动处理，推送 `v*.*.*` 格式的 tag 即可触发：
-
-```bash
-# 1. 更新版本号
-# 修改 pyproject.toml 中的版本
-
-# 2. 提交变更
-git add .
-git commit -m "chore: release v2.0.1"
-
-# 3. 创建并推送 tag
-git tag v2.0.1
-git push origin main
-git push origin v2.0.1
-```
-
-## 获取帮助
-
-- 阅读 [README.md](README.md) 了解项目概况
-- 阅读 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 了解项目架构
-- 阅读 [docs/SETUP.md](docs/SETUP.md) 了解本地开发准备
-- 查看 [Issues](https://github.com/Janson20/FMCL/issues) 了解待办任务
-- 在 [Discussions](https://github.com/Janson20/FMCL/discussions) 中提问
+- [README.md](README.md)：项目概览与安装
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：架构与分层
+- [docs/SETUP.md](docs/SETUP.md)：开发环境与构建
+- [Issues](https://github.com/Janson20/FMCL/issues) / [Discussions](https://github.com/Janson20/FMCL/discussions)

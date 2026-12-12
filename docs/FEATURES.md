@@ -1,8 +1,8 @@
 # FMCL 功能详细说明
 
 > 本文按界面领域列出 FMCL 的完整功能、交互细节与限制，面向想了解“具体能做什么”的用户和开发者。
-> README 只保留能力概览；安装与构建见 [README.md](../README.md)，分层与模块见
-> [ARCHITECTURE.md](ARCHITECTURE.md)。
+> README 只保留能力概览；按任务组织的操作步骤见 [USAGE.md](USAGE.md)，
+> 安装与构建见 [README.md](../README.md)，分层与模块见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 >
 > 本文以当前 QML 界面为准，描述实际可用的页面、操作与限制。
 
@@ -387,8 +387,8 @@
 
 ## 15. 平台支持与已知限制
 
-- Windows：QML 版仅提供 x64 安装包（PySide6 6.7.3 无 win32 轮子）。32 位系统请使用 2.12.6 安装包，
-  数据目录与新版相同。
+- Windows：QML 版仅提供 x64 安装包（PySide6 无 win32 轮子）。32 位系统请到 Releases 下载仍提供
+  win32 产物的旧版安装包，数据目录与新版相同。
 - Linux：提供 x86_64 源码构建与 tarball；安装脚本注册 `fmcl` 命令。全局热键在非 root 环境可能不可用。
 - macOS：只支持从源码运行，暂不提供 `.dmg`。
 - 基岩版与陶瓦联机仅 Windows；非 Windows 会显示明确的不支持提示，而不是空白页。

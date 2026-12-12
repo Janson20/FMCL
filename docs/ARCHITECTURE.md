@@ -10,22 +10,12 @@
 FMCL 是 Python + Qt Quick 桌面应用。Python 侧提供业务服务、数据持久化与系统集成，
 QML 侧只负责界面与交互，两者通过 `app/bridges/` 中的上下文属性连接。
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│ qml/                     QML 界面：壳层、页面、组件、浮层    │
-└───────────────────────────┬──────────────────────────────────┘
-                            │ 上下文属性 / 信号 / 槽
-┌───────────────────────────▼──────────────────────────────────┐
-│ app/bridges/             QML 适配层：属性、信号、命令入口    │
-├──────────────────────────────────────────────────────────────┤
-│ app/                     AppContext、TaskRunner、EventBus、   │
-│                          UIPort、启动控制器                   │
-├──────────────────────────────────────────────────────────────┤
-│ services/                业务服务：零界面依赖                 │
-├──────────────────────────────────────────────────────────────┤
-│ launcher/ · fusion_music/ · plugin_manager/ · 根级核心模块    │
-│                          安装、启动、音乐、插件、下载、账号…  │
-└──────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    QML["qml/ QML 界面：壳层、页面、组件、浮层"] --> BR["app/bridges/ QML 适配层：属性、信号、命令"]
+    BR --> APP["app/ AppContext、TaskRunner、EventBus、UIPort、启动控制器"]
+    APP --> SVC["services/ 业务服务：零界面依赖"]
+    SVC --> CORE["launcher / fusion_music / plugin_manager / 根级核心模块"]
 ```
 
 设计约束：
@@ -40,39 +30,26 @@ QML 侧只负责界面与交互，两者通过 `app/bridges/` 中的上下文属
 
 ## 2. 目录结构
 
-```
-FMCL/
-├── main.py                    # 统一入口：日志、CLI 解析、QML 启动
-├── main_qml.py                # QML 装配：引擎、导入路径、桥注册、启动控制器
-├── config.py                  # 配置对象、平台路径、数据目录回退
-├── app/
-│   ├── context.py             # AppContext：服务注册、懒加载、启动/停止
-│   ├── tasks.py               # TaskRunner：后台任务、进度、取消、主线程回调
-│   ├── ports.py               # UIPort：服务向界面报告进度/提示的窄接口
-│   ├── events.py              # EventBus：同步发布订阅
-│   ├── startup.py             # StartupController：启动时序与启动后链条
-│   └── bridges/               # QML 上下文属性与 Qt 信号适配
-├── services/                  # 业务服务（约 55 个顶层模块 + agent/、voice/）
-├── fusion_music/              # 音乐子系统：播放核心、音源、歌单、歌词、安全存储
-├── launcher/                  # Minecraft 安装、启动、服务器、整合包、校验
-├── plugin_manager/            # 插件清单、权限、钩子、加载、安装、市场
-├── qml/
-│   ├── App.qml                # 根窗口
-│   ├── Splash.qml             # 启动画面
-│   ├── StartupDialogs.qml     # 协议、公告、语言选择
-│   ├── shell/                 # 顶栏、导航、页面栈、状态栏、面包屑
-│   ├── pages/                 # 12 个领域页面 + 开发自查画廊
-│   ├── components/            # 自研通用组件与领域组件
-│   ├── overlays/              # 桌面歌词、性能悬浮窗等独立窗口
-│   └── assets/                # 图标、字体、图片
-├── ui/
-│   ├── locales/               # zh_CN / zh_TW / en_US / ja_JP
-│   └── static/                # 等待小游戏等静态资源
-├── scripts/                   # 构建、发布、安装、静态检查
-├── tests/                     # 单元、接口、QML 冒烟与视觉回归
-├── third_party/               # FluentUI 源码、自编译产物与来源记录
-└── docs/                      # 用户与开发者文档
-```
+| 路径 | 职责 |
+| --- | --- |
+| `main.py` / `main_qml.py` | 统一入口（日志、CLI 解析、QML 启动）与 QML 装配 |
+| `config.py` | 配置对象、平台路径、数据目录回退 |
+| `app/context.py` | AppContext：服务注册、懒加载、启动与停止 |
+| `app/tasks.py` | TaskRunner：后台任务、进度、取消、主线程回调 |
+| `app/ports.py` | UIPort：服务向界面报告进度与提示的窄接口 |
+| `app/events.py` | EventBus：同步发布订阅 |
+| `app/startup.py` | StartupController：启动时序与启动后链条 |
+| `app/bridges/` | QML 上下文属性与 Qt 信号适配 |
+| `services/` | 业务服务（约 55 个顶层模块 + `agent/`、`voice/`） |
+| `fusion_music/` | 音乐子系统：播放核心、音源、歌单、歌词、安全存储 |
+| `launcher/` | Minecraft 安装、启动、服务器、整合包、校验 |
+| `plugin_manager/` | 插件清单、权限、钩子、加载、安装、市场 |
+| `qml/` | `App.qml`、`Splash.qml`、`shell/`、`pages/`、`components/`、`overlays/`、`assets/` |
+| `ui/` | `locales/` 四语言与 `static/` 静态资源 |
+| `scripts/` | 构建、发布、安装、静态检查 |
+| `tests/` | 单元、接口、QML 冒烟与视觉回归 |
+| `third_party/` | FluentUI 源码、自编译产物与来源记录 |
+| `docs/` | 用户与开发者文档 |
 
 根级核心模块按职责保留：`downloader.py`、`modrinth.py`、`curseforge.py`、
 `mirror.py`、`updater.py`、`backup_manager.py`、`secure_storage.py`、
@@ -156,20 +133,18 @@ context.start_all()
 
 ## 5. 启动链路
 
-```
-main.py
-  ├── 解析 CLI（login / agent / 普通启动）
-  ├── 初始化日志与配置目录
-  └── run_gui()
-        └── main_qml.assemble()
-              ├── 关闭 QML 磁盘缓存，避免热切换时的半初始化对象
-              ├── 创建 QApplication / QQmlApplicationEngine
-              ├── 装配 AppContext 与 QtUIPort
-              ├── 注册 Theme / Tr 与各领域桥
-              ├── 安装图标提供者与 Qt 消息处理器
-              ├── 创建 StartupController
-              ├── engine.load(qml/App.qml)
-              └── StartupController.start()
+```mermaid
+flowchart TB
+    A["main.py：解析 CLI（login / agent / 普通启动）"] --> B["初始化日志与配置目录"]
+    B --> C["run_gui()"]
+    C --> D["main_qml.assemble()"]
+    D --> E["创建 QApplication / QQmlApplicationEngine"]
+    E --> F["装配 AppContext 与 QtUIPort"]
+    F --> G["注册 Theme / Tr 与各领域桥"]
+    G --> H["安装图标提供者与 Qt 消息处理器"]
+    H --> I["创建 StartupController"]
+    I --> J["engine.load(qml/App.qml)"]
+    J --> K["StartupController.start()"]
 ```
 
 `StartupController` 负责启动阶段的状态机：
@@ -188,17 +163,17 @@ QML 只读取 `Startup.phase`、`startupActive` 等属性决定启动画面与�
 
 ## 6. QML 界面结构
 
-```
-App.qml
-├── AppBar.qml          顶栏：返回、面包屑、搜索、通知、账号、窗口按钮
-├── Navigation.qml      一级导航：游戏 / 资源与联机 / 工具与扩展 / 插件
-├── PageStack.qml       StackView：按路由压栈/出栈，承载页面参数
-├── StatusBar.qml       状态栏：文本、进度、后台任务数
-└── StartupDialogs.qml  协议、公告、首次语言选择
-```
+| 组件 | 职责 |
+| --- | --- |
+| `App.qml` | 根窗口 |
+| `shell/AppBar.qml` | 顶栏：返回、面包屑、搜索、通知、账号、窗口按钮 |
+| `shell/Navigation.qml` | 一级导航：游戏 / 资源与联机 / 工具与扩展 / 插件 |
+| `shell/PageStack.qml` | StackView：按路由压栈/出栈，承载页面参数 |
+| `shell/StatusBar.qml` | 状态栏：文本、进度、后台任务数 |
+| `StartupDialogs.qml` | 协议、公告、首次语言选择 |
 
 - 12 个一级领域：首页、已安装版本、已安装基岩版、资源浏览、服务器、陶瓦联机、
-  存档、音乐、工具、成就总览、AGENT、设置。
+  存档、音乐、工具、成就总览、AGENT、设置；当前平台不可用的领域不会出现在导航里。
 - 每个领域页以 `FmPage` 为根，统一页头、路由帧与 `ready / loading / empty / error` 三态。
 - 页面之间的跳转使用 `Nav.push(route, params)`，返回使用 `Nav.pop()`；深链使用 `fmcl://`。
 - 通用控件集中在 `qml/components/`，页面不直接声明 Qt Quick Controls 的原生视觉控件。
@@ -232,16 +207,15 @@ App.qml
 
 `fusion_music/` 是相对独立的音乐包：
 
-```
-fusion_music/
-├── core/          QMediaPlayer 播放器、队列、歌词、缓存、响度、更新
-├── sources/       网易云、QQ、酷我、酷狗、咪咕、B 站等音源
-├── bridges/       音乐 QML 桥与事件
-├── security/      请求签名、凭据与本地加密
-├── config.py      音乐配置
-├── paths.py       音乐数据目录
-└── migration.py   旧数据格式读取
-```
+| 目录 / 文件 | 职责 |
+| --- | --- |
+| `core/` | QMediaPlayer 播放器、队列、歌词、缓存、响度、更新 |
+| `sources/` | 网易云、QQ、酷我、酷狗、咪咕、B 站等音源 |
+| `bridges/` | 音乐 QML 桥与事件 |
+| `security/` | 请求签名、凭据与本地加密 |
+| `config.py` | 音乐配置 |
+| `paths.py` | 音乐数据目录 |
+| `migration.py` | 旧数据格式读取 |
 
 播放由 Qt Multimedia 的 `QMediaPlayer` 驱动；歌单、歌词缓存、播放状态与网易云凭据
 分别持久化。桌面歌词与系统媒体控制由 `app/bridges/music_bridge.py` 和
@@ -275,7 +249,7 @@ QML 页面通过 `ui_api >= 2` 的 `ui.page.register` 钩子登记，页面取�
 | 成就 | `achievements.db`（SQLite） |
 | 日志 | `latest.log`；Linux 为 XDG 数据目录下的 `fmcl.log` |
 | 结构化日志 | `latest_structured.log`（JSONL） |
-| 游戏数据 | `.minecraft/` |
+| 游戏数据 | 当前游戏目录下的 `.minecraft/`（内置两个目录 + 自定义目录） |
 | 音乐 | `data/music/`、歌单、歌词缓存、响度数据 |
 | 插件 | `plugins/`，配置与数据按插件 id 分目录 |
 | 备份 | 默认 `backups/`，可在设置中修改 |

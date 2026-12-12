@@ -1,127 +1,98 @@
-# Linux 文件存储位置说明
+# Linux 文件存储位置
 
-本文档说明 FMCL 在 Linux 平台上的文件存储位置，遵循 XDG Base Directory 规范。
+本文说明 FMCL 在 Linux 上的文件位置。Linux 遵循 XDG Base Directory 规范，
+运行期数据都在用户主目录下，不需要 root 权限（安装脚本写 `/opt` 与 `/usr/local/bin` 时才需要 sudo）。
 
-## 📁 目录结构
+---
 
-### Linux 平台（v3.5+）
+## 1. 配置、日志与运行时目录
 
-```
-~/.config/fmcl/
-└── config.json              # 配置文件（镜像源、下载线程数、玩家名等）
-
-~/.local/share/fmcl/
-└── fmcl.log                 # 启动器日志
-
-~/.minecraft/                # Minecraft 游戏目录
-├── versions/                # 游戏版本
-├── mods/                    # 模组（全局）
-├── resourcepacks/           # 资源包
-├── saves/                   # 存档
-├── shaderpacks/             # 光影
-├── skins/                   # 皮肤
-├── crash-reports/           # 崩溃报告
-└── logs/                    # 游戏日志
-
-~/.fmcl/                     # FMCL 运行时目录
-├── plugins/                 # 插件
-├── accounts.json            # 账号数据（加密）
-└── achievement.db           # 成就数据
+```mermaid
+flowchart LR
+    XDG["XDG_CONFIG_HOME"] --> CFG["~/.config/fmcl/config.json"]
+    XDGD["XDG_DATA_HOME"] --> LOG["~/.local/share/fmcl/fmcl.log"]
+    HOME["$HOME"] --> BASE["~/.fmcl 运行时数据"]
+    HOME --> MC["~/.minecraft 默认游戏目录"]
 ```
 
-### Windows/macOS 平台（保持不变）
+| 内容 | 路径 |
+| --- | --- |
+| 配置 | `~/.config/fmcl/config.json` |
+| 密钥 | `~/.fmcl/.fmcl_key` |
+| 日志 | `~/.local/share/fmcl/fmcl.log` |
+| 结构化日志 | `~/.fmcl/latest_structured.log` |
+| 运行时数据 | `~/.fmcl/`（账号、成就、插件、备份、音乐） |
+| 游戏目录 | 默认 `~/.minecraft/`，可在「设置 → 游戏目录」切换或新增 |
+| 桌面入口 | `~/.local/share/applications/fmcl.desktop`（安装脚本创建） |
+| 命令 | `/usr/local/bin/fmcl`（安装脚本注册） |
 
-```
-FMCL/                        # 程序所在目录
-├── config.json              # 配置文件
-├── latest.log               # 启动器日志
-├── .minecraft/              # Minecraft 游戏目录
-│   ├── versions/
-│   ├── mods/
-│   └── ...
-```
+两个 XDG 变量都可以覆盖：`$XDG_CONFIG_HOME` 与 `$XDG_DATA_HOME`（默认 `~/.config`、
+`~/.local/share`）。
 
-## 🔧 首次运行
+### 1.1 运行时数据布局
 
-FMCL 会在首次启动时自动创建所有必要的目录，无需手动干预。
+`~/.fmcl/` 下按用途分目录：
+
+| 路径 | 内容 |
+| --- | --- |
+| `accounts.json` | 账号（Token 加密） |
+| `achievements.db` | 成就（SQLite WAL） |
+| `plugins/` | 插件，配置与数据按插件 id 分目录 |
+| `backups/` | 存档备份（可在设置中改路径） |
+| `data/music/` | 歌单、播放历史、歌词与封面缓存 |
+| `data/agent/skills/` | AGENT 技能 |
+| `latest_structured.log` | JSONL 结构化日志 |
+
+游戏数据始终位于**当前游戏目录**（默认 `~/.minecraft/`）：`versions/`、`mods/`、
+`resourcepacks/`、`saves/`、`shaderpacks/`、`skins/` 等。
+
+---
+
+## 2. Windows / macOS 对照
+
+Windows 与 macOS 优先便携模式，数据跟随程序所在目录：
+
+| 内容 | Windows / macOS |
+| --- | --- |
+| 配置 | `config.json`（程序目录） |
+| 日志 | `latest.log`（程序目录） |
+| 游戏数据 | `<程序目录>/.minecraft/` 或官方启动器目录 |
+| 回退目录 | Windows `%LOCALAPPDATA%\FMCL`；macOS `~/Library/Application Support/FMCL` |
+
+程序目录不可写时自动回退，并把已有数据复制到回退目录，原目录保留。
+
+---
+
+## 3. 首次运行
+
+所有目录在首次启动时自动创建。只需先装好 Qt 运行库与 Python 环境（源码运行时）：
 
 ```bash
-# 只需确保系统依赖已安装
-sudo apt install python3 python3-venv libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0  # Debian/Ubuntu
-sudo dnf install python3 python3-devel mesa-libGL libxkbcommon xcb-util-cursor         # Fedora
+# Debian / Ubuntu
+sudo apt install python3-venv libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0
+
+# Fedora
+sudo dnf install python3 mesa-libGL libxkbcommon xcb-util-cursor
 ```
 
-## 🎯 设计理由
+发行包用户用安装脚本即可，脚本会处理系统依赖、Qt 与桌面入口。
 
-### 为什么使用 XDG Base Directory 规范？
+---
 
-1. **符合 Linux 社区惯例**
-   - `~/.config/` — 用户配置文件
-   - `~/.local/share/` — 用户应用数据
-   - 与 Chromium、VS Code、Neovim 等主流应用一致
-
-2. **无需 root 权限**
-   - 所有文件都在用户主目录下
-   - 首次运行即可读写，无需 `sudo`
-
-3. **环境变量支持**
-   - 可通过 `$XDG_CONFIG_HOME` 和 `$XDG_DATA_HOME` 自定义路径
-   - 适合沙箱环境和容器化部署
-
-## 🔄 从旧版本迁移（v3.4 及更早）
-
-如果你之前使用的是 `/etc/fmcl/` 和 `/var/log/fmcl/` 路径：
-
-```bash
-# 1. 复制旧配置到新位置
-mkdir -p ~/.config/fmcl
-sudo cp /etc/fmcl/config.json ~/.config/fmcl/config.json 2>/dev/null || true
-sudo chown $USER:$USER ~/.config/fmcl/config.json 2>/dev/null || true
-
-# 2. 复制旧日志（诊断用）
-mkdir -p ~/.local/share/fmcl
-sudo cp /var/log/fmcl/latest.log ~/.local/share/fmcl/fmcl.log 2>/dev/null || true
-sudo chown $USER:$USER ~/.local/share/fmcl/fmcl.log 2>/dev/null || true
-
-# 3. （可选）清理旧目录
-sudo rm -rf /etc/fmcl /var/log/fmcl
-```
-
-FMCL v3.5+ 会自动优先读取新路径，旧路径不会被清理以避免数据丢失。
-
-## ⚠️ 已知限制
+## 4. 已知限制
 
 | 限制 | 说明 |
-|------|------|
-| 全局热键 | `keyboard` 库需要 root 权限，音乐播放器/性能监控的全局快捷键在非 root 下不可用 |
-| Java 自动安装 | 自动安装命令仅支持 apt（Debian/Ubuntu），其他发行版需手动安装 Java |
+| --- | --- |
+| 全局热键 | 依赖 `keyboard` 库，通常需要 root 才能在任意窗口生效；其他音乐与监控功能不受影响 |
+| 基岩版 / 陶瓦联机 | 仅 Windows，Linux 上不显示对应入口 |
+| 自动更新 | 仅 Windows；Linux 用安装脚本、tarball 或源码更新 |
+| 不要用 sudo 启动 GUI | 配置、日志与游戏数据会变成 root 所有，后续普通用户无法读写 |
 
-## 📝 技术实现
+---
 
-### 平台检测逻辑
-
-```python
-import os
-from pathlib import Path
-
-system = platform.system().lower()
-
-if system == "linux":
-    xdg_config_home = Path(os.environ.get("XDG_CONFIG_HOME", "~/.config"))
-    xdg_data_home = Path(os.environ.get("XDG_DATA_HOME", "~/.local/share"))
-
-    config_file = xdg_config_home / "fmcl" / "config.json"
-    log_file = xdg_data_home / "fmcl" / "fmcl.log"
-    minecraft_dir = Path.home() / ".minecraft"
-    base_dir = Path.home() / ".fmcl"
-else:
-    base_dir = Path.cwd()
-    config_file = base_dir / "config.json"
-    log_file = base_dir / "latest.log"
-    minecraft_dir = base_dir / ".minecraft"
-```
-
-## 🔗 相关文档
+## 5. 相关文档
 
 - [XDG Base Directory 规范](https://specifications.freedesktop.org/basedir-spec/latest/)
-- [FMCL 主文档](../README.md)
+- [配置说明](CONFIGURATION.md)
+- [使用指南](USAGE.md)
+- [README](../README.md)

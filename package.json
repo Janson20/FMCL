@@ -1,7 +1,7 @@
 {
   "name": "fmcl",
   "version": "3.0.0",
-  "description": "Fusion Minecraft Launcher - A feature-rich Minecraft launcher with multi-threaded download support, Forge installation, and GUI version selection",
+  "description": "Fusion Minecraft Launcher - A Qt Quick (QML) Minecraft launcher with version and modpack management, servers, backups, music, achievements and an AI assistant",
   "private": true,
   "scripts": {
     "prepare": "husky",
