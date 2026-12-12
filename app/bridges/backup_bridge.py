@@ -99,9 +99,21 @@ class BackupBridge(QObject):
             logger.warning("配置不可用：存档备份页只会显示错误态")
             self._session = None
         else:
-            self._session = BackupSession(self._config, achievement=self._achievement)
+            self._session = BackupSession(self._config, achievement=self._achievement, trash_sender=self._trash_sender)
         self._worlds_loaded = False
         self._sync()
+
+    def _trash_sender(self, path: Any, kind: str, name: str) -> bool:
+        """恢复存档时把旧存档投进**应用内**回收站；不可用就返回 False 让管理器退回系统回收站。"""
+        service = self._service_of("trash")
+        if service is None:
+            return False
+        try:
+            service.send(path, kind, name=name)
+            return True
+        except Exception as e:  # noqa: BLE001 - 旧存档不能因为回收站故障而丢失
+            logger.warning("旧存档移入回收站失败（保留在原位）: %s", e)
+            return False
 
     def _service_of(self, name: str) -> Any:
         if self._context is None:

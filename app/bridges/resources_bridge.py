@@ -677,11 +677,14 @@ class ResourcesBridge(QObject):
                 name = str(item.get("name", ""))
                 break
         try:
-            self._session.delete(path)
+            trashed = bool(self._session.delete(path))
         except Exception as e:  # noqa: BLE001
             self._fail("rm_delete_failed", {"error": str(e)})
             return
-        self._set_status("rm_deleted", {"name": name or str(path)})
+        if trashed:
+            self._set_status("trash_moved", {"name": name or str(path)})
+        else:
+            self._set_status("rm_deleted", {"name": name or str(path)})
         self._reload(force=False)
 
     @Slot()

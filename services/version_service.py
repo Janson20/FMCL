@@ -517,19 +517,48 @@ class VersionService(Service):
             self._emit_status("version_remove_error", "error", {"error": "launcher_unavailable"})
             return self._result("remove", False, {"id": version_id, "error": "launcher_unavailable"})
 
+        mover = self._trash_mover()
         try:
-            ok, removed = launcher.remove_version(version_id)
+            if mover is None:
+                ok, removed = launcher.remove_version(version_id)
+            else:
+                ok, removed = launcher.remove_version(version_id, mover=mover)
         except Exception as e:  # noqa: BLE001
             self.log.error("删除 %s 失败: %s", version_id, e)
             self._emit_status("version_remove_error", "error", {"error": str(e)})
             return self._result("remove", False, {"id": version_id, "error": str(e)})
 
         if ok:
-            self._emit_status("version_removed", "success", {"version": str(removed or version_id)})
+            if mover is None:
+                self._emit_status("version_removed", "success", {"version": str(removed or version_id)})
+            else:
+                self._emit_status("trash_moved", "success", {"name": str(removed or version_id)})
             self._forget_removed(version_id)
         else:
             self._emit_status("version_remove_failed", "error", {"version": version_id})
         return self._result("remove", bool(ok), {"id": version_id})
+
+    def _trash_service(self) -> Any:
+        """取**可用**的回收站服务；未绑定上下文（单测）、未注册或不可用时返回 None。"""
+        try:
+            service = self.try_get("trash")
+        except Exception:  # noqa: BLE001 - 没有回收站就直接删（保持旧行为）
+            return None
+        if service is None or not bool(getattr(service, "available", True)):
+            return None
+        return service
+
+    def _trash_mover(self) -> Any:
+        """把"删除实例"接到回收站上的投递器；回收站不可用时返回 None。"""
+        trash = self._trash_service()
+        if trash is None:
+            return None
+
+        def mover(paths: Any, kind: str, name: str) -> bool:
+            trash.send_many(paths, kind, name=name)
+            return True
+
+        return mover
 
     def _forget_removed(self, version_id: str) -> None:
         """删掉的正是"最近使用版本"时把它清空（旧界面清的是 `selected_version`）。"""

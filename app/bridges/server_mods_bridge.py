@@ -357,11 +357,14 @@ class ServerModsBridge(QObject):
         if self._session is None:
             return
         try:
-            self._session.delete(str(path or ""))
+            trashed = bool(self._session.delete(str(path or "")))
         except Exception as e:  # noqa: BLE001
             self._status("rm_delete_failed", {"error": str(e)}, "error")
             return
-        self._status("rm_deleted", {"name": str(path or "")})
+        if trashed:
+            self._status("trash_moved", {"name": str(path or "")}, "success")
+        else:
+            self._status("rm_deleted", {"name": str(path or "")}, "success")
         self.refresh()
 
     @Slot()

@@ -568,6 +568,8 @@ class VersionsBridge(QObject):
             return _("version_renaming", old=data.get("old", ""), new=data.get("new", ""))
         if key == "version_removed":
             return _("version_removed", version=data.get("version", ""))
+        if key == "trash_moved":
+            return _("trash_moved", name=data.get("name", ""))
         if key == "version_remove_failed":
             return _("version_remove_failed", version=data.get("version", ""))
         if key == "version_remove_error":

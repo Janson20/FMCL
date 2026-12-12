@@ -454,8 +454,9 @@ class ServerModsSession:
             return False
         return bool(self._service.toggle_server_mod(path, disabled))
 
-    def delete(self, path: str) -> None:
-        self._service.delete_path(path)
+    def delete(self, path: str) -> bool:
+        #: 传入服务端 mods 目录：服务层据此做越界校验，并默认移入回收站。
+        return bool(self._service.delete_path(path, root=self.directory()))
 
     def open_folder(self) -> None:
         self._service.open_server_mods_folder(self.directory())

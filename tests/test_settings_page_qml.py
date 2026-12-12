@@ -104,12 +104,13 @@ def test_settings_route_opens_the_page() -> None:
 
 
 def test_section_nav_lists_all_sections() -> None:
-    """分区清单从路由表现取（`parent === "settings"`）：10 条，且**不含** `dev/gallery`。
+    """分区清单从路由表现取（`parent === "settings"`）：11 条，且**不含** `dev/gallery`。
 
     3.18 新增「网易云音乐账号」后从 8 条变为 9 条；多 .minecraft 目录支持又新增
-    「游戏目录」，因此现在是 10 条。条目数跟着路由表走，不写死在页面里。
+    「游戏目录」，因此是 10 条；批次 2 的回收站又新增「存储」，因此现在是 11 条。
+    条目数跟着路由表走，不写死在页面里。
     """
-    assert probe()["section_count"] == 10, "少了或多了一个分区"
+    assert probe()["section_count"] == 11, "少了或多了一个分区"
 
 
 def test_default_section_is_launcher() -> None:

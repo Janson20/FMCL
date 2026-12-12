@@ -7,7 +7,6 @@
 import json
 import os
 import shutil
-import sys
 import tempfile
 import time
 import zipfile
@@ -24,6 +23,7 @@ _ZIP_DEFLATE = getattr(zipfile, "ZIP_DEFLATE", 8)
 from logzero import logger
 
 from config import Config, _json_dumps, _json_loads
+from services.trash_platform import move_to_os_trash
 from structured_logger import slog
 
 
@@ -115,8 +115,15 @@ class BackupIndex:
 class BackupManager:
     """存档备份管理器"""
 
-    def __init__(self, config: Config):
+    def __init__(self, config: Config, *, trash_sender: Optional[Callable[[Path, str, str], bool]] = None):
+        """
+        Args:
+            config: 全局配置。
+            trash_sender: 可选的应用内回收站投递器 ``(path, kind, name) -> bool``；
+                给了就走回收站（可恢复），没给或返回 False 时退回系统回收站。
+        """
         self.config = config
+        self._trash_sender = trash_sender
         self._backup_root: Optional[Path] = None
         self._indices: Dict[str, BackupIndex] = {}
         #: 最近一次恢复实际采用的旧存档处理方式。`trash` 在系统回收站不可用时会
@@ -559,7 +566,16 @@ class BackupManager:
                         logger.warning(f"删除旧存档失败，保留 {bak_dir.name}: {e}")
                         suffix = f"（旧存档未能删除，已保留为 {bak_dir.name}）"
                 elif mode == "trash":
-                    if not _send_to_trash(bak_dir):
+                    sent = False
+                    if self._trash_sender is not None:
+                        try:
+                            sent = bool(self._trash_sender(bak_dir, "world", world_name))
+                        except Exception as e:  # noqa: BLE001 - 应用回收站失败要退回系统回收站
+                            logger.warning(f"移入应用回收站失败，改用系统回收站: {e}")
+                            sent = False
+                    if not sent:
+                        sent = move_to_os_trash(bak_dir)
+                    if not sent:
                         self.last_restore_mode = "rename"
                         logger.warning(f"移入回收站失败，保留旧存档: {bak_dir.name}")
                         suffix = f"（旧存档未能移到回收站，已重命名为 {bak_dir.name}）"
@@ -682,44 +698,6 @@ class BackupManager:
             return True, f"已导出到: {dest_path}"
         except Exception as e:
             return False, f"导出失败: {e}"
-
-
-def _send_to_trash(path: Path) -> bool:
-    """把目录移入系统回收站；平台能力不可用时返回 False，由调用方降级。"""
-    import subprocess
-
-    target = str(path.resolve())
-    try:
-        if os.name == "nt":
-            import ctypes
-            from ctypes import wintypes
-
-            class _SHFILEOPSTRUCTW(ctypes.Structure):
-                _fields_ = [
-                    ("hwnd", wintypes.HWND),
-                    ("wFunc", wintypes.UINT),
-                    ("pFrom", wintypes.LPCWSTR),
-                    ("pTo", wintypes.LPCWSTR),
-                    ("fFlags", ctypes.c_ushort),
-                    ("fAnyOperationsAborted", wintypes.BOOL),
-                    ("hNameMappings", ctypes.c_void_p),
-                    ("lpszProgressTitle", wintypes.LPCWSTR),
-                ]
-
-            op = _SHFILEOPSTRUCTW()
-            op.wFunc = 3  # FO_DELETE
-            op.pFrom = target + "\0\0"
-            op.fFlags = 0x40 | 0x10 | 0x4 | 0x400  # ALLOWUNDO | NOCONFIRMATION | SILENT | NOERRORUI
-            result = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
-            return result == 0 and not bool(op.fAnyOperationsAborted)
-        if sys.platform == "darwin":
-            import json
-
-            script = 'tell application "Finder" to delete POSIX file ' + json.dumps(target)
-            return subprocess.run(["osascript", "-e", script], capture_output=True, timeout=30).returncode == 0
-        return subprocess.run(["gio", "trash", target], capture_output=True, timeout=30).returncode == 0
-    except Exception:
-        return False
 
 
 def _sanitize_filename(name: str) -> str:

@@ -96,6 +96,10 @@ fmcl_*_amd64/
 video/
 api/
 plan.md
+# 计划文档（只在本机流转，不入库）
+docs/plans/
+# 回收站运行时数据（便携模式下跟随程序目录）
+/trash/
 tmp/
 _build_secrets.py
 achievements.db

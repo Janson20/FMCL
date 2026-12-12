@@ -454,8 +454,14 @@ class BedrockManager:
 
     # ─── 卸载 ─────────────────────────────────────────────────
 
-    def remove_version(self, name: str) -> None:
-        """删除已安装的基岩版版本（UWP 时同时注销注册的包）"""
+    def remove_version(self, name: str, *, mover: Optional[Callable[[Path], bool]] = None) -> None:
+        """删除已安装的基岩版版本（UWP 时同时注销注册的包）。
+
+        Args:
+            name: 实例名。
+            mover: 可选投递器 ``(path) -> bool``。给了就把版本目录交给它搬走
+                （应用内回收站，可恢复）；不给则直接删。
+        """
         folder = self.versions_root / name
         if not folder.exists():
             raise BedrockError(f"版本 '{name}' 不存在")
@@ -475,7 +481,11 @@ class BedrockManager:
                 except Exception as e:
                     logger.warning(f"注销 AppX 包失败: {e}")
         try:
-            shutil.rmtree(folder)
+            if mover is not None:
+                if not mover(folder):
+                    raise BedrockError("删除版本目录失败：无法移入回收站")
+            else:
+                shutil.rmtree(folder)
         except OSError as e:
             raise BedrockError(f"删除版本目录失败（文件可能被占用，请先关闭游戏后重试）: {e}") from e
         if folder.exists():

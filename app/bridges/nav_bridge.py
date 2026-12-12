@@ -358,6 +358,14 @@ _ROUTE_TABLE: Tuple[Tuple[str, str, str, str, str, str], ...] = (
         "plugin_market_desc",
     ),
     ("settings/log", "launcher_log", "note", "settings", "pages/settings/SettingsPage.qml", ""),
+    (
+        "settings/storage",
+        "settings_storage_title",
+        "trash",
+        "settings",
+        "pages/settings/SettingsPage.qml",
+        "settings_storage_desc",
+    ),
     ("settings/about", "about_title", "info", "settings", "pages/settings/SettingsPage.qml", ""),
     # ── 开发自查：组件画廊 ────────────────────────────────────────────
     # **刻意不放进 `_NAV_ORDER`，并且给一个非空 `parent`**：本表的所有**无父路由**

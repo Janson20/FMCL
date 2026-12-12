@@ -58,6 +58,8 @@ CONTEXT_BRIDGES: Tuple[Tuple[str, str, str], ...] = (
     ("Install", "app.bridges.install_bridge", "InstallBridge"),
     # 设置域：草稿、主题、Java、语言（Settings）；日志（Logs）；关于（About）。
     ("Settings", "app.bridges.settings_bridge", "SettingsBridge"),
+    # 回收站：设置 → 存储分区与回收站弹窗（恢复 / 彻底删除 / 清空）。
+    ("Trash", "app.bridges.trash_bridge", "TrashBridge"),
     ("GameDirs", "app.bridges.game_dir_bridge", "GameDirBridge"),
     ("Logs", "app.bridges.log_bridge", "LogBridge"),
     ("About", "app.bridges.about_bridge", "AboutBridge"),

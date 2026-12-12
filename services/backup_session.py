@@ -51,8 +51,10 @@ def _int_choice(value: Any, options: tuple, default: int) -> int:
 class BackupSession:
     """一个存档备份页的会话状态（桥只读属性、只调方法）。"""
 
-    def __init__(self, config: Any, achievement: Any = None) -> None:
+    def __init__(self, config: Any, achievement: Any = None, trash_sender: Optional[Any] = None) -> None:
         self._config = config
+        #: 应用内回收站投递器 ``(path, kind, name) -> bool``；None 时用系统回收站。
+        self._trash_sender = trash_sender
         self._achievement = achievement
         self._manager: Optional[BackupManager] = None
 
@@ -134,7 +136,7 @@ class BackupSession:
         if self._config is None:
             raise RuntimeError("配置不可用")
         if self._manager is None:
-            self._manager = BackupManager(self._config)
+            self._manager = BackupManager(self._config, trash_sender=self._trash_sender)
         return self._manager
 
     def _reset_manager(self) -> None:

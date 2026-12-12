@@ -733,8 +733,9 @@ class ResourceSession:
     def toggle_mod(self, path: str, is_disabled: bool) -> str:
         return self._service.toggle_mod(path, is_disabled)
 
-    def delete(self, path: str) -> None:
-        self._service.delete_path(path)
+    def delete(self, path: str) -> bool:
+        #: 传入当前标签页的资源目录：服务层据此做越界校验，并默认移入回收站。
+        return bool(self._service.delete_path(path, root=self.resource_dir(self._tab)))
 
     def install(self, src_path: str, resource_type: str = "") -> Any:
         target = str(resource_type or self._tab)

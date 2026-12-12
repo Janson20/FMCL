@@ -51,8 +51,10 @@ sink（``status_cb`` / ``code_cb`` / ``done_cb``）或返回值完成。服务�
 
 from __future__ import annotations
 
+import inspect
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from logzero import logger
@@ -87,6 +89,14 @@ MSA_LOGIN_LOCK = threading.Lock()
 # ═══════════════════════════════════════════════════════════════════
 # 纯逻辑（逐字搬出，零改写）
 # ═══════════════════════════════════════════════════════════════════
+
+
+def _accepts_keyword(handler: Callable[..., Any], keyword: str) -> bool:
+    """回调是否接受某个关键字参数（用于向旧注入实现兼容，不吞真实异常）。"""
+    try:
+        return keyword in inspect.signature(handler).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 def total_pages(count: int, page_size: int = DEFAULT_PAGE_SIZE) -> int:
@@ -465,9 +475,40 @@ class BedrockService(Service):
         return InstallOutcome(version, False, str(info))
 
     def remove_version(self, callbacks: Dict[str, Callable], name: str) -> RemoveOutcome:
-        """调一次 ``bedrock_remove_version`` 并归一化结果（原 `_remove_bedrock_worker`）。"""
-        success, msg = callbacks["bedrock_remove_version"](name)
+        """调一次 ``bedrock_remove_version`` 并归一化结果（原 `_remove_bedrock_worker`）。
+
+        回收站可用时把 `mover` 一并传给回调：核心层据此把版本目录**搬进回收站**而不是
+        直接删。回调不接受这个关键字（测试替身、旧注入实现）时退回原来的单参调用。
+        """
+        handler = callbacks["bedrock_remove_version"]
+        mover = self._trash_mover()
+        if mover is not None and _accepts_keyword(handler, "mover"):
+            success, msg = handler(name, mover=mover)
+        else:
+            success, msg = handler(name)
         return RemoveOutcome(name, success, msg)
+
+    def _trash_service(self) -> Any:
+        """取**可用**的回收站服务；未绑定上下文（单测）、未注册或不可用时返回 None。"""
+        try:
+            service = self.try_get("trash")
+        except Exception:  # noqa: BLE001 - 没有回收站就直接删（保持旧行为）
+            return None
+        if service is None or not bool(getattr(service, "available", True)):
+            return None
+        return service
+
+    def _trash_mover(self) -> Any:
+        """把"删除基岩版版本"接到回收站上的投递器；不可用时返回 None。"""
+        trash = self._trash_service()
+        if trash is None:
+            return None
+
+        def mover(path: Any) -> bool:
+            trash.send(path, "bedrock", name=Path(str(path)).name)
+            return True
+
+        return mover
 
     def open_in_explorer(self, path: str) -> None:
         """用系统默认方式打开目录（原 `os.startfile(root)`，`:639`）。

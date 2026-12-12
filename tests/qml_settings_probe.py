@@ -523,7 +523,7 @@ check("设置页加载出来了", item("settingsPage") is not None, "objectName=
 check("左侧分区导航在工作", item("settingsSectionNav") is not None)
 sections = items_named("settingsSectionItem")
 REPORT["section_count"] = len(sections)
-check("分区数为 10（路由表里 parent=settings 的全部）", len(sections) == 10, str(len(sections)))
+check("分区数为 11（路由表里 parent=settings 的全部）", len(sections) == 11, str(len(sections)))
 check(
     "默认落在启动器分区", item("settingsLauncherSection") is not None, str([node.property("text") for node in sections])
 )
@@ -952,6 +952,36 @@ check(
 check("插件概况卡在树里", item("pluginSummaryCard") is not None, "pluginSummaryCard")
 check("打开管理器按钮在树里", item("pluginOpenManagerButton") is not None, "pluginOpenManagerButton")
 shot("settings_plugin")
+
+# ══ 10.5 分区：存储（批次 2 的回收站）══
+#
+# 回收站是"删除可逆"的唯一入口：分区要能显示概览，弹窗要能打开、能关。
+# 这里用的是真实 Trash 服务（上下文里已注册），回收站目录为空 → 空态。
+
+goto("settings/storage")
+check("存储分区不再是占位", item("settingsPlaceholder") is None, "settingsPlaceholder 还在 —— 分区可能没接上")
+check("存储分区在树里", item("settingsStorageSection") is not None, "settingsStorageSection")
+check("存储分区显示条目数", item("storageCountValue") is not None, "storageCountValue")
+check("存储分区显示占用", item("storageSizeValue") is not None, "storageSizeValue")
+_open_trash = item("storageOpenTrashButton")
+check("打开回收站按钮在树里", _open_trash is not None, "storageOpenTrashButton")
+if _open_trash is not None:
+    _open_trash.clicked.emit()
+    QTest.qWait(150)
+    check("回收站弹窗已打开", visible("settingsStorageTrashDialog"), "settingsStorageTrashDialog 不可见")
+    check("回收站列表在树里", item("trashList") is not None, "trashList")
+    check(
+        "空回收站显示空态",
+        item("trashEmptyState") is not None and visible("trashEmptyState"),
+        "trashEmptyState",
+    )
+    _trash_close = item("trashCloseButton")
+    check("回收站有关闭按钮", _trash_close is not None, "trashCloseButton")
+    if _trash_close is not None:
+        _trash_close.clicked.emit()
+        QTest.qWait(100)
+        check("关闭后回收站弹窗隐藏", not visible("settingsStorageTrashDialog"), "弹窗仍可见")
+shot("settings_storage")
 
 # ══ 11. 保存并重启（M-24 / B5）════════════════════════════════
 

@@ -45,6 +45,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 from logzero import logger
 
 from services.base import Service
+from services.errors import InvalidArgument
 
 # ═══════════════════════════════════════════════════════════════════
 # 常量：目录名 / 扩展名 / 并发度 / 分页
@@ -625,20 +626,59 @@ def load_thumbnail(zip_path: Path, max_size: int) -> Optional[str]:
 # ═══════════════════════════════════════════════════════════════════
 
 
-def delete_path(path: Any) -> None:
-    """删除文件或目录（原两个窗口的 ``_delete_resource`` / ``_delete_mod`` 内核，逐字）。
+def _is_within(path: Path, root: Path) -> bool:
+    """``path`` 是否在 ``root`` 之内（先解析符号链接再比较）。"""
+    try:
+        path.resolve().relative_to(root.resolve())
+    except (ValueError, OSError):
+        return False
+    return True
 
-    目录走 ``shutil.rmtree``（**不可恢复**，且原实现不校验传入的是不是资源目录 ——
-    **记录现状、疑为缺陷**：``path`` 直接来自条目字典，没有"必须在资源目录内"的
-    断言）、文件走 ``unlink``。失败**原样抛出**，由界面决定文案。
+
+def delete_path(
+    path: Any,
+    *,
+    root: Any = None,
+    use_trash: Optional[bool] = None,
+    trash: Any = None,
+) -> bool:
+    """删除文件或目录；批次 2 起默认进回收站，且**校验路径必须在资源目录内**。
+
+    原实现不校验 ``path`` 是不是资源目录里的东西（``path`` 直接来自条目字典），
+    注释里自己记成"疑为缺陷"；现在把校验补上。
+
+    Args:
+        path: 目标（文件或目录）。
+        root: 资源目录。给了就做越界校验，并默认走回收站。
+        use_trash: 显式指定是否进回收站。``None`` = "有 root 且注入了回收站才进"。
+        trash: 回收站服务（``TrashService``）。``None`` 时直接删（单测 / 无上下文）。
+
+    Raises:
+        InvalidArgument: 路径越界、``root`` 不存在、或要求进回收站却没注入回收站。
+        OSError: 目标不存在（与原实现一致，界面据此报错）。
     """
     import shutil  # 延迟导入
 
-    p = Path(path)
-    if p.is_dir():
-        shutil.rmtree(str(p))
+    target = Path(path)
+    if root is not None:
+        root_path = Path(root)
+        if not root_path.exists():
+            raise InvalidArgument("资源目录不存在", detail=str(root_path))
+        if target == root_path or not _is_within(target, root_path):
+            raise InvalidArgument("拒绝删除：路径不在资源目录内", detail=str(target))
+
+    want_trash = use_trash if use_trash is not None else (root is not None and trash is not None)
+    if want_trash:
+        if trash is None:
+            raise InvalidArgument("回收站不可用", detail="没有注入回收站服务")
+        trash.send(target, "resource", name=target.name)
+        return True
+
+    if target.is_dir():
+        shutil.rmtree(str(target))
     else:
-        p.unlink()
+        target.unlink()
+    return False
 
 
 def toggle_mod(path: Any, is_disabled: bool) -> str:
@@ -1530,10 +1570,23 @@ class ResourceService(Service):
 
     # ─── 启停 / 删除 / 安装 ─────────────────────────────────
 
-    @staticmethod
-    def delete_path(path: Any) -> None:
-        """删除文件或目录（原 ``_delete_resource`` / ``_delete_mod`` 的内核）。"""
-        delete_path(path)
+    def delete_path(self, path: Any, *, root: Any = None, use_trash: Optional[bool] = None) -> bool:
+        """删除文件或目录；默认进回收站（未绑定上下文时退化为直接删除）。
+
+        Returns:
+            True = 已移入回收站，False = 直接删除。
+        """
+        return bool(delete_path(path, root=root, use_trash=use_trash, trash=self._trash_service()))
+
+    def _trash_service(self) -> Any:
+        """取**可用**的回收站服务；未绑定上下文（单测）、未注册或不可用时返回 None。"""
+        try:
+            service = self.try_get("trash")
+        except Exception:  # noqa: BLE001 - 没有回收站就走直接删除
+            return None
+        if service is None or not bool(getattr(service, "available", True)):
+            return None
+        return service
 
     @staticmethod
     def toggle_mod(path: Any, is_disabled: bool) -> str:

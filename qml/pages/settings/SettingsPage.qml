@@ -65,7 +65,7 @@ FmPage {
     //: 显示顺序：按常用程度排列（启动器与游戏目录在前），清单之外的 id 追加在末尾 ——
     //: 路由表加新分区时不会漏，只是排在后面。
     readonly property var sectionOrder: ["launcher", "dirs", "java", "theme", "music", "log",
-                                          "about", "account", "ai", "plugin"]
+                                          "storage", "about", "account", "ai", "plugin"]
 
     // ── 页面状态（全部在 `refreshUi()` 里赋值）────────────────
     property var sections: []
@@ -154,6 +154,8 @@ FmPage {
             return musicAccountSection
         if (name === "log")
             return logSection
+        if (name === "storage")
+            return storageSection
         if (name === "about")
             return aboutSection
         //: AI 分区目前只有净读登录，模型 / 工具权限等内容以后再加；插件分区仍是占位。
@@ -977,6 +979,14 @@ FmPage {
                 }
             }
         }
+    }
+
+    // ══ 分区：存储（回收站概览与入口；内容全在 FmStorageSection）══
+
+    Component {
+        id: storageSection
+
+        FmStorageSection {}
     }
 
     // ══ 分区五：日志（A-13 / A-18；03 章的 3.4 摘要要求"查看与导出"）══

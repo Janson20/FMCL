@@ -2521,7 +2521,9 @@ class MinecraftLauncher:
                 break
         return command
 
-    def remove_version(self, version_id: str) -> Tuple[bool, str]:
+    def remove_version(
+        self, version_id: str, *, mover: Optional[Callable[[List[Any], str, str], bool]] = None
+    ) -> Tuple[bool, str]:
         """
         删除已安装的版本
 
@@ -2529,6 +2531,8 @@ class MinecraftLauncher:
 
         Args:
             version_id: 版本ID (如 "1.20.4" 或 "1.20.4-forge-49.0.26" 或 "26.1")
+            mover: 可选投递器 ``(paths, kind, name) -> bool``。给了就把目录与 JSON
+                交给它搬走（应用内回收站，可恢复）；不给则直接删。
 
         Returns:
             (是否成功, 版本ID) 元组
@@ -2544,6 +2548,21 @@ class MinecraftLauncher:
             if not version_dir.exists() and not version_json.exists():
                 logger.error(f"版本未安装: {version_id}")
                 return False, version_id
+
+            # 可逆删除：目录与 JSON 一起交给回收站（插件钩子已经在上面发过了）
+            if mover is not None:
+                paths = [item for item in (version_dir, version_json) if item.exists()]
+                try:
+                    moved = bool(mover(paths, "version", version_id))
+                except Exception as e:  # noqa: BLE001 - 回收站失败要变成"删除失败"，不能半途而废
+                    logger.error(f"版本 {version_id} 移入回收站失败: {e}")
+                    return False, version_id
+                if not moved:
+                    logger.error(f"版本 {version_id} 未能移入回收站")
+                    return False, version_id
+                logger.info(f"版本 {version_id} 已移入回收站")
+                self.invalidate_instance_cache()
+                return True, version_id
 
             # 删除版本目录
             if version_dir.exists():
@@ -2800,12 +2819,12 @@ class MinecraftLauncher:
             logger.error(f"基岩版启动异常: {e}")
             self._bedrock_notify(f"基岩版启动失败: {e}")
 
-    def _bedrock_remove_version(self, name: str) -> tuple:
+    def _bedrock_remove_version(self, name: str, *, mover: Optional[Callable[[Any], bool]] = None) -> tuple:
         manager = self._get_bedrock_manager()
         if manager is None:
             return False, "基岩版仅支持 Windows 系统"
         try:
-            manager.remove_version(name)
+            manager.remove_version(name, mover=mover)
             return True, ""
         except Exception as e:
             return False, str(e)
