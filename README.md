@@ -293,7 +293,7 @@ flowchart TB
 
 ```bash
 uv sync                       # 按 uv.lock 安装全部依赖（含 dev 与 ui 组）
-uv run pytest -q              # 全量测试（pytest-xdist 并行；串行用 pytest -n0）
+uv run pytest -q              # 默认批（pytest-xdist 并行）；慢测单独串行：uv run pytest -q -m slow -n0
 uv run make lint              # flake8 + mypy
 make check                    # 检查环境与依赖
 make build                    # PyInstaller 构建 QML 目录产物 dist/FMCL/（在 uv 环境中用 uv run make build）

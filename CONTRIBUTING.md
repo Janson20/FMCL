@@ -74,9 +74,9 @@ uv run python scripts/check_qml_rules.py
 ### 2.4 测试
 
 ```bash
-uv run pytest -q                  # 全量（pytest-xdist 并行）
+uv run pytest -q                  # 默认批（pytest-xdist 并行，已排除 slow）
+uv run pytest -q -m "slow" -n0    # 慢批（真 Qt 全应用走查 / 视觉回归，必须串行）
 uv run pytest -q -n0              # 串行排查偶发失败
-uv run pytest -q -m "not slow"    # 跳过重度用例
 ```
 
 - 新增或修改的行为请补最小必要测试，优先扩展现有测试文件，而不是新建一套；
