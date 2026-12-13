@@ -75,26 +75,44 @@ jobs:
           # 取源脚本里有 pin 的 commit，构建脚本里有编译参数；两者任一变动都必须重编。
           # Windows 的产物与 Linux 的那份互不通用（key 前缀不同），但同一平台的两个工作流
           # 共用一条缓存：CI 先跑热了，这里就直接命中。
-          key: fluentui-windows-desktop-qt${{ env.QT_VERSION }}-${{ hashFiles('third_party/fetch_sources.ps1', 'scripts/fetch_sources_linux.sh', 'scripts/build_fluentui.ps1', 'scripts/build_fluentui_linux.sh') }}
+          # `-r2-` 是缓存世代：改了编译方式、或缓存里进过半成品，就把它加一（r2 -> r3）。
+          key: fluentui-windows-desktop-qt${{ env.QT_VERSION }}-r2-${{ hashFiles('third_party/fetch_sources.ps1', 'scripts/fetch_sources_linux.sh', 'scripts/build_fluentui.ps1', 'scripts/build_fluentui_linux.sh') }}
+
+      - name: Check restored FluentUI module
+        # `actions/cache` 的保存步骤不看上面步骤的成败：编译失败的那一次也会把
+        # third_party/_install 存进去（只剩空的 qml/FluentUI 目录）。命中这种半成品会
+        # 跳过编译，直到 PyInstaller 前才报「缺少 FluentUI 模块」。这里先判可用性，
+        # 不可用就删掉当成未命中 —— 后面每一步都只认 usable。
+        id: fluentui-module
+        shell: pwsh
+        run: |
+          $qmlModule = 'third_party\_install\qml\FluentUI'
+          if ((Test-Path "$qmlModule\qmldir") -and (Test-Path "$qmlModule\fluentuiplugin.dll")) {
+            "usable=true" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Host "缓存里的 FluentUI 模块不完整，按未命中处理：重新编译"
+            if (Test-Path 'third_party\_install') { Remove-Item 'third_party\_install' -Recurse -Force }
+            "usable=false" >> $env:GITHUB_OUTPUT
+          }
 
       # 产物缓存命中时，下面整段（取源 -> 装 Qt -> 找 MSVC -> 编译）全部跳过：
       # 那四步约 8 分钟，是发布链里最贵的一段，而它的输出只由 pin 的 commit 与构建参数决定。
       - name: Restore Qt SDK
         # Qt SDK 只为编译插件服务（PyInstaller 收集 Qt 运行时用的是 pyside6 wheel 里的那份），
         # 所以产物命中时连 SDK 都不该还原。装一套要下载 1 GB 以上。
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         uses: actions/cache@v4
         with:
           path: C:\Qt
           key: qt-sdk-windows-desktop-${{ env.QT_VERSION }}-aqt3.3.0
 
       - name: Fetch pinned third-party sources
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         run: powershell -NoProfile -ExecutionPolicy Bypass -File third_party/fetch_sources.ps1
         shell: pwsh
 
       - name: Install Qt SDK
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         run: |
           $qtDir = "C:\Qt\${{ env.QT_VERSION }}\msvc2019_64"
           # 先看缓存还原的 SDK：命中时只取路径，不重复下载。
@@ -108,7 +126,7 @@ jobs:
 
       - name: Resolve Visual Studio generator
         id: msvc
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -125,7 +143,7 @@ jobs:
           Write-Host "MSVC generator: $gen (VS $ver)"
 
       - name: Build FluentUI QML plugin
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_fluentui.ps1 -QtDir $env:QTDIR -Generator "${{ steps.msvc.outputs.generator }}"
         shell: pwsh
@@ -218,6 +236,9 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Install system dependencies
+        # 这份清单与 `ci.yml` 测试任务的系统依赖**同源**（那边多 xvfb/scrot/python3-tk/字体）。
+        # 改一边要顺手看另一边：漏掉 `libcups2-dev` 时 FluentUI 的 configure 会因为
+        # Qt6PrintSupport 找不到 Cups 而直接失败，报的却是「Qt6 未找到」，很绕。
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -242,23 +263,38 @@ jobs:
           # 取源脚本里有 pin 的 commit，构建脚本里有编译参数；两者任一变动都必须重编。
           # 这组 hash 输入与 `ci.yml` 的测试任务**逐字相同**：同一平台的产物只有一条缓存，
           # CI 先跑热了，发布链就立刻命中。
-          key: fluentui-linux-desktop-qt${{ env.QT_VERSION }}-${{ hashFiles('third_party/fetch_sources.ps1', 'scripts/fetch_sources_linux.sh', 'scripts/build_fluentui.ps1', 'scripts/build_fluentui_linux.sh') }}
+          # `-r2-` 是缓存世代：改了编译方式、或缓存里进过半成品，就把它加一（r2 -> r3）。
+          key: fluentui-linux-desktop-qt${{ env.QT_VERSION }}-r2-${{ hashFiles('third_party/fetch_sources.ps1', 'scripts/fetch_sources_linux.sh', 'scripts/build_fluentui.ps1', 'scripts/build_fluentui_linux.sh') }}
+
+      - name: Check restored FluentUI module
+        # 与 Windows 任务同一套判据：缓存里的半成品要当未命中处理，否则会跳过编译、
+        # 直到 PyInstaller 前才报「缺少 FluentUI 模块」。
+        id: fluentui-module
+        run: |
+          if [ -f third_party/_install/qml/FluentUI/qmldir ] &&
+             compgen -G "third_party/_install/qml/FluentUI/*fluentuiplugin*.so" > /dev/null; then
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "缓存里的 FluentUI 模块不完整，按未命中处理：重新编译" >&2
+            rm -rf third_party/_install
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # 产物缓存命中时，下面整段（取源 -> 装 Qt -> 编译）全部跳过。
       - name: Restore Qt SDK
         # Qt SDK 只为编译插件服务（PyInstaller 收集 Qt 运行时用的是 pyside6 wheel 里的那份）。
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         uses: actions/cache@v4
         with:
           path: ~/Qt
           key: qt-sdk-linux-desktop-${{ env.QT_VERSION }}-aqt3.3.0
 
       - name: Fetch pinned third-party sources
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         run: bash scripts/fetch_sources_linux.sh
 
       - name: Install Qt SDK
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         run: |
           QT_CANDIDATES="$HOME/Qt/${{ env.QT_VERSION }}/gcc_64 $HOME/Qt/${{ env.QT_VERSION }}/linux_gcc_64"
           # 先看缓存还原的 SDK：命中时只取路径，不重复下载。
@@ -283,7 +319,7 @@ jobs:
           exit 1
 
       - name: Build FluentUI QML plugin
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         run: bash scripts/build_fluentui_linux.sh --qt-dir "$QTDIR"
 
       - name: Build QML onedir

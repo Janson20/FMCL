@@ -213,6 +213,11 @@ Qt 版本、FluentUI 前置、NSIS 与系统依赖等问题见 [BUILD_FIXES.md](
   import 阶段就 ImportError，整批测试收集期即 error；
 - 编译好的 FluentUI QML 模块（见下一条）。
 
+系统库清单与 `release.yml` 的 Linux 构建任务同源（测试任务多 `xvfb` / `scrot` /
+`python3-tk` 与 CJK 字体）。`libcups2-dev` 是最容易漏的一个：Qt6PrintSupport 是上游
+`find_package` 的 REQUIRED 组件，缺 Cups 头文件时 CMake 报的是「Qt6 未找到」，
+看不出真正缺的是 CUPS。
+
 ### FluentUI 插件构建缓存
 
 `ci.yml` 的测试任务与 `release.yml` 的两个构建任务都要从 pin 的源码编译 FluentUI QML
@@ -220,9 +225,14 @@ Qt 版本、FluentUI 前置、NSIS 与系统依赖等问题见 [BUILD_FIXES.md](
 决定，命中时取源、装 Qt SDK、编译三步全部跳过（约 8 分钟）；未命中时再看 Qt SDK 缓存
 （`~/Qt` 或 `C:\Qt`），SDK 缓存也没命中时才真的下载。
 
-要让缓存作废（例如改了编译参数但不想动脚本），改 key 前缀即可：把
-`fluentui-linux-desktop-` 换成 `fluentui-linux-desktop-v2-`（`ci.yml` 一处、`release.yml`
-一处，两处都要改）；也可以在仓库的 Actions → Caches 页面直接删掉对应条目。
+key 里那段 `-r2-` 是**缓存世代**：改了编译方式、或者缓存里躺过一份半成品，就把它加一
+（`r2` → `r3`）—— `ci.yml` 的测试任务与 `release.yml` 的两个构建任务要一起改。
+
+半成品缓存是有先例的：`actions/cache` 的保存步骤不看上面步骤的成败，编译失败的那一次
+也会把 `third_party/_install` 存进去（只剩一个空的 `qml/FluentUI` 目录）。所以三个任务都在
+还原之后加了 `Check restored FluentUI module`：判不可用就删掉、按未命中重新编译 ——
+半成品最多浪费一次时间，不会把流水线钉死。也可以直接在仓库的 Actions → Caches 页面
+删掉对应条目。
 
 ### Node.js 弃用警告
 

@@ -63,6 +63,8 @@ jobs:
         # 三组缺一不可：
         #   1. PySide6 的 Qt 运行时要在无头机器上加载：GL / EGL / xkbcommon / xcb-* / fontconfig；
         #   2. 编译 FluentUI 插件要 cmake、ninja 与 Qt 开发头文件；
+        #      `libcups2-dev` 不能漏：Qt6PrintSupport 是上游 `find_package` 的 REQUIRED 组件，
+        #      它的配置脚本要 Cups 的头文件与库，缺了就直接判 Qt6 未找到、configure 失败。
         #   3. `xvfb` + `scrot` + `python3-tk` 供慢批里真拉起应用的用例与 pyautogui 的 import。
         # 字体必须装：界面文案是中文，缺 CJK 字形会让视觉回归的像素统计对不上基线。
         run: |
@@ -73,7 +75,7 @@ jobs:
             libgl1-mesa-dev libegl1 libxkbcommon-dev libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 \
             libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 \
-            libfontconfig1 libdbus-1-3 libportaudio2 \
+            libfontconfig1 libdbus-1-3 libportaudio2 libcups2-dev \
             fonts-dejavu-core fonts-noto-cjk
 
       - name: Install Python dependencies
@@ -94,23 +96,40 @@ jobs:
           #   构建脚本里有编译参数（换参数必须重编）。
           # 这组 hash 输入与 `release.yml` 的 Linux 任务**逐字相同**：同一平台的产物只有一条缓存，
           # CI 先跑热了，发布链就立刻命中。
-          key: fluentui-linux-desktop-qt${{ env.QT_VERSION }}-${{ hashFiles('third_party/fetch_sources.ps1', 'scripts/fetch_sources_linux.sh', 'scripts/build_fluentui.ps1', 'scripts/build_fluentui_linux.sh') }}
+          # `-r2-` 是缓存世代：改了编译方式、或缓存里进过半成品，就把它加一（r2 -> r3）。
+          key: fluentui-linux-desktop-qt${{ env.QT_VERSION }}-r2-${{ hashFiles('third_party/fetch_sources.ps1', 'scripts/fetch_sources_linux.sh', 'scripts/build_fluentui.ps1', 'scripts/build_fluentui_linux.sh') }}
+
+      - name: Check restored FluentUI module
+        # `actions/cache` 的保存步骤不看上面步骤的成败：编译失败的那一次也会把
+        # third_party/_install 存进去（只剩空的 qml/FluentUI 目录）。命中这种半成品
+        # 会跳过编译、直接跑测试，报错点在别处，很难查。这里先判可用性，
+        # 不可用就删掉当成未命中 —— 后面每一步都只认 usable。
+        id: fluentui-module
+        run: |
+          if [ -f third_party/_install/qml/FluentUI/qmldir ] &&
+             compgen -G "third_party/_install/qml/FluentUI/*fluentuiplugin*.so" > /dev/null; then
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "缓存里的 FluentUI 模块不完整（或缺 qmldir、或缺插件动态库），按未命中处理：重新编译" >&2
+            rm -rf third_party/_install
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Restore Qt SDK
         # Qt SDK 只有编译插件时才需要，所以只在产物缓存未命中时还原；
         # 装一套要下载 1 GB 以上，比插件本身贵得多。
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         uses: actions/cache@v4
         with:
           path: ~/Qt
           key: qt-sdk-linux-desktop-${{ env.QT_VERSION }}-aqt3.3.0
 
       - name: Fetch pinned third-party sources
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         run: bash scripts/fetch_sources_linux.sh
 
       - name: Install Qt SDK
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         run: |
           QT_CANDIDATES="$HOME/Qt/${{ env.QT_VERSION }}/gcc_64 $HOME/Qt/${{ env.QT_VERSION }}/linux_gcc_64"
           # 先看缓存还原的 SDK：命中时只取路径，不重复下载。
@@ -135,7 +154,7 @@ jobs:
           exit 1
 
       - name: Build FluentUI QML plugin
-        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        if: steps.fluentui-module.outputs.usable != 'true'
         run: bash scripts/build_fluentui_linux.sh --qt-dir "$QTDIR"
 
       - name: Verify FluentUI QML module
