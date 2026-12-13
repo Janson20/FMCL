@@ -1537,14 +1537,30 @@ def _d192_core_layer_login_accepts_cancel() -> Tuple[bool, str]:
 
     core = source("launcher/account.py")
     problems: List[str] = []
-    for signature in (
-        "def login(\n        self,\n        status_callback: Optional[Callable[[str], None]] = None,\n"
-        "        *,\n        cancel_event: Optional[threading.Event] = None,\n    ) -> Optional[Account]:",
-    ):
-        if signature not in core:
-            problems.append("浏览器登录的签名没带 cancel_event（关键字参数）")
-    if "def refresh_all_account_tokens(" not in core:
-        problems.append("核心层没有 `refresh_all_account_tokens`（账号页的「全部刷新」没有落点）")
+    #: 判据写成 **AST**，不写源码字符串。原先断言的是某一种换行形态的签名
+    #: （`def login(` 之后每个参数各占一行）—— black 按 120 列把参数并回一行之后，
+    #: 这条「已修」就变成了假红，而 `cancel_event` 一直好好的。
+    #: 要钉的是「关键字参数 + 默认 None」这个**行为**，不是它占几行。
+    entry_points = ("login", "login_device_code", "refresh_token", "refresh_all_account_tokens")
+    seen: List[str] = []
+    for func in [n for n in ast.walk(ast.parse(core)) if isinstance(n, ast.FunctionDef)]:
+        if func.name not in entry_points:
+            continue
+        seen.append(func.name)
+        kwonly = [a.arg for a in func.args.kwonlyargs]
+        if "cancel_event" not in kwonly:
+            problems.append(
+                f"{func.name}() 的 cancel_event 不是关键字参数 —— " "旧调用点（Tk 界面与 CLI）要求它可以整个省略"
+            )
+            continue
+        index = kwonly.index("cancel_event")
+        default = func.args.kw_defaults[index] if index < len(func.args.kw_defaults) else None
+        if not (isinstance(default, ast.Constant) and default.value is None):
+            problems.append(
+                f"{func.name}() 的 cancel_event 默认值不是 None —— 默认值一变，" "「不传事件时的等待语义」就跟着变了"
+            )
+    for missing_name in [n for n in entry_points if n not in seen]:
+        problems.append(f"核心层找不到入口 {missing_name}()")
     for klass in (MicrosoftLoginManager, YggdrasilLoginManager):
         if not hasattr(klass, "login"):
             problems.append(f"{klass.__name__} 没有 login")
@@ -2142,7 +2158,11 @@ LEDGER: Dict[str, Entry] = {
         state="挂账",
         summary="「启动前自动备份」与启动**并发**（备份可能还没写完，游戏已经起来了）",
         where="services/game_service.py",
-        markers=('self._auto_backup("launch")', "self.tasks.submit(self.auto_backup_sync"),
+        #: 判据刻意不写成 `self.tasks.submit(self.auto_backup_sync` 这种「一整行」的形态：
+        #: 那个调用后来被黑色（black，120 列）折成了多行，第一个实参单独占一行，marker 就假红了 ——
+        #: 而缺陷本身（备份与启动**并发**、不等它）一直在。钉两件事就够了：启动那一处仍然调
+        #: `_auto_backup`，且备份仍然是**提交给任务队列**而不是 await 它。
+        markers=('self._auto_backup("launch")', "self.auto_backup_sync"),
         reason="**保持旧行为**是刻意的：旧实现（`ui/app_handlers.py:944` + "
         "`ui/app_backup.py:646`）就是「再开一个线程去备份、不等它」，改成串行会让"
         "大存档的启动明显变慢。两种取舍都说得通，属**待裁决**（用户要选「启动快但备份可能不完整」"

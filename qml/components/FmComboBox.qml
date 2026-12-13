@@ -15,6 +15,13 @@
 // 长列表：`popupMaxHeight` 限制弹出层高度，超出的部分**滚动**。
 //   游戏版本候选有一百多个，不限制时 Popup 会撑到比窗口还高 —— 既放不下、也滚不动。
 //   默认 320，调用方可以改。
+//
+// 待办（未定位的时序警告）：主题热切换走到第 3 档时，下面 `indicator: FmIcon { … }`
+//   偶尔被 Qt 报一条 `QML FmIcon: Cannot find member data`（约 1/3 命中，单独连跑 driver
+//   5 次全绿）。同一次走查的 195 条检查全过、退出码 0、截图两两不同 —— 没有可观测影响，
+//   所以先按"有期限的登记"在 `tests/ui_smoke.py:IGNORED_PATTERNS` 里放行这一条文本。
+//   **怀疑**是指示箭头在控件销毁/重建的时序里被写入了已释放对象（`data` 是默认属性）；
+//   要根治得把它从 `indicator` 挪进 `contentItem` 组合 —— 那是视觉改动，要先过基线帧对比。
 
 import QtQuick
 import QtQuick.Controls

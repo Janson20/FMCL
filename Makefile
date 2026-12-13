@@ -1,4 +1,4 @@
-.PHONY: help install install-dev build build-qml build-installer build-qml-installer build-dmg build-deb build-appimage release clean test lint fix
+.PHONY: help install install-dev build build-qml build-installer build-qml-installer build-dmg build-deb build-appimage release clean test test-slow lint fix
 
 VERSION ?= $(shell python -c "import re; print(re.search(r'version\s*=\s*[\"\']([^\"\']+)[\"\']', open('pyproject.toml').read()).group(1))" 2>/dev/null || echo "2.12.6")
 
@@ -68,11 +68,14 @@ clean: ## 清理构建文件
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 	find . -type d -name "*.egg-info" -exec rm -rf {} +
 
-test: ## 运行测试
+test: ## 运行测试（默认批，并行）
 	python -m pytest tests/ -v
 
+test-slow: ## 运行慢测（真 Qt 全应用走查 / 视觉回归，串行）
+	python -m pytest tests/ -v -m "slow" -n0
+
 lint: ## 代码检查
-	python -m flake8 . --exclude=.git,__pycache__,build,dist,.venv,venv,env,node_modules
+	python -m flake8 .
 	python -m mypy --ignore-missing-imports \
 		main.py cli_agent.py agent_cli.py config.py downloader.py mirror.py \
 		modrinth.py curseforge.py updater.py secure_storage.py \

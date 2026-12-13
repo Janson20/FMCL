@@ -221,10 +221,27 @@ def test_every_component_documents_when_to_use_and_when_not_to():
     assert missing == [], "组件头注释不完整:\n" + "\n".join(f"  - {m}" for m in missing)
 
 
-def test_every_component_header_names_the_task():
-    """每个件都要能追溯到任务号（2.16 组件库 / 2.10 图标）。"""
+def test_every_component_header_names_its_own_file():
+    """每个件的头注释都要能追溯到**它自己**：首行是 `// <文件名>.qml —— <一句话>`。
+
+    这条原先断言的是"头部写着任务号 2.16"。实测 28 个件里 26 个从来没写过任务号
+    （只有 2.16 之后才补进来的 FmTabBar / FmDropZone 顺手提了一句自己为什么不在当初的清单里），
+    于是断言从落地那天起就是半红的；按它去改等于往每个文件塞一个**必然过期**的编号 ——
+    任务号只对当时的重构批次有意义，后来读代码的人拿它查不到任何东西。
+
+    追溯对象换成文件自己：首行要写出文件名与一句职责。它对每个件都成立、改代码时不会过期，
+    而且仍然是读这个件的第一入口。"这个件在不在白名单里"由 R5 与上面的登记守卫负责，
+    这里只管头注释自身。
+    """
+    missing = []
     for name in COMPONENTS:
-        assert "2.16" in read(COMPONENTS_DIR / f"{name}.qml"), f"{name}.qml 的头部没写归属任务"
+        lines = read(COMPONENTS_DIR / f"{name}.qml").splitlines()
+        first = lines[0].strip() if lines else ""
+        if not first.startswith(f"// {name}.qml"):
+            missing.append(f"{name}.qml 的首行不是「// {name}.qml —— …」：{first[:50]!r}")
+        elif "——" not in first:
+            missing.append(f"{name}.qml 的首行缺少「——」后的职责说明：{first[:50]!r}")
+    assert missing == [], "组件头注释不合规:\n" + "\n".join(f"  - {m}" for m in missing)
 
 
 def test_components_do_not_import_services_or_bridges():

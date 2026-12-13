@@ -67,6 +67,9 @@ default-groups = ["dev", "ui"]
 line-length = 120
 target-version = ["py310", "py311"]
 skip-magic-trailing-comma = true
+# `poc/` 是测试夹具（`qml_rules_fixtures/bad/**` 故意写坏），`tmp/`、`plugins/`、`api/` 是本地/第三方内容：
+# 都不该被全仓格式化动到，否则夹具的"违规形状"会被排齐、闸门负例就失去意义。
+extend-exclude = """(poc|tmp|plugins|api|third_party)/"""
 
 [tool.isort]
 profile = "black"
@@ -74,14 +77,14 @@ line_length = 120
 multi_line_output = 3
 include_trailing_comma = true
 skip_gitignore = true
-extend_skip_glob = ["tmp/*", "plugins/*", "api/*"]
+extend_skip_glob = ["tmp/*", "plugins/*", "api/*", "poc/*", "third_party/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = "-v --tb=short -n 8 --dist loadfile"
+addopts = '-v --tb=short -n 8 --dist loadfile -m "not slow"'
 pythonpath = ["."]
 #: 并行加速（pytest-xdist）：全量从 ~370s 降到 ~142s。
 #: **为什么是 8 而不是 `auto`**：worker 数接近核数时，几个时序断言会因资源竞争偶发失败
@@ -90,6 +93,14 @@ pythonpath = ["."]
 #: **为什么是 `--dist loadfile`**：本仓库有大量"模块级 fixture 装配真引擎 / 真应用"的测试
 #: （`test_main_qml_entry`、各 QML 探针、视觉回归），按**文件**分给同一个 worker 才不会
 #: 互相踩（默认的 `load` 会把同一文件的用例拆到不同进程，模块级 fixture 就废了）。
+#: **为什么默认排除 `slow`**：标了 `slow` 的两个文件（`test_ui_smoke` 与
+#: `test_visual_regression`）各自拉起真 Qt 应用、逐页抓帧，同时还有 8 个 worker
+#: 在跑别的真引擎测试 —— 16 核 / 16G 的机器上实测会被内存压力压崩
+#: （`-n8` 时 `test_ui_smoke` 报 10 个 error、`test_account_page_qml` 连带 2 条失败；
+#: 同样的代码串行跑是 14 passed，两轮稳定）。所以拆成两批：
+#:   默认批 `pytest -q`（并行，快）；慢批 `pytest -q -m slow -n0`（串行）。
+#: 两批都必须全绿才算过（CI 里也是两步）。
+#:
 #: 并行还会暴露两类"测试污染"，已用隔离 fixture 处理：
 #:   * 单实例守卫 → `tests/single_instance_isolation.py`（否则后到的 worker 抛 AlreadyRunning）；
 #:   * 真配置写盘 → `tests/config_isolation.py` + `tests/conftest.py`（否则跑一轮测试就把

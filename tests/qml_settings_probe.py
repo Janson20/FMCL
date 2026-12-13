@@ -57,6 +57,7 @@ from services.about_service import AboutService  # noqa: E402
 from services.log_service import LogService  # noqa: E402
 from services.settings_service import SettingsService  # noqa: E402
 from services.theme_service import init_theme_engine  # noqa: E402
+from services.trash_service import TrashService  # noqa: E402
 
 MARKER = "PROBE_JSON:"
 APP = QGuiApplication.instance() or QGuiApplication([])
@@ -289,6 +290,12 @@ CONTEXT.register_instance("settings", SETTINGS_SERVICE, replace=True)
 CONTEXT.register_instance("log", LOG_SERVICE, replace=True)
 CONTEXT.register_instance("about", ABOUT_SERVICE, replace=True)
 CONTEXT.register_instance("jingdu_account", FakeJingdu(), replace=True)
+
+#: 回收站根目录钉到临时目录。`trash/` 是**运行时数据**（便携模式跟随程序目录），
+#: 开发机上删过东西就有条目 —— 那会让下面「空回收站显示空态」这条判据跟着本机残留变红
+#: （实测：手动删掉一个版本之后本探针就红了）。隔离之后它只取决于探针自己。
+TRASH_ROOT = Path(tempfile.mkdtemp(prefix="fmcl-probe-trash-")) / "trash"
+CONTEXT.register_instance("trash", TrashService(CONTEXT, root=TRASH_ROOT), replace=True)
 
 ENGINE = main_qml.build_engine()
 install_icon_provider(ENGINE)
@@ -956,7 +963,7 @@ shot("settings_plugin")
 # ══ 10.5 分区：存储（批次 2 的回收站）══
 #
 # 回收站是"删除可逆"的唯一入口：分区要能显示概览，弹窗要能打开、能关。
-# 这里用的是真实 Trash 服务（上下文里已注册），回收站目录为空 → 空态。
+# 这里用的是真实 Trash 服务，但根目录已在装配时钉到空临时目录（见 TRASH_ROOT）→ 空态。
 
 goto("settings/storage")
 check("存储分区不再是占位", item("settingsPlaceholder") is None, "settingsPlaceholder 还在 —— 分区可能没接上")
@@ -970,11 +977,7 @@ if _open_trash is not None:
     QTest.qWait(150)
     check("回收站弹窗已打开", visible("settingsStorageTrashDialog"), "settingsStorageTrashDialog 不可见")
     check("回收站列表在树里", item("trashList") is not None, "trashList")
-    check(
-        "空回收站显示空态",
-        item("trashEmptyState") is not None and visible("trashEmptyState"),
-        "trashEmptyState",
-    )
+    check("空回收站显示空态", item("trashEmptyState") is not None and visible("trashEmptyState"), "trashEmptyState")
     _trash_close = item("trashCloseButton")
     check("回收站有关闭按钮", _trash_close is not None, "trashCloseButton")
     if _trash_close is not None:
