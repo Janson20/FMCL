@@ -1,6 +1,10 @@
 [flake8]
 max-line-length = 120
-exclude = .git,__pycache__,build,dist,.venv,venv,env,node_modules,tmp,plugins
+# `poc/` 是测试夹具：`poc/qml_rules_fixtures/bad/**` 里的 Python 文件**故意**写坏
+# （藏 emoji、在 worker 里碰引擎），它们的存在正是闸门负例；排除掉才不把夹具当成代码债。
+# `third_party/` 是上游 FluentUI 的 Python 胶水（自编译插件的源码），不归本仓库的代码风格管；
+# 它自己的 F824/W291 改了就与上游分叉，也没法向上游报。
+exclude = .git,__pycache__,build,dist,.venv,venv,env,node_modules,tmp,plugins,poc,third_party
 extend-ignore =
     # E203: whitespace before ':' (冲突于 black 格式)
     E203,

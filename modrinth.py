@@ -951,7 +951,6 @@ def get_all_game_versions() -> List[str]:
         for minor in minors:
             versions.add(f"1.{major}" if minor == 0 else f"1.{major}.{minor}")
 
-    global _new_versions_cache
     if _new_versions_cache:
         for yy, days in _new_versions_cache.items():
             for d, hours in days.items():
