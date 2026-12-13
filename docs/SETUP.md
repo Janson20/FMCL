@@ -156,6 +156,11 @@ GitHub Actions 在 tag 推送时构建 Windows x64 安装包与 Linux x86_64 tar
 手动触发 `workflow_dispatch` 只构建并上传 Actions artifacts，不创建 Release，可用于验证安装包与 Linux 构建。
 macOS 二进制暂不随发布提供。
 
+Release 正文由 `release.yml` 的 `Generate changelog` 生成：取上一个 tag 到当前 tag 之间的提交
+（不含合并提交与发布提交自身），按约定式前缀分成「新功能 / 问题修复 / 改进与文档 / 其他变更」，
+再附产物下载表与 `compare` 链接。所以提交标题要按 `AGENTS.md` 第 11 节写 —— 前缀写错就会
+整条掉进「其他变更」，而正文是给用户看的。
+
 ---
 
 ## 8. 常见构建问题

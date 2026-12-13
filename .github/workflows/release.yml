@@ -323,6 +323,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
+          # 发布说明由 tag 之间的提交生成，必须有完整历史与全部标签；
+          # 默认的 fetch-depth: 1 会让 `git describe` 找不到上一个 tag。
           fetch-depth: 0
 
       - name: Download all artifacts
@@ -339,11 +341,78 @@ jobs:
           sha256sum * > SHA256SUMS
           ls -lh
 
+      - name: Generate changelog
+        # 发布说明按 tag 之间的提交生成（按约定式提交前缀分组），**不用** GitHub 的
+        # `generate_release_notes`：它只归纳已合并的 PR，而本仓库是直接推提交，
+        # v3.0.0 起换成它之后正文基本是空的。v2.x 的做法在这里恢复，下载表按
+        # 当前产物清单重写（x86 与 without-dotnetsdk 早已不在，Linux tarball 是 3.x 才有的）。
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          VERSION="${TAG#v}"
+          # 上一个标签：HEAD 就是打了标签的那个提交，所以从 HEAD^ 往前找最近的一个 tag。
+          PREV_TAG="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
+
+          if [ -z "${PREV_TAG}" ]; then
+            COMMITS="$(git log --no-merges --pretty=format:'- %s' --reverse)"
+          else
+            COMMITS="$(git log --no-merges --pretty=format:'- %s' --reverse "${PREV_TAG}..HEAD")"
+          fi
+
+          # 发布提交自己（chore: release vX.Y.Z）不是对用户的变更，从正文里剔掉。
+          COMMITS="$(printf '%s\n' "${COMMITS}" |
+            grep -Ev '^- (chore|build)(\(release\))?: release v?[0-9]+\.[0-9]+\.[0-9]+$' || true)"
+
+          # 约定式提交前缀 -> 分组标题；scope 提到行首方括号：feat(ui): x -> [ui] x
+          NORMALIZE='s/^- [a-z]+\(([^)]*)\)!?: /- [\1] /; s/^- [a-z]+!?: /- /'
+
+          # section <分组标题> <grep 选项> <模式>
+          section() {
+            local title="$1" flags="$2" pattern="$3" lines
+            lines="$(printf '%s\n' "${COMMITS}" | grep ${flags} "${pattern}" || true)"
+            [ -n "${lines}" ] || return 0
+            printf '### %s\n\n' "${title}" >> CHANGELOG.md
+            printf '%s\n' "${lines}" | sed -E "${NORMALIZE}" >> CHANGELOG.md
+            printf '\n' >> CHANGELOG.md
+          }
+
+          printf '## 更新内容\n\n' > CHANGELOG.md
+          section "新功能" -E '^- feat(\([^)]*\))?!?: '
+          section "问题修复" -E '^- fix(\([^)]*\))?!?: '
+          section "改进与文档" -E '^- (refactor|perf|style|docs)(\([^)]*\))?!?: '
+          section "其他变更" -Eiv '^- (feat|fix|refactor|perf|style|docs)(\([^)]*\))?!?: '
+
+          if [ -z "${COMMITS}" ]; then
+            printf '本次发布没有新的提交记录。\n\n' >> CHANGELOG.md
+          fi
+
+          printf '### 下载\n\n' >> CHANGELOG.md
+          printf '| 平台 | 文件 |\n| --- | --- |\n' >> CHANGELOG.md
+          printf '| Windows (x64) | [FMCL-Setup-%s.exe](https://github.com/%s/releases/download/%s/FMCL-Setup-%s.exe) |\n' \
+            "${VERSION}" "${REPO}" "${TAG}" "${VERSION}" >> CHANGELOG.md
+          printf '| Windows (x64, 不含 .NET SDK) | [FMCL-Setup-%s-without-dotnetsdk.exe](https://github.com/%s/releases/download/%s/FMCL-Setup-%s-without-dotnetsdk.exe) |\n' \
+            "${VERSION}" "${REPO}" "${TAG}" "${VERSION}" >> CHANGELOG.md
+          printf '| Linux (x86_64) | [FMCL-%s-linux-x86_64.tar.gz](https://github.com/%s/releases/download/%s/FMCL-%s-linux-x86_64.tar.gz) |\n' \
+            "${VERSION}" "${REPO}" "${TAG}" "${VERSION}" >> CHANGELOG.md
+          printf '\n校验和见 [SHA256SUMS](https://github.com/%s/releases/download/%s/SHA256SUMS)；Linux 也可用 `scripts/install.sh` 安装。\n\n' \
+            "${REPO}" "${TAG}" >> CHANGELOG.md
+
+          if [ -n "${PREV_TAG}" ]; then
+            printf '**完整变更**：https://github.com/%s/compare/%s...%s\n' "${REPO}" "${PREV_TAG}" "${TAG}" >> CHANGELOG.md
+          fi
+
+          cat CHANGELOG.md
+
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           files: release_files/*
-          generate_release_notes: true
+          # 正文来自上面的提交摘要；与 GitHub 自动归纳同时开会把两者拼在一起。
+          body_path: CHANGELOG.md
+          generate_release_notes: false
           draft: false
           prerelease: false
         env:
