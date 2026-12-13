@@ -36,7 +36,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
-from services import crash_actions
+from logzero import logger
+
+from services import crash_actions, crash_mods
 from services.base import Service
 from services.errors import InvalidArgument, NetworkError, NotFound
 
@@ -48,6 +50,37 @@ AI_ENDPOINT = "https://jingdu.org/api/deepseek/v1/chat/completions"
 
 #: 可注入的传输实现：``(url, data, headers, timeout) -> 解析后的 JSON dict``
 Transport = Callable[[str, bytes, Dict[str, str], int], Any]
+
+
+#: 单个崩溃文件最多读这么多字符（崩溃报告可能因模组列表变得很大）。
+CRASH_TEXT_LIMIT = 200_000
+
+
+def read_crash_texts(crash_files: Dict[str, Any], *, limit: int = CRASH_TEXT_LIMIT) -> Dict[str, str]:
+    """按 utf-8 → gbk → latin-1 读取崩溃材料，返回 `{key: 文本}`。
+
+    与旧实现同样的编码回退顺序；区别是**单个文件按 limit 截断**，
+    避免超大崩溃报告把内存与后续正则拖慢。
+    """
+    texts: Dict[str, str] = {}
+    for key in ("crash_report", "game_log", "debug_log", "jvm_crash_log"):
+        path = str((crash_files or {}).get(key) or "")
+        if not path or not os.path.exists(path):
+            continue
+        content = ""
+        for encoding in ("utf-8", "gbk", "latin-1"):
+            try:
+                content = Path(path).read_text(encoding=encoding)
+                break
+            except (UnicodeDecodeError, UnicodeError):
+                continue
+            except Exception as e:  # noqa: BLE001 - 读不了就当没有这个文件
+                logger.debug("读取崩溃文件失败（%s）: %s", path, e)
+                content = ""
+                break
+        if content:
+            texts[key] = content[:limit]
+    return texts
 
 
 #: 崩溃类型检测表。原为 ``CrashHandlerMixin.CRASH_TYPES``，**同一个 list 对象**：
@@ -186,26 +219,15 @@ def read_file_tail(filepath: str, lines: int = 200) -> str:
     return ""
 
 
-def diagnose_crash(crash_files: dict) -> list:
-    """根据崩溃日志内容分析崩溃类型，返回匹配到的崩溃类型列表"""
-    # 收集所有可用的日志文本
-    text_parts = []
+def diagnose_crash(crash_files: dict, *, texts: Optional[Dict[str, str]] = None) -> list:
+    """根据崩溃日志内容分析崩溃类型，返回匹配到的崩溃类型列表。
 
-    for key in ("crash_report", "game_log", "debug_log", "jvm_crash_log"):
-        path = crash_files.get(key)
-        if path and os.path.exists(path):
-            try:
-                for enc in ("utf-8", "gbk", "latin-1"):
-                    try:
-                        # 严格解码：失败才换下一级（原 errors="ignore" 让回退不可达）
-                        text_parts.append(Path(path).read_text(enc))
-                        break
-                    except (UnicodeDecodeError, UnicodeError):
-                        continue
-            except Exception:
-                pass
-
-    combined_text = "\n".join(text_parts)
+    Args:
+        crash_files: 崩溃文件表（`crash_report` / `game_log` / `debug_log` /
+            `jvm_crash_log` 的路径）。
+        texts: 已经读好的文本。给了就不重复读盘（`describe_crash` 会复用同一份）。
+    """
+    combined_text = "\n".join((texts if texts is not None else read_crash_texts(crash_files)).values())
     if not combined_text.strip():
         return []
 
@@ -230,7 +252,13 @@ def diagnose_crash(crash_files: dict) -> list:
     return matched[:3]  # 最多返回前 3 个最可能的崩溃类型
 
 
-def describe_crash(crash_files: Dict[str, Any], exit_code: int = -1, *, instance_id: str = "") -> Dict[str, Any]:
+def describe_crash(
+    crash_files: Dict[str, Any],
+    exit_code: int = -1,
+    *,
+    instance_id: str = "",
+    mods_dir: Optional[Any] = None,
+) -> Dict[str, Any]:
     """把“崩溃文件 + 诊断结果”整理成界面能直接渲染的一份快照。
 
     QML 只读这份普通字典，不需要知道 CRASH_TYPES 的 icon/score 细节；
@@ -240,6 +268,7 @@ def describe_crash(crash_files: Dict[str, Any], exit_code: int = -1, *, instance
     因为文案归界面层；这里是纯数据。
     """
     files = dict(crash_files or {})
+    texts = read_crash_texts(files)
     diagnoses = [
         {
             "name": str(item.get("name", "")),
@@ -248,13 +277,16 @@ def describe_crash(crash_files: Dict[str, Any], exit_code: int = -1, *, instance
             "actions": list(item.get("actions") or []),
             "score": float(item.get("score", 0.0) or 0.0),
         }
-        for item in diagnose_crash(files)
+        for item in diagnose_crash(files, texts=texts)
     ]
     report = str(files.get("crash_report") or "")
+    #: "哪个模组 / 缺了什么"的结论；没有模组加载器时会是空表（不报错）。
+    mod_analysis = crash_mods.analyze(texts, mods_dir)
     return {
         "exitCode": int(exit_code),
         "instanceId": str(instance_id or ""),
         "actions": crash_actions.plan(diagnoses),
+        "modAnalysis": mod_analysis,
         "hasCrashReport": bool(report),
         "hasCrashReportList": bool(files.get("crash_report_list")),
         "hasGameLog": bool(files.get("game_log")),
@@ -1029,10 +1061,14 @@ class CrashService(Service):
 
     @staticmethod
     def describe_crash(
-        crash_files: Dict[str, Any], exit_code: int = -1, *, instance_id: str = ""
+        crash_files: Dict[str, Any],
+        exit_code: int = -1,
+        *,
+        instance_id: str = "",
+        mods_dir: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """转发 :func:`describe_crash`。"""
-        return describe_crash(crash_files, exit_code, instance_id=instance_id)
+        return describe_crash(crash_files, exit_code, instance_id=instance_id, mods_dir=mods_dir)
 
     # ─── 崩溃现场导出 / 日志分享 ─────────────────────────────
 

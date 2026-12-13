@@ -798,9 +798,14 @@ class HomeBridge(QObject):
         动作 id 在这里补上 `labelKey`：文案归界面层，服务层只给 id。
         """
         info: Dict[str, Any] = {}
+        mods_dir = self._instance_mods_dir(instance_id) if instance_id else ""
         if self._crash is not None:
             try:
-                info = dict(self._crash.describe_crash(crash_files, exit_code, instance_id=instance_id))
+                info = dict(
+                    self._crash.describe_crash(
+                        crash_files, exit_code, instance_id=instance_id, mods_dir=mods_dir
+                    )
+                )
             except Exception as e:  # noqa: BLE001 - 诊断失败只降级，不能吞掉崩溃提示
                 logger.warning("整理崩溃信息失败: %s", e)
                 info = {}
@@ -815,6 +820,7 @@ class HomeBridge(QObject):
                 "hasJvmCrashLog": bool(crash_files.get("jvm_crash_log")),
                 "diagnoses": [],
                 "actions": [],
+                "modAnalysis": {},
             }
         info["actions"] = crash_actions.describe(info.get("actions") or [])
         info.setdefault("instanceId", str(instance_id or ""))

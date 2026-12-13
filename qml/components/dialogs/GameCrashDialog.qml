@@ -58,6 +58,17 @@ Item {
     readonly property var diagnoses: (crashInfo && crashInfo.diagnoses) ? crashInfo.diagnoses : []
     //: 由桥补好 labelKey 的动作列表：`[{id, labelKey}]`。
     readonly property var actions: (crashInfo && crashInfo.actions) ? crashInfo.actions : []
+
+    //: 「哪个模组 / 缺了什么」的结论（services/crash_mods.py）。
+    readonly property var modInfo: (crashInfo && crashInfo.modAnalysis) ? crashInfo.modAnalysis : ({})
+    readonly property var crashMods: modInfo.mods ? modInfo.mods : []
+    readonly property var crashMissing: modInfo.missingDependencies ? modInfo.missingDependencies : []
+    readonly property var crashIncompatible: modInfo.incompatible ? modInfo.incompatible : []
+    readonly property var crashDuplicates: modInfo.duplicates ? modInfo.duplicates : []
+    readonly property var crashKeywords: modInfo.keywords ? modInfo.keywords : []
+    readonly property bool hasModAnalysis: (crashMods.length + crashMissing.length
+                                            + crashIncompatible.length + crashDuplicates.length
+                                            + crashKeywords.length) > 0
     readonly property bool hasResult: resultText.length > 0
     readonly property bool canAnalyze: !!(crashInfo && crashInfo.canAnalyze)
     readonly property bool hasCrashReport: !!(crashInfo && crashInfo.hasCrashReport)
@@ -76,6 +87,37 @@ Item {
     }
 
     MouseArea { anchors.fill: parent }
+
+    //: 结论类型 → 一句说明（每个键都写字面量：静态扫描与语言切换都能覆盖）。
+    function modReasonText(reason) {
+        var value = String(reason || "")
+        if (value === "confirmed")
+            return Tr?.map["crash_mod_reason_confirmed"] ?? "crash_mod_reason_confirmed"
+        if (value === "mixin")
+            return Tr?.map["crash_mod_reason_mixin"] ?? "crash_mod_reason_mixin"
+        if (value === "suspected")
+            return Tr?.map["crash_mod_reason_suspected"] ?? "crash_mod_reason_suspected"
+        if (value === "stack")
+            return Tr?.map["crash_mod_reason_stack"] ?? "crash_mod_reason_stack"
+        if (value === "dependency")
+            return Tr?.map["crash_mod_reason_dependency"] ?? "crash_mod_reason_dependency"
+        return value
+    }
+
+    //: 「名称 (版本/文件) · 结论类型」
+    function modRowText(row) {
+        if (!row)
+            return ""
+        var label = String(row.label || "")
+        var version = String(row.version || "")
+        var file = String(row.fileName || "")
+        var suffix = ""
+        if (version.length > 0)
+            suffix = " (" + version + ")"
+        else if (file.length > 0)
+            suffix = " (" + file + ")"
+        return label + suffix + " · " + modReasonText(row.reason)
+    }
 
     FmCard {
         objectName: "gameCrashCard"
@@ -233,6 +275,134 @@ Item {
                                 font.pixelSize: Theme?.fontSizeSmall ?? 11
                                 wrapMode: Text.WordWrap
                             }
+                        }
+                    }
+                }
+
+                // ── 哪个模组 / 缺了什么（services/crash_mods.py 的结论）──
+                Column {
+                    objectName: "gameCrashModAnalysis"
+                    width: parent.width
+                    visible: root.hasModAnalysis
+                    spacing: Theme?.spacingXs ?? 2
+
+                    Text {
+                        objectName: "gameCrashModsTitle"
+                        width: parent.width
+                        visible: root.crashMods.length > 0
+                        text: Tr?.map["crash_mods_title"] ?? "crash_mods_title"
+                        color: Theme?.textPrimary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 11
+                        font.bold: true
+                    }
+
+                    Repeater {
+                        objectName: "gameCrashMods"
+                        model: root.crashMods
+
+                        delegate: Text {
+                            objectName: "gameCrashModRow"
+                            width: parent.width
+                            text: root.modRowText(modelData)
+                            color: Theme?.error ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    Text {
+                        objectName: "gameCrashMissingTitle"
+                        width: parent.width
+                        visible: root.crashMissing.length > 0
+                        text: Tr?.map["crash_missing_deps_title"] ?? "crash_missing_deps_title"
+                        color: Theme?.textPrimary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 11
+                        font.bold: true
+                    }
+
+                    Repeater {
+                        objectName: "gameCrashMissingRows"
+                        model: root.crashMissing
+
+                        delegate: Text {
+                            objectName: "gameCrashMissingRow"
+                            width: parent.width
+                            text: String(modelData)
+                            color: Theme?.warning ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    Text {
+                        objectName: "gameCrashIncompatibleTitle"
+                        width: parent.width
+                        visible: root.crashIncompatible.length > 0
+                        text: Tr?.map["crash_incompatible_title"] ?? "crash_incompatible_title"
+                        color: Theme?.textPrimary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 11
+                        font.bold: true
+                    }
+
+                    Repeater {
+                        objectName: "gameCrashIncompatibleRows"
+                        model: root.crashIncompatible
+
+                        delegate: Text {
+                            objectName: "gameCrashIncompatibleRow"
+                            width: parent.width
+                            text: String(modelData)
+                            color: Theme?.warning ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    Text {
+                        objectName: "gameCrashDuplicateTitle"
+                        width: parent.width
+                        visible: root.crashDuplicates.length > 0
+                        text: Tr?.map["crash_duplicates_title"] ?? "crash_duplicates_title"
+                        color: Theme?.textPrimary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 11
+                        font.bold: true
+                    }
+
+                    Repeater {
+                        objectName: "gameCrashDuplicateRows"
+                        model: root.crashDuplicates
+
+                        delegate: Text {
+                            objectName: "gameCrashDuplicateRow"
+                            width: parent.width
+                            text: String(modelData)
+                            color: Theme?.warning ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    Text {
+                        objectName: "gameCrashKeywordTitle"
+                        width: parent.width
+                        visible: root.crashKeywords.length > 0
+                        text: Tr?.map["crash_keywords_title"] ?? "crash_keywords_title"
+                        color: Theme?.textPrimary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 11
+                        font.bold: true
+                    }
+
+                    Repeater {
+                        objectName: "gameCrashKeywordRows"
+                        model: root.crashKeywords
+
+                        delegate: Text {
+                            objectName: "gameCrashKeywordRow"
+                            width: parent.width
+                            text: String(modelData)
+                            color: Theme?.textSecondary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }
