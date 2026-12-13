@@ -198,6 +198,32 @@ Qt 版本、FluentUI 前置、NSIS 与系统依赖等问题见 [BUILD_FIXES.md](
 
 ## 8. GitHub Actions
 
+### 测试任务报 `unrecognized arguments: -n --dist loadfile`
+
+`pyproject.toml` 的 `addopts` 里写死了 `-n 8 --dist loadfile`，这两个参数由
+`pytest-xdist` 提供。CI 装的是 `requirements-dev.txt`，而 `pytest-xdist` 只声明在
+`pyproject.toml` 的 dev 组里（那份清单服务 `uv sync`）—— 少了它 pytest 连收集都不会
+开始，直接以 exit 4 退出。错误里同时打印 `inifile` 与 `rootdir`，看着像配置写错，
+其实只是少装一个包。
+
+**两份清单必须同步**：改测试依赖时 `pyproject.toml` 的 dev 组与 `requirements-dev.txt`
+要一起改。测试任务另外还需要两样不在 `requirements-*.txt` 里的东西：
+
+- `pyside6`（版本钉在 `pyproject.toml` 的 ui 组）：缺它时 `tests/` 里有 39 个文件在
+  import 阶段就 ImportError，整批测试收集期即 error；
+- 编译好的 FluentUI QML 模块（见下一条）。
+
+### FluentUI 插件构建缓存
+
+`ci.yml` 的测试任务与 `release.yml` 的两个构建任务都要从 pin 的源码编译 FluentUI QML
+插件。产物缓存到 `third_party/_install`，key 由「pin 的 commit + 取源/构建脚本的哈希」
+决定，命中时取源、装 Qt SDK、编译三步全部跳过（约 8 分钟）；未命中时再看 Qt SDK 缓存
+（`~/Qt` 或 `C:\Qt`），SDK 缓存也没命中时才真的下载。
+
+要让缓存作废（例如改了编译参数但不想动脚本），改 key 前缀即可：把
+`fluentui-linux-desktop-` 换成 `fluentui-linux-desktop-v2-`（`ci.yml` 一处、`release.yml`
+一处，两处都要改）；也可以在仓库的 Actions → Caches 页面直接删掉对应条目。
+
 ### Node.js 弃用警告
 
 各 Action 已升级到 v4/v5（`actions/checkout@v4`、`actions/setup-python@v5`、`actions/upload-artifact@v4`），

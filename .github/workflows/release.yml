@@ -23,6 +23,9 @@ jobs:
   build-windows:
     name: Build Windows x64
     runs-on: windows-latest
+    env:
+      # 全仓唯一的 Qt 基准版本（与 pyproject 的 ui 组、ci.yml 一致）。
+      QT_VERSION: "6.7.3"
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -63,19 +66,49 @@ jobs:
           echo "BUILD_MICROSOFT_CLIENT_ID = '''${{ secrets.MICROSOFT_CLIENT_ID }}'''" >> _build_secrets.py
         shell: bash
 
+      - name: Restore compiled FluentUI module
+        id: fluentui-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/_install
+          # key 的三段含义：产物种类 / 编译环境 / 决定产物字节的全部输入。
+          # 取源脚本里有 pin 的 commit，构建脚本里有编译参数；两者任一变动都必须重编。
+          # Windows 的产物与 Linux 的那份互不通用（key 前缀不同），但同一平台的两个工作流
+          # 共用一条缓存：CI 先跑热了，这里就直接命中。
+          key: fluentui-windows-desktop-qt${{ env.QT_VERSION }}-${{ hashFiles('third_party/fetch_sources.ps1', 'scripts/fetch_sources_linux.sh', 'scripts/build_fluentui.ps1', 'scripts/build_fluentui_linux.sh') }}
+
+      # 产物缓存命中时，下面整段（取源 -> 装 Qt -> 找 MSVC -> 编译）全部跳过：
+      # 那四步约 8 分钟，是发布链里最贵的一段，而它的输出只由 pin 的 commit 与构建参数决定。
+      - name: Restore Qt SDK
+        # Qt SDK 只为编译插件服务（PyInstaller 收集 Qt 运行时用的是 pyside6 wheel 里的那份），
+        # 所以产物命中时连 SDK 都不该还原。装一套要下载 1 GB 以上。
+        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: C:\Qt
+          key: qt-sdk-windows-desktop-${{ env.QT_VERSION }}-aqt3.3.0
+
       - name: Fetch pinned third-party sources
+        if: steps.fluentui-cache.outputs.cache-hit != 'true'
         run: powershell -NoProfile -ExecutionPolicy Bypass -File third_party/fetch_sources.ps1
         shell: pwsh
 
-      - name: Install Qt 6.7.3 SDK
+      - name: Install Qt SDK
+        if: steps.fluentui-cache.outputs.cache-hit != 'true'
         run: |
-          pip install aqtinstall==3.3.0
-          python -m aqt install-qt windows desktop 6.7.3 win64_msvc2019_64 -m qt5compat qtshadertools -O C:\Qt
-          "QTDIR=C:\Qt\6.7.3\msvc2019_64" >> $env:GITHUB_ENV
+          $qtDir = "C:\Qt\${{ env.QT_VERSION }}\msvc2019_64"
+          # 先看缓存还原的 SDK：命中时只取路径，不重复下载。
+          if (-not (Test-Path "$qtDir\lib\cmake\Qt6\Qt6Config.cmake")) {
+            pip install aqtinstall==3.3.0
+            python -m aqt install-qt windows desktop ${{ env.QT_VERSION }} win64_msvc2019_64 -m qt5compat qtshadertools -O C:\Qt
+            if ($LASTEXITCODE -ne 0) { throw "Qt SDK 安装失败（exit $LASTEXITCODE）" }
+          }
+          "QTDIR=$qtDir" >> $env:GITHUB_ENV
         shell: pwsh
 
       - name: Resolve Visual Studio generator
         id: msvc
+        if: steps.fluentui-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -92,6 +125,7 @@ jobs:
           Write-Host "MSVC generator: $gen (VS $ver)"
 
       - name: Build FluentUI QML plugin
+        if: steps.fluentui-cache.outputs.cache-hit != 'true'
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_fluentui.ps1 -QtDir $env:QTDIR -Generator "${{ steps.msvc.outputs.generator }}"
         shell: pwsh
@@ -153,6 +187,9 @@ jobs:
     name: Build Linux x86_64
     runs-on: ubuntu-latest
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.build_linux != 'false'
+    env:
+      # 全仓唯一的 Qt 基准版本（与 pyproject 的 ui 组、ci.yml 一致）。
+      QT_VERSION: "6.7.3"
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -196,25 +233,57 @@ jobs:
           pip install -r requirements-unix.txt
           pip install pyinstaller "pyside6==6.7.3"
 
+      - name: Restore compiled FluentUI module
+        id: fluentui-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/_install
+          # key 的三段含义：产物种类 / 编译环境 / 决定产物字节的全部输入。
+          # 取源脚本里有 pin 的 commit，构建脚本里有编译参数；两者任一变动都必须重编。
+          # 这组 hash 输入与 `ci.yml` 的测试任务**逐字相同**：同一平台的产物只有一条缓存，
+          # CI 先跑热了，发布链就立刻命中。
+          key: fluentui-linux-desktop-qt${{ env.QT_VERSION }}-${{ hashFiles('third_party/fetch_sources.ps1', 'scripts/fetch_sources_linux.sh', 'scripts/build_fluentui.ps1', 'scripts/build_fluentui_linux.sh') }}
+
+      # 产物缓存命中时，下面整段（取源 -> 装 Qt -> 编译）全部跳过。
+      - name: Restore Qt SDK
+        # Qt SDK 只为编译插件服务（PyInstaller 收集 Qt 运行时用的是 pyside6 wheel 里的那份）。
+        if: steps.fluentui-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/Qt
+          key: qt-sdk-linux-desktop-${{ env.QT_VERSION }}-aqt3.3.0
+
       - name: Fetch pinned third-party sources
+        if: steps.fluentui-cache.outputs.cache-hit != 'true'
         run: bash scripts/fetch_sources_linux.sh
 
-      - name: Install Qt 6.7.3 SDK
+      - name: Install Qt SDK
+        if: steps.fluentui-cache.outputs.cache-hit != 'true'
         run: |
+          QT_CANDIDATES="$HOME/Qt/${{ env.QT_VERSION }}/gcc_64 $HOME/Qt/${{ env.QT_VERSION }}/linux_gcc_64"
+          # 先看缓存还原的 SDK：命中时只取路径，不重复下载。
+          for candidate in $QT_CANDIDATES; do
+            if [ -f "$candidate/lib/cmake/Qt6/Qt6Config.cmake" ]; then
+              echo "复用已还原的 Qt SDK：$candidate"
+              echo "QTDIR=$candidate" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
           pip install aqtinstall==3.3.0
-          if ! python -m aqt install-qt linux desktop 6.7.3 gcc_64 -m qt5compat qtshadertools -O "$HOME/Qt"; then
-            python -m aqt install-qt linux desktop 6.7.3 linux_gcc_64 -m qt5compat qtshadertools -O "$HOME/Qt"
+          if ! python -m aqt install-qt linux desktop "${{ env.QT_VERSION }}" gcc_64 -m qt5compat qtshadertools -O "$HOME/Qt"; then
+            python -m aqt install-qt linux desktop "${{ env.QT_VERSION }}" linux_gcc_64 -m qt5compat qtshadertools -O "$HOME/Qt"
           fi
-          for candidate in "$HOME/Qt/6.7.3/gcc_64" "$HOME/Qt/6.7.3/linux_gcc_64"; do
+          for candidate in $QT_CANDIDATES; do
             if [ -f "$candidate/lib/cmake/Qt6/Qt6Config.cmake" ]; then
               echo "QTDIR=$candidate" >> "$GITHUB_ENV"
               exit 0
             fi
           done
-          echo "找不到 Qt 6.7.3 SDK" >&2
+          echo "找不到 Qt ${{ env.QT_VERSION }} SDK" >&2
           exit 1
 
       - name: Build FluentUI QML plugin
+        if: steps.fluentui-cache.outputs.cache-hit != 'true'
         run: bash scripts/build_fluentui_linux.sh --qt-dir "$QTDIR"
 
       - name: Build QML onedir

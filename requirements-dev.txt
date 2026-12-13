@@ -12,5 +12,12 @@ black>=24.0.0
 isort>=5.13.0
 
 # 测试
+# **必须与 `pyproject.toml` 的 `[dependency-groups] dev` 一字不差。**
+# 本文件是 CI 与 `pip install -r` 的入口，那个组只服务 `uv sync`；两处漏一处就会出现
+# 「本机跑得好好的、CI 收集期就 exit 4」这类故障 —— 2026-12 的 CI 红就是这样来的：
+# pytest 把 `addopts` 里的 `-n 8 --dist loadfile` 判成未知参数直接退出，
+# 而这两个参数由 pytest-xdist 提供，只在 pyproject 的 dev 组里声明过。
 pytest>=8.0.0
 pytest-cov>=4.1.0
+pytest-asyncio
+pytest-xdist>=3.8.0
