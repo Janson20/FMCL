@@ -14,7 +14,7 @@ except Exception:  # pragma: no cover - 非 PySide 环境仅用于静态检查
         return True
 
 
-from PySide6.QtCore import QObject, Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from ..core.models import Track, TrackListModel
 from ..sources import netease

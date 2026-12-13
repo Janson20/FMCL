@@ -42,10 +42,10 @@ from typing import Any, Deque, Dict, Optional
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
+from ..config import Config
 from . import loudness_decode as decode_ops
 from .loudness import db_to_ratio, describe_gain
 from .loudness_store import METHOD_DECODE, METHOD_OFFSET, METHOD_TAG, LoudnessStore, Measurement, gain_db_for
-from ..config import Config
 
 logger = logging.getLogger(__name__)
 

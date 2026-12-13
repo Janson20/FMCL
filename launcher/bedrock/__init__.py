@@ -20,8 +20,8 @@ from logzero import logger
 from launcher.bedrock import appx as appx_mod
 from launcher.bedrock import env as env_mod
 from launcher.bedrock import launch as launch_mod
-from launcher.bedrock.extractor import extract_gdk_package
 from launcher.bedrock.download import DownloadError, check_md5, download_file, verify_variation_md5
+from launcher.bedrock.extractor import extract_gdk_package
 from launcher.bedrock.source import build_mirror_urls, get_build_info, load_version_db, resolve_download_url
 
 CONFIG_SUB_PATH = Path("config") / "BedrockBoot2" / "config.json"

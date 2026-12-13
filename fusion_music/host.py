@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from . import paths
+from .bridges.discover import DiscoverController
+from .bridges.library import LibraryController
+from .bridges.search import SearchController
 from .config import Config
 from .core.account import AccountManager
 from .core.loudness_service import LoudnessService
 from .core.player import PlayerEngine
 from .core.store import Library
-from .bridges.discover import DiscoverController
-from .bridges.library import LibraryController
-from .bridges.search import SearchController
 from .migration import apply_legacy_settings, migrate
 
 logger = logging.getLogger("fusion_music.host")

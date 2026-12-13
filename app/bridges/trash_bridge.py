@@ -15,6 +15,7 @@
 
 `refresh` 只在主线程被调用（QML 槽），桥内不自己起线程。
 """
+
 from __future__ import annotations
 
 import logging

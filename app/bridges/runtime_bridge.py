@@ -130,9 +130,8 @@ class RuntimeBridge(QObject):
         `Runtime.iconUrl("xxx")` 调用点一行都不用改就恢复了可见性。
         """
         try:
-            from services import palette
-
             from app.bridges.icon_provider import normalize_color
+            from services import palette
 
             colors = getattr(palette, "COLORS", None) or {}
             return normalize_color(colors.get("text_secondary")) or "#000000"

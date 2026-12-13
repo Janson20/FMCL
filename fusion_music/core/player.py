@@ -16,18 +16,18 @@ import logging
 import threading
 from typing import Any, Optional
 
-from PySide6.QtCore import QObject, QTimer, QUrl, Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
+from ..config import Config
 from . import cache
 from . import session as play_session
 from .lyrics import Lyrics
 from .models import Track, TrackListModel, format_duration, quality_short
-from .queue import PlayMode, mode_from_name, PLAY_MODE_LABELS, PLAY_MODE_NAMES
-from .trackutil import as_track
+from .queue import PLAY_MODE_LABELS, PLAY_MODE_NAMES, PlayMode, mode_from_name
 from .resolver import Resolved, resolve
 from .store import Library
-from ..config import Config
+from .trackutil import as_track
 
 logger = logging.getLogger(__name__)
 

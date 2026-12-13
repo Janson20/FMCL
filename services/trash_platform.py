@@ -12,6 +12,7 @@
 平台能力不可用时返回 `False`，**不抛异常**——调用方各自决定怎么降级
 （备份恢复会改成同名重命名并提示，回收站会退化成直接删除）。
 """
+
 from __future__ import annotations
 
 import os

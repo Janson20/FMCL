@@ -18,8 +18,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional
 
-from .utils import create_session
 from ..lazy import requests
+from .utils import create_session
 
 logger = logging.getLogger("music_source")
 

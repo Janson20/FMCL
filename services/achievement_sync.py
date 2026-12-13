@@ -3,7 +3,6 @@
 下载/上传 achievements.db 到净读 API，支持冲突合并。
 落盘/校验/记账三件事都走 services/achievement_db.py。"""
 
-from services.achievement_db import build_empty_db_bytes, dump_db_bytes, record_last_sync_time
 import threading
 import time
 from pathlib import Path
@@ -11,6 +10,8 @@ from typing import Callable, Optional
 
 import requests
 from logzero import logger
+
+from services.achievement_db import build_empty_db_bytes, dump_db_bytes, record_last_sync_time
 
 STORAGE_API = "https://jingdu.org/api/db/storage"
 MAX_SIZE = 1 * 1024 * 1024

@@ -25,9 +25,9 @@ import zipfile
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .updater import KIND_ONEDIR, KIND_ONEFILE, KIND_SOURCE
 from .. import paths
 from ..jsonio import atomic_write_json, read_json
+from .updater import KIND_ONEDIR, KIND_ONEFILE, KIND_SOURCE
 
 logger = logging.getLogger(__name__)
 

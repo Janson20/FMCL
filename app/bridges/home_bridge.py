@@ -39,8 +39,8 @@ from typing import Any, Dict, List, Optional
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
-from services.game_service import STATE_LAUNCHING, STATE_RUNNING, STATE_WAITING
 from services import crash_actions
+from services.game_service import STATE_LAUNCHING, STATE_RUNNING, STATE_WAITING
 from services.i18n_service import _
 
 logger = logging.getLogger("app.bridges.home_bridge")
@@ -725,11 +725,7 @@ class HomeBridge(QObject):
             if action == crash_actions.DISABLE_RECENT_MODS:
                 names = crash_actions.disable_recent_mods(self._instance_mods_dir(version))
                 ok = bool(names)
-                message = (
-                    _("crash_action_done", count=len(names))
-                    if names
-                    else _("crash_action_none_recent")
-                )
+                message = _("crash_action_done", count=len(names)) if names else _("crash_action_none_recent")
             elif action == crash_actions.RETRY_LAUNCH:
                 if self._game is not None and version:
                     self._game.launch(version, force=True)
@@ -790,9 +786,7 @@ class HomeBridge(QObject):
         isolated = root / "versions" / version / "mods"
         return str(isolated if isolated.is_dir() else root / "mods")
 
-    def _describe_crash(
-        self, crash_files: Dict[str, Any], exit_code: int, instance_id: str = ""
-    ) -> Dict[str, Any]:
+    def _describe_crash(self, crash_files: Dict[str, Any], exit_code: int, instance_id: str = "") -> Dict[str, Any]:
         """崩溃文件 → 界面快照（诊断失败时也要给出可渲染的兜底表）。
 
         动作 id 在这里补上 `labelKey`：文案归界面层，服务层只给 id。
@@ -802,9 +796,7 @@ class HomeBridge(QObject):
         if self._crash is not None:
             try:
                 info = dict(
-                    self._crash.describe_crash(
-                        crash_files, exit_code, instance_id=instance_id, mods_dir=mods_dir
-                    )
+                    self._crash.describe_crash(crash_files, exit_code, instance_id=instance_id, mods_dir=mods_dir)
                 )
             except Exception as e:  # noqa: BLE001 - 诊断失败只降级，不能吞掉崩溃提示
                 logger.warning("整理崩溃信息失败: %s", e)

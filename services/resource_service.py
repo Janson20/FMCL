@@ -635,13 +635,7 @@ def _is_within(path: Path, root: Path) -> bool:
     return True
 
 
-def delete_path(
-    path: Any,
-    *,
-    root: Any = None,
-    use_trash: Optional[bool] = None,
-    trash: Any = None,
-) -> bool:
+def delete_path(path: Any, *, root: Any = None, use_trash: Optional[bool] = None, trash: Any = None) -> bool:
     """删除文件或目录；批次 2 起默认进回收站，且**校验路径必须在资源目录内**。
 
     原实现不校验 ``path`` 是不是资源目录里的东西（``path`` 直接来自条目字典），

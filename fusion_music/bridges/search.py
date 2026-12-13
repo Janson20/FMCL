@@ -15,11 +15,10 @@ except Exception:  # pragma: no cover - 非 PySide 环境仅用于静态检查
         return True
 
 
-from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from ..core.models import Track, TrackListModel
-from ..sources import DEFAULT_SEARCH_SOURCES, SOURCE_META, SOURCE_NAMES, get_source, search_one
-from ..sources import netease
+from ..sources import DEFAULT_SEARCH_SOURCES, SOURCE_META, SOURCE_NAMES, get_source, netease, search_one
 
 logger = logging.getLogger(__name__)
 

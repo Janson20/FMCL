@@ -24,9 +24,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional, Tuple
 from urllib.parse import urlencode
 
+from ..lazy import requests
 from .base import BaseMusicSource, MusicInfo
 from .utils import decode_name, format_singer, wy_eapi, wy_weapi
-from ..lazy import requests
 
 logger = logging.getLogger("music_source.wy")
 

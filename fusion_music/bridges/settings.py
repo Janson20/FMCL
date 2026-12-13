@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 from typing import List
 
-from PySide6.QtCore import QObject, Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from .. import paths, shellopen
 from ..config import DEFAULTS

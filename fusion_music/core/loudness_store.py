@@ -21,10 +21,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from . import loudness
-from .loudness import AnalysisResult
 from .. import paths
 from ..jsonio import atomic_write_json
+from . import loudness
+from .loudness import AnalysisResult
 
 logger = logging.getLogger(__name__)
 

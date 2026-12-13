@@ -17,6 +17,7 @@
 动作与崩溃原因的对应关系写在 `services/crash_causes.py` 的 `CAUSES` 表里
 （每个原因带一组 `actions`），本模块只负责"去重取前三个"与"真的去做"。
 """
+
 from __future__ import annotations
 
 import logging
@@ -88,9 +89,7 @@ def recent_mods(mods_dir: Any, *, hours: int = RECENT_MOD_HOURS, now: Optional[f
     return rows
 
 
-def disable_recent_mods(
-    mods_dir: Any, *, hours: int = RECENT_MOD_HOURS, now: Optional[float] = None
-) -> List[str]:
+def disable_recent_mods(mods_dir: Any, *, hours: int = RECENT_MOD_HOURS, now: Optional[float] = None) -> List[str]:
     """禁用最近新增的模组，返回操作后的文件名列表（失败的不在列表里）。
 
     启用 / 禁用只走 `resource_service.toggle_mod` 这一份约定（`.disabled` 后缀），

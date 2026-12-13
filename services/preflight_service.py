@@ -20,6 +20,7 @@
 
 **游戏运行状态每轮都现查**，不进缓存 —— 那是最容易变的一项。
 """
+
 from __future__ import annotations
 
 import copy
@@ -47,7 +48,7 @@ _LEVEL_ORDER = {LEVEL_OK: 0, LEVEL_WARN: 1, LEVEL_BLOCK: 2}
 LIBRARY_BLOCK_THRESHOLD = 20
 
 #: 剩余空间低于这个值给一条警告（不拦，只提示）。
-DISK_WARN_BYTES = 1024 ** 3
+DISK_WARN_BYTES = 1024**3
 
 
 def _read_json(path: Optional[Path]) -> Optional[Dict[str, Any]]:
@@ -134,9 +135,7 @@ class PreflightService(Service):
         else:
             checks, truncated = self._run_checks(ctx, started)
             if use_cache:
-                self._cache = {
-                    key: {"at": started, "checks": copy.deepcopy(checks), "truncated": bool(truncated)}
-                }
+                self._cache = {key: {"at": started, "checks": copy.deepcopy(checks), "truncated": bool(truncated)}}
 
         # 运行状态不进缓存：它随时会变。
         running = self._check_running()
@@ -249,12 +248,7 @@ class PreflightService(Service):
             #: 连游戏目录都定位不到时不做判断：交给启动核心报它自己的错。
             return None
         if version_dir is None or not Path(version_dir).exists():
-            return _check(
-                "version_json",
-                LEVEL_BLOCK,
-                {"path": str(version_dir or "")},
-                action="repair",
-            )
+            return _check("version_json", LEVEL_BLOCK, {"path": str(version_dir or "")}, action="repair")
         if json_path is None or ctx.get("data") is None:
             return _check("version_json", LEVEL_BLOCK, {"path": str(json_path or "")}, action="repair")
         inner_id = str((ctx.get("data") or {}).get("id", "") or "")
@@ -286,7 +280,7 @@ class PreflightService(Service):
         for lib in data.get("libraries") or []:
             if not isinstance(lib, dict):
                 continue
-            artifact = ((lib.get("downloads") or {}).get("artifact") or {})
+            artifact = (lib.get("downloads") or {}).get("artifact") or {}
             relative = str(artifact.get("path", "") or "")
             if not relative:
                 continue
@@ -417,10 +411,4 @@ class PreflightService(Service):
         return _check("game_running", LEVEL_BLOCK if running else LEVEL_OK)
 
 
-__all__ = [
-    "PreflightService",
-    "LEVEL_BLOCK",
-    "LEVEL_OK",
-    "LEVEL_WARN",
-    "LIBRARY_BLOCK_THRESHOLD",
-]
+__all__ = ["PreflightService", "LEVEL_BLOCK", "LEVEL_OK", "LEVEL_WARN", "LIBRARY_BLOCK_THRESHOLD"]

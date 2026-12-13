@@ -114,10 +114,7 @@ def read_file_tail(filepath: str, lines: int = 200) -> str:
 
 
 def diagnose_crash(
-    crash_files: dict,
-    *,
-    texts: Optional[Dict[str, str]] = None,
-    mod_analysis: Optional[Dict[str, Any]] = None,
+    crash_files: dict, *, texts: Optional[Dict[str, str]] = None, mod_analysis: Optional[Dict[str, Any]] = None
 ) -> list:
     """根据崩溃材料判定崩溃原因，返回界面可直接渲染的诊断列表。
 
@@ -136,11 +133,7 @@ def diagnose_crash(
 
 
 def describe_crash(
-    crash_files: Dict[str, Any],
-    exit_code: int = -1,
-    *,
-    instance_id: str = "",
-    mods_dir: Optional[Any] = None,
+    crash_files: Dict[str, Any], exit_code: int = -1, *, instance_id: str = "", mods_dir: Optional[Any] = None
 ) -> Dict[str, Any]:
     """把崩溃文件与诊断结果整理成界面能直接渲染的一份快照。
 
@@ -938,11 +931,7 @@ class CrashService(Service):
 
     @staticmethod
     def describe_crash(
-        crash_files: Dict[str, Any],
-        exit_code: int = -1,
-        *,
-        instance_id: str = "",
-        mods_dir: Optional[Any] = None,
+        crash_files: Dict[str, Any], exit_code: int = -1, *, instance_id: str = "", mods_dir: Optional[Any] = None
     ) -> Dict[str, Any]:
         """转发 :func:`describe_crash`。"""
         return describe_crash(crash_files, exit_code, instance_id=instance_id, mods_dir=mods_dir)

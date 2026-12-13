@@ -15,8 +15,8 @@ import threading
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
-from ..lazy import requests  # 延迟导入：requests 本体要 0.4 秒，见 app/lazy.py
 from .. import paths
+from ..lazy import requests  # 延迟导入：requests 本体要 0.4 秒，见 app/lazy.py
 from ..units import human_size
 
 logger = logging.getLogger(__name__)

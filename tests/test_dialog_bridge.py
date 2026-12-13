@@ -44,7 +44,7 @@ from app.bridges.dialog_bridge import (  # noqa: E402
     QML_NAME,
     DialogBridge,
 )
-from app.bridges.dialog_host import PRESENT_KINDS, DialogHost, FALLBACK_KEY, RecordingDialogHost  # noqa: E402
+from app.bridges.dialog_host import FALLBACK_KEY, PRESENT_KINDS, DialogHost, RecordingDialogHost  # noqa: E402
 from app.bridges.ui_port_qt import QtUIPort  # noqa: E402
 from app.ports import Choice, ProgressReport  # noqa: E402
 

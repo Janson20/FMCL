@@ -24,13 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Tuple
 
-from services.crash_actions import (
-    CHANGE_JAVA,
-    DISABLE_RECENT_MODS,
-    OPEN_INSTANCE_FOLDER,
-    OPEN_VERIFY,
-    RETRY_LAUNCH,
-)
+from services.crash_actions import CHANGE_JAVA, DISABLE_RECENT_MODS, OPEN_INSTANCE_FOLDER, OPEN_VERIFY, RETRY_LAUNCH
 
 
 @dataclass(frozen=True)

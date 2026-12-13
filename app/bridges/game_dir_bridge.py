@@ -28,8 +28,8 @@ from typing import Any, Dict, List, Optional
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
-from services.i18n_service import _
 from services.game_dir_service import GameDirService
+from services.i18n_service import _
 
 logger = logging.getLogger("app.bridges.game_dir_bridge")
 

@@ -24,8 +24,8 @@ from pathlib import Path
 import pytest
 import requests
 
-from services import achievement_engine as engine_mod
 from services import achievement_db
+from services import achievement_engine as engine_mod
 from services import achievement_sync as sync_mod
 from services.achievement_engine import AchievementEngine, _do_merge_db
 

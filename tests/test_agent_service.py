@@ -34,9 +34,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 import _baseline
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

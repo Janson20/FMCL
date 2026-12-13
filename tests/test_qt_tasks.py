@@ -265,8 +265,8 @@ def test_cancel_unknown_task_returns_false(bridge):
 
 def test_bind_reuses_the_context_runner():
     """`bind(context)` 必须用**上下文自己的** TaskRunner —— 全进程一份任务语义。"""
-    from app.bridges.qt_tasks import TaskBridge
     from app.bootstrap import build_context
+    from app.bridges.qt_tasks import TaskBridge
 
     b = TaskBridge(flush_ms=20)
     try:

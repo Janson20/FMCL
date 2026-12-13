@@ -21,6 +21,7 @@
 观察者回调由 `GameService._emit` 在调用线程里触发（启动按钮所在的主线程），
 桥内只改属性 + 发信号，不碰 worker。
 """
+
 from __future__ import annotations
 
 import logging

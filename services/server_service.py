@@ -36,8 +36,7 @@ from typing import Any, Callable, List, Optional, Sequence, Tuple
 
 from logzero import logger
 
-from launcher.server_config import get_server_dir
-from launcher.server_config import get_server_launch_memory, set_server_launch_memory
+from launcher.server_config import get_server_dir, get_server_launch_memory, set_server_launch_memory
 from services.base import Service
 
 #: 服务器控制台 Python 侧行缓冲的默认上限。

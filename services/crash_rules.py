@@ -100,20 +100,13 @@ RULES: Tuple[Rule, ...] = (
         "graphics_driver",
         PHASE_FATAL,
         ("game_log", "crash_report"),
-        (
-            "The driver does not appear to support OpenGL",
-            "Couldn't set pixel format",
-            "Pixel format not accelerated",
-        ),
+        ("The driver does not appear to support OpenGL", "Couldn't set pixel format", "Pixel format not accelerated"),
     ),
     Rule(
         "using_jdk",
         PHASE_FATAL,
         ("game_log",),
-        (
-            "java.lang.ClassCastException: java.base/jdk",
-            "java.lang.ClassCastException: class jdk.",
-        ),
+        ("java.lang.ClassCastException: java.base/jdk", "java.lang.ClassCastException: class jdk."),
     ),
     Rule(
         "optifine_forge_incompatible",
@@ -165,12 +158,7 @@ RULES: Tuple[Rule, ...] = (
         ("java.lang.NoSuchMethodError: sun.security.util.ManifestEntryVerifier",),
     ),
     Rule("opengl_1282", PHASE_FATAL, ("game_log",), ("1282: Invalid operation",)),
-    Rule(
-        "resource_pack_too_large",
-        PHASE_FATAL,
-        ("game_log",),
-        ("Maybe try a lower resolution resourcepack?",),
-    ),
+    Rule("resource_pack_too_large", PHASE_FATAL, ("game_log",), ("Maybe try a lower resolution resourcepack?",)),
     Rule(
         "optifine_world_load_crash",
         PHASE_FATAL,
@@ -213,12 +201,7 @@ RULES: Tuple[Rule, ...] = (
         ("Invalid paths argument, contained no existing paths", "libraries/net/minecraftforge/fmlcore"),
         mode="all",
     ),
-    Rule(
-        "invalid_mod_file_name",
-        PHASE_FATAL,
-        ("game_log",),
-        ("Invalid module name: '' is not a Java identifier",),
-    ),
+    Rule("invalid_mod_file_name", PHASE_FATAL, ("game_log",), ("Invalid module name: '' is not a Java identifier",)),
     Rule(
         "mod_requires_java11",
         PHASE_FATAL,
@@ -289,9 +272,7 @@ def _run_rules(phase: str, texts: Dict[str, str]) -> List[Finding]:
             continue
         if rule.mode == "all":
             if all(pattern in blob for pattern in rule.patterns):
-                findings.append(
-                    Finding(rule.cause, phase, rule.stop, "high", [" | ".join(rule.patterns)])
-                )
+                findings.append(Finding(rule.cause, phase, rule.stop, "high", [" | ".join(rule.patterns)]))
             continue
         for pattern in rule.patterns:
             if pattern in blob:
@@ -319,8 +300,7 @@ DRIVER_MARKERS: Tuple[str, ...] = ("# C  [ig", "# C  [atio", "# C  [nvoglv")
 _SIGNER_MARKER = "signer information does not match signer information of other classes in the same package"
 
 _OPTIFINE_MISSING = re.compile(
-    r"The Mod File[^\n]*optifine[\\/]+OptiFine[^\n]* has mods that were not found",
-    re.IGNORECASE,
+    r"The Mod File[^\n]*optifine[\\/]+OptiFine[^\n]* has mods that were not found", re.IGNORECASE
 )
 
 
@@ -501,7 +481,9 @@ def _detect_block_and_entity(texts: Dict[str, str]) -> List[Finding]:
         block = _first_group(crash, r"\tBlock: Block\{([^}]+)\}")
         location = _first_group(crash, r"\tBlock location: World: (\([^)]+\))")
         evidence = " ".join(part for part in (block, location) if part)
-        findings.append(Finding("specific_block_crash", PHASE_SECONDARY, False, "medium", [evidence] if evidence else []))
+        findings.append(
+            Finding("specific_block_crash", PHASE_SECONDARY, False, "medium", [evidence] if evidence else [])
+        )
     if "\tEntity's Exact location: " in crash:
         entity = _first_group(crash, r"\tEntity Type: ([^\n(]+)")
         location = _first_group(crash, r"\tEntity's Exact location: ([^\n]+)")

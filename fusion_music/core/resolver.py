@@ -18,9 +18,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
+from .. import sources
 from . import cache, naming
 from .models import LOCAL_SOURCE, Track, normalize_singers
-from .. import sources
 
 logger = logging.getLogger(__name__)
 

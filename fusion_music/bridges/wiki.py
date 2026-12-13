@@ -19,7 +19,7 @@ import logging
 import threading
 from typing import Dict, List
 
-from PySide6.QtCore import QObject, Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from ..sources import netease
 

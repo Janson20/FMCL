@@ -22,13 +22,14 @@ import threading
 import time
 from typing import Any, Dict, Optional
 
-from PySide6.QtCore import QObject, Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from .. import paths
 from ..paths import APP_VERSION
 from ..security import vault
 from ..security.vault import MASTER_PASSWORD_ENV, VaultError, dpapi_available, set_portable_preference
 from ..sources import (
+    netease,
     wy_apply_cookie,
     wy_clear_cookie,
     wy_fetch_profile,
@@ -39,7 +40,6 @@ from ..sources import (
     wy_login_qr_key,
     wy_source,
 )
-from ..sources import netease
 
 logger = logging.getLogger(__name__)
 

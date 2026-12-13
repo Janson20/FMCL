@@ -52,9 +52,9 @@ from ctypes import wintypes
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from cryptography.hazmat.primitives import hashes
 
 from .. import paths
 from ..jsonio import atomic_write_bytes

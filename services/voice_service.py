@@ -46,12 +46,12 @@ from services.base import Service
 from services.i18n_service import _
 from services.user_agent import USER_AGENT
 from services.voice.models import (
-    ENCODER_PATTERNS,
     DECODER_PATTERNS,
-    TOKENIZER_NAMES,
+    ENCODER_PATTERNS,
     MODEL_MANUAL_HINT_URL,
     MODEL_URLS,
     MODEL_ZIP,
+    TOKENIZER_NAMES,
     is_model_ready,
     model_dir,
     model_version,

@@ -28,13 +28,13 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
+from .. import paths
+from ..lazy import requests
+from ..sources.base import QualityLevel
+from ..units import human_size, to_int
 from . import download_writer, naming
 from .models import LOCAL_SOURCE, Track
 from .trackutil import as_track, field
-from ..lazy import requests
-from ..sources.base import QualityLevel
-from .. import paths
-from ..units import human_size, to_int
 
 logger = logging.getLogger(__name__)
 

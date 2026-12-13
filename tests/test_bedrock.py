@@ -282,9 +282,9 @@ def test_dotnet_candidates_known_paths(monkeypatch, tmp_path):
 
 def _mock_winreg_sdk(monkeypatch, sdk_versions: list):
     """mock winreg：OpenKey 成功 + EnumKey 依次返回版本名"""
-    from launcher.bedrock import dotnet
-
     import winreg
+
+    from launcher.bedrock import dotnet
 
     class _Key:
         def __enter__(self):
@@ -541,9 +541,9 @@ def test_components_extract_dll():
 
 def test_components_extract_dll_missing_entry():
     """包内无 lib/XUserLauncher.Core.dll 时报错"""
-    from launcher.bedrock import components
-
     import io
+
+    from launcher.bedrock import components
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
@@ -751,8 +751,9 @@ def test_msa_cached_token_missing(tmp_path, monkeypatch):
 
 def test_msa_cache_v2_encrypted(tmp_path):
     """v2 格式：凭证必须加密存储，明文 token 不会误判为已加密"""
-    from launcher.bedrock import msauth
     import json
+
+    from launcher.bedrock import msauth
 
     msauth._cache_dir = tmp_path
     # 用真实的 MSA 风格 base64 token（gAAAA 开头，会被 is_encrypted 误判）
@@ -774,8 +775,9 @@ def test_msa_cache_v2_encrypted(tmp_path):
 
 def test_msa_cache_v1_plaintext_migrate(tmp_path):
     """旧版 v1 缓存（明文误存）：读取可用并自动迁移为 v2 加密"""
-    from launcher.bedrock import msauth
     import json
+
+    from launcher.bedrock import msauth
 
     msauth._cache_dir = tmp_path
     fake_at = "EwDoA+pvBAAUKods63Ys1fGlwiccIFJ+qE1hANsAAVXpfBiOam83eqSz1deRe7pooNBj"
@@ -795,8 +797,9 @@ def test_msa_cache_v1_plaintext_migrate(tmp_path):
 
 def test_msa_cache_v2_corrupt_dropped(tmp_path):
     """v2 格式损坏字段（无法解密）应被丢弃，避免用坏 token 启动"""
-    from launcher.bedrock import msauth
     import json
+
+    from launcher.bedrock import msauth
 
     msauth._cache_dir = tmp_path
     cache_file = tmp_path / msauth.CACHE_FILE_NAME
@@ -888,7 +891,7 @@ def test_build_uri():
 
 
 def test_manager_install_and_remove(tmp_path, monkeypatch):
-    from launcher.bedrock import BedrockManager, TYPE_NORMALIZE
+    from launcher.bedrock import TYPE_NORMALIZE, BedrockManager
     from launcher.bedrock.download import DownloadError
 
     db_file = tmp_path / "bedrock_versions" / source.DB_CACHE_FILE

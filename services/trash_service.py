@@ -29,6 +29,7 @@
 耗时与体积相关的方法（`send` / `restore` / `empty` / `auto_purge`）由桥放进
 任务队列执行，服务自身不调度。
 """
+
 from __future__ import annotations
 
 import json
@@ -58,7 +59,7 @@ KINDS: Tuple[str, ...] = (KIND_VERSION, KIND_RESOURCE, KIND_SERVER_RESOURCE, KIN
 INDEX_VERSION = 1
 
 #: 默认配额与保留期。批次 2 先写死，设置项留到下一批。
-DEFAULT_MAX_BYTES = 5 * 1024 ** 3
+DEFAULT_MAX_BYTES = 5 * 1024**3
 DEFAULT_MAX_DAYS = 30
 
 #: 多少小时内的条目**永不**自动清理（刚删完就被清掉是最糟的体验）。
@@ -267,13 +268,7 @@ class TrashService(Service):
     # ─── 对外 API ───────────────────────────────────────────
 
     def send(
-        self,
-        path: Any,
-        kind: str,
-        *,
-        name: str = "",
-        extra: Sequence[Any] = (),
-        on_progress: Optional[Any] = None,
+        self, path: Any, kind: str, *, name: str = "", extra: Sequence[Any] = (), on_progress: Optional[Any] = None
     ) -> Dict[str, Any]:
         """把一个文件 / 目录（及若干次要路径）移入回收站，返回条目元数据。
 

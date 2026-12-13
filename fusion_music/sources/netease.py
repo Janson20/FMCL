@@ -19,9 +19,9 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..units import to_int
 from .base import MusicInfo, duration_matches
 from .wy import NetEaseMusicSource
-from ..units import to_int
 
 logger = logging.getLogger(__name__)
 

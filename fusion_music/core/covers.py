@@ -24,10 +24,10 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from ..paths import from_file_url
 from . import cache, naming
 from .naming import sanitize_filename as _sanitize_filename
 from .trackutil import as_dict
-from ..paths import from_file_url
 
 logger = logging.getLogger(__name__)
 

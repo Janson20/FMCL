@@ -35,15 +35,15 @@ from plugin_manager.dependency import (
     _parse_version,
     parse_dependencies,
 )
-from plugin_manager.hook_bus import HookBus, HookHandler, HookStrategy, _HOOK_DEFAULT_STRATEGY
+from plugin_manager.hook_bus import _HOOK_DEFAULT_STRATEGY, HookBus, HookHandler, HookStrategy
 from plugin_manager.manifest import PLUGIN_MANIFEST_SCHEMA, PluginManifest
 from plugin_manager.permissions import (
+    _PERMISSION_DISPLAY_KEYS,
+    _PERMISSION_RISK_MAP,
     PermissionGrant,
     PermissionRiskLevel,
     PluginPermission,
     PluginPermissionState,
-    _PERMISSION_DISPLAY_KEYS,
-    _PERMISSION_RISK_MAP,
     classify_permissions,
     get_all_permissions,
     get_permission_display_key,
