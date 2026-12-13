@@ -28,7 +28,9 @@ PCL-CE 的做法值得学的三点：
       "hasLoader": True,
       "mods": [{"label": "Sodium", "reason": "confirmed", "confidence": "high",
                 "detail": "caught exception", "fileName": "sodium.jar"}],
-      "missingDependencies": ["sodium: Sodium 0.5+ is missing"],
+      "missingDependencies": [{"raw": "Mod ID: 'sodium', Requested by: 'x', ...",
+                               "modId": "sodium", "requestedBy": "x",
+                               "expected": "0.5+", "actual": "[MISSING]"}],
       "incompatible": ["..."],
       "duplicates": ["a.jar"],
       "keywords": ["create", "flywheel"]
@@ -298,7 +300,33 @@ def _section_after(blob: str, marker: str, limit: int = 4000) -> str:
     return blob[pos + len(marker) : pos + len(marker) + limit]
 
 
-def _extract_missing_dependencies(texts: Dict[str, str]) -> List[str]:
+#: 缺失依赖每行里的四个字段。NeoForge 用单引号包值，老版本不加引号，两种都认。
+_DEPENDENCY_FIELDS: Tuple[Tuple[str, str], ...] = (
+    ("modId", r"Mod ID:\s*'([^']+)'|Mod ID:\s*([^,\s]+)"),
+    ("requestedBy", r"Requested by:\s*'([^']+)'|Requested by:\s*([^,\s]+)"),
+    ("expected", r"Expected range:\s*'([^']+)'|Expected range:\s*(.+?)(?=,\s*Actual version:|$)"),
+    ("actual", r"Actual version:\s*'([^']*)'|Actual version:\s*([^,\n]+)"),
+)
+
+
+def _dependency_row(text: str) -> Dict[str, str]:
+    """把一行加载器原文拆成结构化字段；拆不出来时只留 `raw`。
+
+    界面按结构化字段排版（依赖名 + 谁需要 + 要求/当前），并据此给「安装」按钮；
+    `raw` 始终保留，字段解析失败时退回原文直接展示。
+    """
+    row: Dict[str, str] = {"raw": text}
+    for key, pattern in _DEPENDENCY_FIELDS:
+        match = re.search(pattern, text)
+        if match is None:
+            continue
+        value = next((group for group in match.groups() if group), "").strip()
+        if value:
+            row[key] = value
+    return row
+
+
+def _extract_missing_dependencies(texts: Dict[str, str]) -> List[Dict[str, str]]:
     """NeoForge/Forge 的 `Missing or unsupported mandatory dependencies:` 段。
 
     段内每项以制表符缩进；遇到不缩进的行就结束（后面通常紧接堆栈）。
@@ -307,17 +335,25 @@ def _extract_missing_dependencies(texts: Dict[str, str]) -> List[str]:
     section = _section_after(blob, "Missing or unsupported mandatory dependencies:", limit=6000)
     if not section:
         return []
-    rows: List[str] = []
+    rows: List[Dict[str, str]] = []
+    seen: Set[str] = set()
     for raw_line in section.splitlines():
         line = raw_line.rstrip()
         if not line.strip():
             continue
         if not line.startswith(("\t", "    ")):
             break
-        rows.append(line.strip())
+        text = line.strip()
+        #: 段后面紧跟堆栈（每行以 tab + at 开头），别把第一帧当成依赖。
+        if text.startswith("at "):
+            break
+        key = _norm(text)
+        if key and key not in seen:
+            seen.add(key)
+            rows.append(_dependency_row(text))
         if len(rows) >= MAX_MISSING:
             break
-    return _dedupe(rows)[:MAX_MISSING]
+    return rows
 
 
 def _extract_incompatible(texts: Dict[str, str]) -> List[str]:
@@ -333,16 +369,46 @@ def _extract_incompatible(texts: Dict[str, str]) -> List[str]:
     return _dedupe(rows)[:MAX_MISSING]
 
 
+def _jar_names(text: str) -> List[str]:
+    """从一段文本里取 jar 文件名（去掉 Windows / POSIX 路径前缀）。"""
+    names: List[str] = []
+    for raw in re.findall(r"[^\s\\/]+\.jar", text, re.IGNORECASE):
+        names.append(raw.strip())
+    return names
+
+
 def _extract_duplicates(texts: Dict[str, str]) -> List[str]:
-    """重复模组：`ModResolutionException: Duplicate ...` 行里的 jar 名。"""
+    """重复模组：四种加载器写法里的 jar 名 / mod id。
+
+    PCL-CE 的 `CrashEvidenceExtractor._ExtractDuplicateMods` 认这四样：
+    `DuplicateModsFoundException`、`Found a duplicate mod`、`Found duplicate mods`
+    与 `ModResolutionException: Duplicate`。FMCL 原先只认第四种，前三种在
+    Forge/NeoForge 的日志里很常见，一并补上。
+    """
     blob = _joined(texts, ("game_log", "crash_report"))
     jars: List[str] = []
+
     for match in re.finditer(r"ModResolutionException:\s*Duplicate[^\n]*", blob):
-        jars.extend(re.findall(r"[^\s\\/]+\.jar", match.group(0), re.IGNORECASE))
+        jars.extend(_jar_names(match.group(0)))
+
+    if "DuplicateModsFoundException" in blob:
+        section = _section_after(blob, "DuplicateModsFoundException", limit=20000)
+        for line in section.splitlines():
+            if re.match(r"\s+\w+\s*:\s*\S", line):
+                jars.extend(_jar_names(line))
+
+    if "Found a duplicate mod" in blob:
+        for match in re.finditer(r"Found a duplicate mod[^\n]*", blob):
+            jars.extend(_jar_names(match.group(0)))
+
+    if "Found duplicate mods" in blob:
+        section = _section_after(blob, "Found duplicate mods", limit=4000)
+        jars.extend(re.findall(r"Mod ID: '([^']+)' from mod files:", section))
+
     section = _section_after(blob, "Duplicate mods:", limit=2000)
     if section:
         for line in section.splitlines():
-            jars.extend(re.findall(r"[^\s\\/]+\.jar", line, re.IGNORECASE))
+            jars.extend(_jar_names(line))
             if len(jars) >= MAX_MISSING:
                 break
     return _dedupe(jars)[:MAX_MISSING]
@@ -356,6 +422,7 @@ _CONFIRMED_PATTERNS: Tuple[Tuple[str, str], ...] = (
     (r"Failed to create mod instance\.\s*ModId\s+([^\n\r]+?)\s+for\b", "mod init failed"),
     (r"Failed loading config file .+?\sfor modid\s+([^\n\r]+)", "config for modid"),
     (r"Multiple entries with same key:\s*([^=\n\r]+)", "duplicate registry key"),
+    (r"due to errors, provided by '([^']+)'", "fabric provided"),
 )
 
 

@@ -275,6 +275,21 @@ FluWindow {
         Qt.callLater(app.showNextServerExit)
     }
 
+    //: 关掉崩溃弹窗并清掉本次崩溃的临时状态。
+    //: 抽成函数是因为「去装缺失前置」也要走同一条关闭路径（跳转前先收起全屏遮罩）。
+    function closeCrashDialog() {
+        app.crashDialogVisible = false
+        app.crashAnalyzing = false
+        app.crashResultText = ""
+        app.crashResultBlocks = []
+        app.crashErrorText = ""
+        app.crashExporting = false
+        app.crashSharing = false
+        app.crashActionMessage = ""
+        app.crashActionLevel = "info"
+        app.crashShareUrl = ""
+    }
+
     function analyzeServerExit() {
         if (!app.serverExitVisible || app.serverExitAnalyzing)
             return
@@ -698,18 +713,7 @@ FluWindow {
         actionMessage: app.crashActionMessage
         actionLevel: app.crashActionLevel
         shareUrl: app.crashShareUrl
-        onCloseRequested: {
-            app.crashDialogVisible = false
-            app.crashAnalyzing = false
-            app.crashResultText = ""
-            app.crashResultBlocks = []
-            app.crashErrorText = ""
-            app.crashExporting = false
-            app.crashSharing = false
-            app.crashActionMessage = ""
-            app.crashActionLevel = "info"
-            app.crashShareUrl = ""
-        }
+        onCloseRequested: app.closeCrashDialog()
         onAnalyzeRequested: {
             if (typeof Home !== "undefined" && Home)
                 Home.requestCrashAnalysis()
@@ -717,6 +721,17 @@ FluWindow {
         onActionRequested: function (id) {
             if (typeof Home !== "undefined" && Home)
                 Home.crashAction(String(id))
+        }
+        //: 缺失依赖的「安装」：收起弹窗，带着实例的版本去资源浏览里搜这个 mod id。
+        //: 只带 version（版本 ID）—— 加载器由 ModBrowser.activate 从已装版本反推。
+        onDependencyInstallRequested: function (modId) {
+            var query = String(modId || "")
+            if (query.length === 0)
+                return
+            var version = String((app.crashInfo && app.crashInfo.instanceId) || "")
+            app.closeCrashDialog()
+            if (typeof Nav !== "undefined" && Nav)
+                Nav.push("resources/browse", {"version": version, "query": query})
         }
         onOpenFileRequested: function (kind) {
             if (typeof Home !== "undefined" && Home)

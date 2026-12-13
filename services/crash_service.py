@@ -1,6 +1,6 @@
 """崩溃诊断与 AI 分析。
 
-本模块负责：崩溃类型识别（``CRASH_TYPES``）、诊断（``diagnose_crash``）、
+本模块负责：崩溃原因诊断（规则与阶段机在 ``services.crash_rules``）、
 读取文件尾部（``read_file_tail``）、收集 AI 上下文（``collect_ai_context`` /
 ``collect_server_ai_context``）、以及 AI 分析的"建消息 + 发请求"
 （``analyze_crash`` / ``analyze_server_crash``）。
@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from logzero import logger
 
-from services import crash_actions, crash_mods
+from services import crash_actions, crash_mods, crash_rules
 from services.base import Service
 from services.errors import InvalidArgument, NetworkError, NotFound
 
@@ -83,112 +83,6 @@ def read_crash_texts(crash_files: Dict[str, Any], *, limit: int = CRASH_TEXT_LIM
     return texts
 
 
-#: 崩溃类型检测表。原为 ``CrashHandlerMixin.CRASH_TYPES``，**同一个 list 对象**：
-#: ``ui/app_crash.py`` 里仍然以 ``CRASH_TYPES = _CRASH_TYPES`` 绑定它，外部
-#: 通过 ``self.CRASH_TYPES`` / ``CrashHandlerMixin.CRASH_TYPES`` 看到的还是这一份。
-CRASH_TYPES = [
-    {
-        "name": "Mixin 错误",
-        "icon": "\U0001f9ec",
-        "required": ["org.spongepowered.asm.mixin"],
-        "optional": ["mixin apply for mod", ".mixins.json"],
-        "cause": "优化类模组（如 Sodium、OptiFine）在修改游戏底层代码时注入失败，可能因目标代码不存在、签名不匹配或版本错误。",
-        "advice": "检查崩溃报告中 .mixins.json 前的模组名，更新或移除该模组。",
-        "actions": ["disable_recent_mods", "open_instance_folder"],
-    },
-    {
-        "name": "模组加载异常",
-        "icon": "\u26a0\ufe0f",
-        "required": ["Mod Loading has failed", "net.minecraftforge.fml.LoadingFailedException"],
-        "optional": ["Could not execute entrypoint stage"],
-        "cause": "某个模组初始化失败（配置文件错误、注册表溢出等）。",
-        "advice": "查看崩溃报告中 Suspected Mod 字段或 Mod List 中标记为 E 的模组，更新或移除该模组。",
-        "actions": ["disable_recent_mods", "open_instance_folder"],
-    },
-    {
-        "name": "依赖缺失/版本错误",
-        "icon": "\U0001f517",
-        "required": ["ClassNotFoundException", "NoClassDefFoundError", "NoSuchMethodError", "NoSuchFieldError"],
-        "optional": ["Missing mod", "Requires", "depends"],
-        "cause": "缺少必需的模组、模组版本与游戏或其他模组不兼容，或 API 版本不匹配。",
-        "advice": "安装缺失的依赖模组，或更新相关模组到兼容版本。",
-        "actions": ["open_verify", "open_instance_folder"],
-    },
-    {
-        "name": "模组冲突",
-        "icon": "\u2694\ufe0f",
-        "required": ["Exception caught during firing event: null"],
-        "optional": ["conflict", "incompatible", "already registered", "Duplicate"],
-        "cause": "两个或多个模组同时修改同一游戏内容，或模组之间不兼容。",
-        "advice": "查看 Suspected Mods 字段，逐个禁用可疑模组定位冲突来源。",
-        "actions": ["disable_recent_mods", "open_instance_folder"],
-    },
-    {
-        "name": "内存溢出",
-        "icon": "\U0001f4be",
-        "required": ["java.lang.OutOfMemoryError"],
-        "optional": ["Unable to allocate", "heap space", "Metaspace", "GC overhead limit exceeded"],
-        "cause": "分配给 Minecraft 的内存不足、内存泄漏（通常由模组引起）或数据集过大。",
-        "advice": "在启动器设置中增加最大内存分配（建议 4-8GB），或检查是否有模组导致内存泄漏。",
-        "actions": ["disable_recent_mods", "open_instance_folder"],
-    },
-    {
-        "name": "渲染与图形错误",
-        "icon": "\U0001f3a8",
-        "required": ["OpenGL"],
-        "optional": ["GL error", "Shader", "Tesselator", "Rendering", "GPU", "Driver"],
-        "cause": "显卡驱动问题、过时的 OpenGL 版本、着色器编译错误或显卡不兼容。",
-        "advice": "更新显卡驱动，移除或更新光影/渲染优化模组，确保显卡支持所需 OpenGL 版本。",
-        "actions": ["open_instance_folder", "retry_launch"],
-    },
-    {
-        "name": "线程与并发错误",
-        "icon": "\U0001f9f5",
-        "required": ["ConcurrentModificationException"],
-        "optional": ["Deadlock", "Thread stuck", "Wait timed out"],
-        "cause": "模组在多线程环境下未正确处理同步。",
-        "advice": "更新相关模组，或尝试移除最近添加的模组。",
-        "actions": ["disable_recent_mods", "retry_launch"],
-    },
-    {
-        "name": "网络同步错误",
-        "icon": "\U0001f310",
-        "required": ["Connection refused"],
-        "optional": ["Read timed out", "Packet handler", "NetworkManager"],
-        "cause": "模组自定义网络包未正确注册、数据结构不一致或网络环境不稳定。",
-        "advice": "检查网络连接，更新涉及网络功能的模组。",
-        "actions": ["retry_launch", "open_instance_folder"],
-    },
-    {
-        "name": "世界生成错误",
-        "icon": "\U0001f5fa\ufe0f",
-        "required": ["World Generation"],
-        "optional": ["Chunk Loading", "Structure", "Biome", "Feature"],
-        "cause": "模组的生物群系、结构或特征注册错误、生成算法有 bug，或与其他修改世界生成的模组冲突。",
-        "advice": "更新涉及世界生成的模组，或创建新世界测试。",
-        "actions": ["open_instance_folder", "retry_launch"],
-    },
-    {
-        "name": "服务端/客户端逻辑错误",
-        "icon": "\U0001f9e9",
-        "required": ["Integrated Server"],
-        "optional": ["Dedicated Server", "Logic error"],
-        "cause": "模组未正确区分逻辑客户端与逻辑服务器，导致数据不同步。",
-        "advice": "更新相关模组，检查模组是否支持当前游戏版本。",
-        "actions": ["open_instance_folder", "retry_launch"],
-    },
-    {
-        "name": "Java 虚拟机崩溃",
-        "icon": "\U0001f4a5",
-        "required": ["SIGSEGV", "EXCEPTION_ACCESS_VIOLATION"],
-        "optional": ["Problematic frame", "fatal error"],
-        "cause": "Java 版本不兼容、JVM 参数错误、本地代码崩溃（通常由模组触发）或硬件/驱动问题。",
-        "advice": "更换兼容的 Java 版本，检查 JVM 参数，更新显卡驱动。",
-        "actions": ["change_java", "retry_launch"],
-    },
-]
-
-
 def read_file_tail(filepath: str, lines: int = 200) -> str:
     """读取文件最后 lines 行。
 
@@ -219,37 +113,26 @@ def read_file_tail(filepath: str, lines: int = 200) -> str:
     return ""
 
 
-def diagnose_crash(crash_files: dict, *, texts: Optional[Dict[str, str]] = None) -> list:
-    """根据崩溃日志内容分析崩溃类型，返回匹配到的崩溃类型列表。
+def diagnose_crash(
+    crash_files: dict,
+    *,
+    texts: Optional[Dict[str, str]] = None,
+    mod_analysis: Optional[Dict[str, Any]] = None,
+) -> list:
+    """根据崩溃材料判定崩溃原因，返回界面可直接渲染的诊断列表。
+
+    判定交给 `services.crash_rules` 的阶段机（Fatal → Primary → 堆栈 → Secondary），
+    这里只负责读盘，以及避免重复计算已经在别处算过的模组归因。
 
     Args:
         crash_files: 崩溃文件表（`crash_report` / `game_log` / `debug_log` /
             `jvm_crash_log` 的路径）。
         texts: 已经读好的文本。给了就不重复读盘（`describe_crash` 会复用同一份）。
+        mod_analysis: 已经算好的模组归因结果；不给就由 `crash_rules` 现算一份。
     """
-    combined_text = "\n".join((texts if texts is not None else read_crash_texts(crash_files)).values())
-    if not combined_text.strip():
-        return []
-
-    matched = []
-    for crash_type in CRASH_TYPES:
-        required_hits = sum(1 for kw in crash_type["required"] if kw in combined_text)
-        optional_hits = sum(1 for kw in crash_type["optional"] if kw in combined_text)
-        if required_hits > 0:
-            matched.append(
-                {
-                    "name": crash_type["name"],
-                    "icon": crash_type["icon"],
-                    "cause": crash_type["cause"],
-                    "advice": crash_type["advice"],
-                    "actions": list(crash_type.get("actions") or []),
-                    "score": required_hits + optional_hits * 0.5,
-                }
-            )
-
-    # 按匹配得分降序排列
-    matched.sort(key=lambda x: x["score"], reverse=True)
-    return matched[:3]  # 最多返回前 3 个最可能的崩溃类型
+    source = texts if texts is not None else read_crash_texts(crash_files)
+    findings = crash_rules.analyze(source, mod_analysis)
+    return crash_rules.describe(findings)
 
 
 def describe_crash(
@@ -259,29 +142,23 @@ def describe_crash(
     instance_id: str = "",
     mods_dir: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """把“崩溃文件 + 诊断结果”整理成界面能直接渲染的一份快照。
+    """把崩溃文件与诊断结果整理成界面能直接渲染的一份快照。
 
-    QML 只读这份普通字典，不需要知道 CRASH_TYPES 的 icon/score 细节；
-    icon 是 emoji（服务层的历史字段），这里刻意不往界面层透传。
+    QML 只读这份普通字典，不需要知道规则表与阶段机的细节。
 
-    `actions` 是"下一步"动作 id（见 `services/crash_actions.py`）：标签由桥补，
-    因为文案归界面层；这里是纯数据。
+    `diagnoses` 的每项是 `{causeId, name, cause, advice, evidence, actions}`：
+    文案已在服务层按当前语言取好（与 `diagnose_crash` 同源）；`actions` 只是 id，
+    标签由桥补 —— 动作文案归界面层。
+
+    `mods_dir` 只影响「疑似模组」区块的索引（能不能把线索解析成模组名），
+    不影响原因判定。
     """
     files = dict(crash_files or {})
     texts = read_crash_texts(files)
-    diagnoses = [
-        {
-            "name": str(item.get("name", "")),
-            "cause": str(item.get("cause", "")),
-            "advice": str(item.get("advice", "")),
-            "actions": list(item.get("actions") or []),
-            "score": float(item.get("score", 0.0) or 0.0),
-        }
-        for item in diagnose_crash(files, texts=texts)
-    ]
-    report = str(files.get("crash_report") or "")
-    #: "哪个模组 / 缺了什么"的结论；没有模组加载器时会是空表（不报错）。
+    #: 「哪个模组 / 缺了什么」的结论；没有模组加载器时会是空表（不报错）。
     mod_analysis = crash_mods.analyze(texts, mods_dir)
+    diagnoses = diagnose_crash(files, texts=texts, mod_analysis=mod_analysis)
+    report = str(files.get("crash_report") or "")
     return {
         "exitCode": int(exit_code),
         "instanceId": str(instance_id or ""),
@@ -1115,7 +992,6 @@ class CrashService(Service):
 
 __all__ = [
     "AI_ENDPOINT",
-    "CRASH_TYPES",
     "CrashService",
     "Transport",
     "analyze_crash",

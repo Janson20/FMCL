@@ -23,9 +23,10 @@ from pathlib import Path
 import pytest
 
 import structured_logger
+from services.crash_causes import CAUSES
+from services.crash_rules import RULES
 from services.crash_service import (
     AI_ENDPOINT,
-    CRASH_TYPES,
     CrashService,
     analyze_crash,
     analyze_server_crash,
@@ -114,6 +115,14 @@ def slog(monkeypatch):
     recorder = _SlogRecorder()
     monkeypatch.setattr(structured_logger, "slog", recorder)
     return recorder
+
+
+@pytest.fixture(autouse=True)
+def chinese_ui():
+    """诊断文案由服务层按当前语言取好：断言中文前先把语言钉成 zh_CN。"""
+    from services import i18n_service
+
+    i18n_service.init_i18n("zh_CN")
 
 
 @pytest.fixture(autouse=True)
@@ -273,46 +282,52 @@ class TestReadFileTail:
 
 
 class TestDiagnoseCrash:
+    """按阶段机判定：Fatal 有确定证据就不再往下猜。"""
+
     def test_mixin_crash_report(self, tmp_path):
         game = make_game_dir(tmp_path)
         report = write(game / "crash-reports" / "crash-2024-05-01_20.14.33-client.txt", MIXIN_CRASH_REPORT)
         result = diagnose_crash({"crash_report": str(report)})
-        assert [d["name"] for d in result] == ["Mixin 错误"]
-        # required 命中 1 个（org.spongepowered.asm.mixin）+ optional 命中 1 个（.mixins.json）。
-        # 注意 optional 里的 "mixin apply for mod" 是全小写，真实日志里是 "Mixin apply for mod"
-        # （首字母大写），`in` 区分大小写所以不命中 —— 既有行为，原样保留。
-        assert result[0]["score"] == 1 + 1 * 0.5
-        assert result[0]["icon"] == "\U0001f9ec"
-        assert result[0]["advice"] == "检查崩溃报告中 .mixins.json 前的模组名，更新或移除该模组。"
+        assert [d["name"] for d in result] == ["Mixin 注入失败"]
+        assert result[0]["causeId"] == "mod_mixin_failed"
+        assert result[0]["actions"] == ["disable_recent_mods", "open_instance_folder"]
 
     def test_oom_game_log(self, tmp_path):
         game = make_game_dir(tmp_path)
         log = write(game / "logs" / "latest.log", OOM_LATEST_LOG)
         result = diagnose_crash({"game_log": str(log)})
-        assert result[0]["name"] == "内存溢出"
-        # required 1（OutOfMemoryError）+ optional 3（Unable to allocate / heap space /
-        # GC overhead limit exceeded）
-        assert result[0]["score"] == 1 + 3 * 0.5
+        assert result[0]["name"] == "内存不足"
+        assert result[0]["causeId"] == "out_of_memory"
+        #: 证据保留命中的原始句子，界面直接显示。
+        assert "OutOfMemoryError" in result[0]["evidence"]
 
     def test_same_type_from_multiple_files_is_merged(self, tmp_path):
-        """同一类型出现在多份日志里，只算一次（文本先合并再匹配）。"""
+        """同一原因出现在多份日志里，只给一条诊断。"""
         game = make_game_dir(tmp_path)
         report = write(game / "crash-reports" / "crash.txt", MIXIN_CRASH_REPORT)
         log = write(game / "logs" / "latest.log", MIXIN_CRASH_REPORT)
         result = diagnose_crash({"crash_report": str(report), "game_log": str(log)})
-        assert [d["name"] for d in result] == ["Mixin 错误"]
+        assert [d["causeId"] for d in result] == ["mod_mixin_failed"]
 
-    def test_sorted_by_score_and_capped_at_three(self, tmp_path):
+    def test_fatal_evidence_stops_later_phases(self, tmp_path):
+        """OOM 是 Fatal 阶段的确定证据：后面的 Mixin 与 OpenGL 不再参与判定。"""
         game = make_game_dir(tmp_path)
         log = write(game / "logs" / "latest.log", KITCHEN_SINK_LOG)
         result = diagnose_crash({"game_log": str(log)})
-        # 渲染 2.5 > 模组加载异常 2.0 / 依赖缺失 2.0（同分稳定排序 → 保持 CRASH_TYPES 先后）
-        assert [d["name"] for d in result] == ["渲染与图形错误", "模组加载异常", "依赖缺失/版本错误"]
-        assert [d["score"] for d in result] == [2.5, 2.0, 2.0]
-        # 同一份日志里 "Mixin 错误" 也命中（1.5 分），但被 top-3 截掉了
+        assert [d["causeId"] for d in result] == ["out_of_memory"]
         assert "org.spongepowered.asm.mixin" in KITCHEN_SINK_LOG
-        assert "Mixin 错误" not in [d["name"] for d in result]
-        assert len(result) == 3, "最多只返回 3 条"
+
+    def test_primary_rules_run_when_fatal_is_clean(self, tmp_path):
+        """没有 Fatal 证据时继续走 Primary，并保留加载器的原始错误。"""
+        game = make_game_dir(tmp_path)
+        log = write(
+            game / "logs" / "latest.log",
+            "An exception was thrown, the game will display an error screen and halt.\n"
+            "java.lang.RuntimeException: broken recipe\n\tat cpw.mods.fml.common.Loader\n",
+        )
+        result = diagnose_crash({"game_log": str(log)})
+        assert [d["causeId"] for d in result] == ["forge_error"]
+        assert result[0]["evidence"] == "broken recipe"
 
     def test_empty_or_missing_inputs_return_empty_list(self, tmp_path):
         assert diagnose_crash({}) == []
@@ -327,23 +342,30 @@ class TestDiagnoseCrash:
         assert diagnose_crash({"crash_report": str(empty)}) == []
         assert diagnose_crash({"game_log": str(whitespace)}) == []
 
-    def test_irrelevant_log_matches_nothing(self, tmp_path):
-        log = write(tmp_path / "logs" / "latest.log", "[12:00:00] [main/INFO]: Hello world\n")
-        assert diagnose_crash({"game_log": str(log)}) == []
+    def test_unrecognized_log_says_unknown(self, tmp_path):
+        """有日志但没有任何已知特征时给一条「未确定原因」，而不是空列表。"""
+        log = write(
+            tmp_path / "logs" / "latest.log",
+            "[12:00:00] [main/INFO]: Hello world\n[12:00:01] [main/INFO]: Loading 214 mods:\n",
+        )
+        assert [d["causeId"] for d in diagnose_crash({"game_log": str(log)})] == ["unknown"]
 
     def test_debug_and_jvm_logs_are_scanned_too(self, tmp_path):
         debug = write(tmp_path / "logs" / "debug.log", "java.lang.OutOfMemoryError: Metaspace\n")
         jvm = write(tmp_path / "hs_err_pid1234.log", "SIGSEGV (0xb) at pc=0x00007f\nProblematic frame:\n")
-        names = [d["name"] for d in diagnose_crash({"debug_log": str(debug), "jvm_crash_log": str(jvm)})]
-        assert names == ["内存溢出", "Java 虚拟机崩溃"]
+        names = [d["causeId"] for d in diagnose_crash({"debug_log": str(debug), "jvm_crash_log": str(jvm)})]
+        assert names == ["out_of_memory"]
 
-    def test_crash_types_table_is_intact(self):
-        assert len(CRASH_TYPES) == 11
-        for entry in CRASH_TYPES:
-            #: `actions` 是批次 1 加的"下一步"动作 id 列表（见 services/crash_actions.py）
-            assert set(entry) == {"name", "icon", "required", "optional", "cause", "advice", "actions"}
-            assert entry["required"] and entry["optional"]
-            assert isinstance(entry["actions"], list)
+    def test_rule_catalog_is_complete(self):
+        """每条规则的原因都在目录里，每个原因的三个键与动作 id 都成立。"""
+        from services.crash_actions import ACTIONS
+
+        for rule in RULES:
+            assert rule.cause in CAUSES
+            assert rule.patterns and rule.sources
+        for cause in CAUSES.values():
+            assert cause.title_key == f"crash_cause_{cause.id}_title"
+            assert set(cause.actions) <= set(ACTIONS)
 
 
 # ─── collect_ai_context ─────────────────────────────────────

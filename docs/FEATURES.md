@@ -51,8 +51,14 @@
 - 游戏异常退出检测：退出码非 0，或退出码为 0 但本次启动后新生成崩溃报告 / `hs_err` 时弹出诊断窗，
   旧报告按启动时间过滤，正常退出与强制结束不误报。
 - 诊断窗显示退出码、崩溃报告、游戏日志与 JVM 崩溃日志入口；三种现场文件都不存在时仍提示可导出或分析。
-- 本地诊断基于关键词识别 11 类常见问题（Mixin、依赖缺失、内存溢出、模组冲突等），最多展示 3 条建议。
-- 模组归因：先从崩溃报告的 Fabric / Forge Mod 表、Forge debug 的 `valid mod file`、加载器日志的 `ModID:` 与实例 `mods/` 目录建立模组索引，再按证据分级定位：加载器点名（`Caught exception from`、`-- MOD`、`Failed to create mod instance`、`Failed loading config file ... for modid`）为高置信度；Mixin 失败按 `from mod` / `for mod ... failed` / `.mixins.json` 取线索；崩溃报告的 `Suspected Mods` 段单独一类；都拿不到时才用堆栈包名反查（过滤 JDK、Minecraft、加载器与通用词）。缺失依赖（`Missing or unsupported mandatory dependencies:`）、不兼容（`Incompatible mods found!`）与重复模组（`ModResolutionException: Duplicate`）单独列出原文。最多给 6 个疑似模组，没有加载器时不做归因。
+- 本地诊断按 PCL-CE 的规则目录分四阶段判定，命中确定级证据后不再往下猜（对应它的 `ShouldStop`），最多展示 5 条：
+  - 致命：内存不足与 32 位 Java 限制、Java 版本过高/不兼容/误用 JDK/OpenJ9、显卡驱动与 OpenGL、OptiFine 与 Forge 冲突或世界加载崩溃、Shaders 与 OptiFine 冲突、旧 Forge 配新 Java、Forge 参数重复或安装不完整、模组被解压成文件夹、缺少 MixinBootstrap、模组文件名非法、Night Config 读取失败、旧版 ID 上限、文件签名校验失败、手动调试崩溃；
+  - 主要：Mixin 注入失败、Forge/Fabric 的原始报错与 Fabric 给出的解决建议、崩溃报告 `Suspected Mods` 段标注的模组；
+  - 堆栈：关键词没能解析成模组时才单列，解析出的模组直接进「疑似模组」区块；
+  - 次要：游戏输出过短、模组解析失败、模组初始化失败、特定方块/实体导致的崩溃。
+  每条诊断给出标题、说明、建议与判定依据（命中的原始句子或方块坐标），文案随界面语言切换。
+- 模组归因：先从崩溃报告的 Fabric / Forge Mod 表、Forge debug 的 `valid mod file`、加载器日志的 `ModID:` 与实例 `mods/` 目录建立模组索引，再按证据分级定位：加载器点名（`Caught exception from`、`-- MOD`、`Failed to create mod instance`、`Failed loading config file ... for modid`）为高置信度；Mixin 失败按 `from mod` / `for mod ... failed` / `.mixins.json` 取线索；崩溃报告的 `Suspected Mods` 段单独一类；都拿不到时才用堆栈包名反查（过滤 JDK、Minecraft、加载器与通用词）。缺失依赖（`Missing or unsupported mandatory dependencies:`）、不兼容（`Incompatible mods found!`）与重复模组（`ModResolutionException: Duplicate`、`DuplicateModsFoundException`、`Found a duplicate mod`、`Found duplicate mods`）单独列出。缺失依赖解析成「mod id / 谁需要 / 要求版本 / 当前版本」四段，每行带「安装」按钮：跳到资源浏览并按该 mod id 搜索、沿用当前实例的游戏版本与加载器筛选。最多给 6 个疑似模组，没有加载器时不做归因。
+- 崩溃弹窗的模组区块统一成「行卡片 + 语义标签」：疑似模组、缺失依赖、不兼容、重复模组、相关关键词共用一套标题层级与卡片描边，语义色只出现在标签与按钮上。
 - 导出 ZIP：崩溃报告、游戏日志、debug 日志、JVM 崩溃日志、启动器日志与系统信息；临时文件写完再原子替换。
 - 上传游戏日志到 LogShare.CN，成功后自动复制分享链接；复制失败时显示可手动选中的链接。
 - 净读 AI 异步分析：结果按 Markdown 渲染，可保存为 UTF-8 无 BOM 的 TXT；未登录时按钮禁用并提示。

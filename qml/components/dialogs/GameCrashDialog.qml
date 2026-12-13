@@ -5,9 +5,10 @@
 //
 // 数据全部来自 Home 桥的崩溃快照：
 //   { exitCode, message, hasCrashReport, hasGameLog, hasDebugLog,
-//     hasJvmCrashLog, diagnoses: [{name, cause, advice}], canAnalyze }
-// 诊断文本由 services/crash_service.py 的 CRASH_TYPES 提供（服务层的中文数据，
-// 旧界面同样原样展示）；本组件不自己判崩溃类型。
+//     hasJvmCrashLog, diagnoses: [{causeId, name, cause, advice, evidence}],
+//     actions, modAnalysis, canAnalyze }
+// 诊断文本由 services/crash_causes.py 的键 + services/crash_rules.py 的阶段机产出，
+// 服务层已按当前语言取好文案；本组件不自己判崩溃类型。
 //
 // 导出/分享也是"桥做事、这里只发意图"：FileDialog 选完路径后发
 // exportRequested(path)，分享按钮发 shareRequested()；ZIP 打包与上传分别在
@@ -54,6 +55,8 @@ Item {
     signal copyRequested(string text)
     //: 崩溃弹窗里的"下一步"动作（禁用最近模组 / 重试启动 / 打开实例目录 / 换 Java / 校验文件）。
     signal actionRequested(string id)
+    //: 缺失依赖行里的「安装」：带着依赖的 mod id 去资源浏览里搜（由壳层跳转）。
+    signal dependencyInstallRequested(string modId)
 
     readonly property var diagnoses: (crashInfo && crashInfo.diagnoses) ? crashInfo.diagnoses : []
     //: 由桥补好 labelKey 的动作列表：`[{id, labelKey}]`。
@@ -104,19 +107,65 @@ Item {
         return value
     }
 
-    //: 「名称 (版本/文件) · 结论类型」
-    function modRowText(row) {
+    //: 结论类型的标签等级：语义色只出现在标签上，正文一律走文字色（五个分区块统一）。
+    function modReasonLevel(reason) {
+        var value = String(reason || "")
+        if (value === "confirmed")
+            return "error"
+        if (value === "mixin" || value === "suspected")
+            return "warning"
+        return "neutral"
+    }
+
+    //: 模组的第二行：版本 / 文件名。与名称相同就不重复显示（未解析出模组名时两者相等）。
+    function modDetailText(row) {
         if (!row)
             return ""
         var label = String(row.label || "")
         var version = String(row.version || "")
         var file = String(row.fileName || "")
-        var suffix = ""
-        if (version.length > 0)
-            suffix = " (" + version + ")"
-        else if (file.length > 0)
-            suffix = " (" + file + ")"
-        return label + suffix + " · " + modReasonText(row.reason)
+        var parts = []
+        if (version.length > 0 && version !== label)
+            parts.push(version)
+        if (file.length > 0 && file !== label && file !== version)
+            parts.push(file)
+        return parts.join(" · ")
+    }
+
+    //: 缺失依赖的第一行：mod id；解析不出来时退回加载器原文。
+    function dependencyTitle(row) {
+        if (!row)
+            return ""
+        var modId = String(row.modId || "")
+        return modId.length > 0 ? modId : String(row.raw || "")
+    }
+
+    //: 缺失依赖的第二行：谁需要 + 要求什么 + 当前是什么。
+    function dependencyDetail(row) {
+        if (!row)
+            return ""
+        var parts = []
+        var requester = String(row.requestedBy || "")
+        var expected = String(row.expected || "")
+        var actual = String(row.actual || "")
+        //: 解析不出字段的行只展示原文（标题就是 raw），不再编一句“当前未安装”。
+        if (requester.length === 0 && expected.length === 0 && actual.length === 0)
+            return ""
+        if (requester.length > 0)
+            parts.push((typeof Tr !== "undefined" && Tr) ? Tr.tf("crash_dep_required_by", {"name": requester}) : requester)
+        if (expected.length > 0)
+            parts.push((typeof Tr !== "undefined" && Tr) ? Tr.tf("crash_dep_expected", {"range": expected}) : expected)
+        var missing = actual.length === 0 || /MISSING|NOT FOUND/i.test(actual)
+        if (missing)
+            parts.push((typeof Tr !== "undefined" && Tr) ? (Tr.map["crash_dep_missing"] ?? "crash_dep_missing") : "crash_dep_missing")
+        else
+            parts.push((typeof Tr !== "undefined" && Tr) ? Tr.tf("crash_dep_actual", {"version": actual}) : actual)
+        return parts.join(" · ")
+    }
+
+    //: 有 mod id 才能给「安装」按钮（解析失败的行只展示原文，不乱跳）。
+    function dependencyInstallable(row) {
+        return !!(row && String(row.modId || "").length > 0)
     }
 
     FmCard {
@@ -169,25 +218,27 @@ Item {
             Layout.fillWidth: true
             spacing: Theme?.spacingXs ?? 4
 
+            //: 三个文件标签只表示"现场有什么"，不是严重程度 —— 统一中性色，
+            //: 把语义色留给下面的诊断与结论标签。
             FmTag {
                 objectName: "gameCrashReportTag"
                 visible: root.hasCrashReport
                 text: Tr?.map["crash_report"] ?? "crash_report"
-                level: "error"
+                level: "neutral"
             }
 
             FmTag {
                 objectName: "gameCrashLogTag"
                 visible: root.hasGameLog
                 text: Tr?.map["crash_game_log"] ?? "crash_game_log"
-                level: "warning"
+                level: "neutral"
             }
 
             FmTag {
                 objectName: "gameCrashJvmTag"
                 visible: root.hasJvmCrashLog
                 text: Tr?.map["crash_jvm_log"] ?? "crash_jvm_log"
-                level: "warning"
+                level: "neutral"
             }
 
             Item { Layout.fillWidth: true }
@@ -275,134 +326,313 @@ Item {
                                 font.pixelSize: Theme?.fontSizeSmall ?? 11
                                 wrapMode: Text.WordWrap
                             }
+
+                            //: 判定的依据（命中的原始句子 / 方块坐标 / 加载器原文），
+                            //: 由规则引擎截断后给过来，不再二次加工。
+                            Text {
+                                objectName: "gameCrashDiagnosisEvidence"
+                                width: parent.width
+                                visible: text.length > 0
+                                text: String(modelData.evidence || "")
+                                color: Theme?.textSecondary ?? "transparent"
+                                font.pixelSize: Theme?.fontSizeSmall ?? 11
+                                wrapMode: Text.WordWrap
+                            }
                         }
                     }
                 }
 
                 // ── 哪个模组 / 缺了什么（services/crash_mods.py 的结论）──
+                //: 五个分区块共用一种行卡片：标题 + 次要说明 + 语义标签 / 行内动作。
+                //: 语义色只出现在标签与按钮上，正文一律走文字色 —— 避免同一个弹窗里
+                //: 出现"红色正文 / 黄色正文 / 灰色正文"三种强调。
                 Column {
                     objectName: "gameCrashModAnalysis"
                     width: parent.width
                     visible: root.hasModAnalysis
-                    spacing: Theme?.spacingXs ?? 2
+                    spacing: Theme?.spacingMd ?? 12
 
-                    Text {
-                        objectName: "gameCrashModsTitle"
+                    // ── 疑似模组 ──
+                    Column {
+                        objectName: "gameCrashModsSection"
                         width: parent.width
                         visible: root.crashMods.length > 0
-                        text: Tr?.map["crash_mods_title"] ?? "crash_mods_title"
-                        color: Theme?.textPrimary ?? "transparent"
-                        font.pixelSize: Theme?.fontSizeSmall ?? 11
-                        font.bold: true
-                    }
+                        spacing: Theme?.spacingXs ?? 2
 
-                    Repeater {
-                        objectName: "gameCrashMods"
-                        model: root.crashMods
-
-                        delegate: Text {
-                            objectName: "gameCrashModRow"
+                        Text {
+                            objectName: "gameCrashModsTitle"
                             width: parent.width
-                            text: root.modRowText(modelData)
-                            color: Theme?.error ?? "transparent"
-                            font.pixelSize: Theme?.fontSizeSmall ?? 11
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-
-                    Text {
-                        objectName: "gameCrashMissingTitle"
-                        width: parent.width
-                        visible: root.crashMissing.length > 0
-                        text: Tr?.map["crash_missing_deps_title"] ?? "crash_missing_deps_title"
-                        color: Theme?.textPrimary ?? "transparent"
-                        font.pixelSize: Theme?.fontSizeSmall ?? 11
-                        font.bold: true
-                    }
-
-                    Repeater {
-                        objectName: "gameCrashMissingRows"
-                        model: root.crashMissing
-
-                        delegate: Text {
-                            objectName: "gameCrashMissingRow"
-                            width: parent.width
-                            text: String(modelData)
-                            color: Theme?.warning ?? "transparent"
-                            font.pixelSize: Theme?.fontSizeSmall ?? 11
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-
-                    Text {
-                        objectName: "gameCrashIncompatibleTitle"
-                        width: parent.width
-                        visible: root.crashIncompatible.length > 0
-                        text: Tr?.map["crash_incompatible_title"] ?? "crash_incompatible_title"
-                        color: Theme?.textPrimary ?? "transparent"
-                        font.pixelSize: Theme?.fontSizeSmall ?? 11
-                        font.bold: true
-                    }
-
-                    Repeater {
-                        objectName: "gameCrashIncompatibleRows"
-                        model: root.crashIncompatible
-
-                        delegate: Text {
-                            objectName: "gameCrashIncompatibleRow"
-                            width: parent.width
-                            text: String(modelData)
-                            color: Theme?.warning ?? "transparent"
-                            font.pixelSize: Theme?.fontSizeSmall ?? 11
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-
-                    Text {
-                        objectName: "gameCrashDuplicateTitle"
-                        width: parent.width
-                        visible: root.crashDuplicates.length > 0
-                        text: Tr?.map["crash_duplicates_title"] ?? "crash_duplicates_title"
-                        color: Theme?.textPrimary ?? "transparent"
-                        font.pixelSize: Theme?.fontSizeSmall ?? 11
-                        font.bold: true
-                    }
-
-                    Repeater {
-                        objectName: "gameCrashDuplicateRows"
-                        model: root.crashDuplicates
-
-                        delegate: Text {
-                            objectName: "gameCrashDuplicateRow"
-                            width: parent.width
-                            text: String(modelData)
-                            color: Theme?.warning ?? "transparent"
-                            font.pixelSize: Theme?.fontSizeSmall ?? 11
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-
-                    Text {
-                        objectName: "gameCrashKeywordTitle"
-                        width: parent.width
-                        visible: root.crashKeywords.length > 0
-                        text: Tr?.map["crash_keywords_title"] ?? "crash_keywords_title"
-                        color: Theme?.textPrimary ?? "transparent"
-                        font.pixelSize: Theme?.fontSizeSmall ?? 11
-                        font.bold: true
-                    }
-
-                    Repeater {
-                        objectName: "gameCrashKeywordRows"
-                        model: root.crashKeywords
-
-                        delegate: Text {
-                            objectName: "gameCrashKeywordRow"
-                            width: parent.width
-                            text: String(modelData)
+                            text: Tr?.map["crash_mods_title"] ?? "crash_mods_title"
                             color: Theme?.textSecondary ?? "transparent"
                             font.pixelSize: Theme?.fontSizeSmall ?? 11
-                            wrapMode: Text.WordWrap
+                            font.bold: true
+                        }
+
+                        Repeater {
+                            objectName: "gameCrashMods"
+                            model: root.crashMods
+
+                            delegate: Rectangle {
+                                objectName: "gameCrashModRow"
+                                required property var modelData
+
+                                width: parent.width
+                                height: modRowLayout.implicitHeight + 2 * (Theme?.spacingSm ?? 8)
+                                radius: Theme?.radiusMd ?? 6
+                                color: Theme?.bgMedium ?? "transparent"
+                                border.width: 1
+                                border.color: Theme?.cardBorder ?? "transparent"
+
+                                RowLayout {
+                                    id: modRowLayout
+                                    anchors.fill: parent
+                                    anchors.margins: Theme?.spacingSm ?? 8
+                                    spacing: Theme?.spacingSm ?? 8
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Theme?.spacingXs ?? 2
+
+                                        Text {
+                                            objectName: "gameCrashModName"
+                                            Layout.fillWidth: true
+                                            text: String(modelData.label || "")
+                                            color: Theme?.textPrimary ?? "transparent"
+                                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                                            font.bold: true
+                                            wrapMode: Text.WordWrap
+                                        }
+
+                                        Text {
+                                            objectName: "gameCrashModDetail"
+                                            Layout.fillWidth: true
+                                            visible: text.length > 0
+                                            text: root.modDetailText(modelData)
+                                            color: Theme?.textSecondary ?? "transparent"
+                                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+
+                                    FmTag {
+                                        objectName: "gameCrashModReason"
+                                        Layout.alignment: Qt.AlignTop
+                                        text: root.modReasonText(modelData.reason)
+                                        level: root.modReasonLevel(modelData.reason)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ── 缺失依赖（每行给一个「安装」出口）──
+                    Column {
+                        objectName: "gameCrashMissingSection"
+                        width: parent.width
+                        visible: root.crashMissing.length > 0
+                        spacing: Theme?.spacingXs ?? 2
+
+                        Text {
+                            objectName: "gameCrashMissingTitle"
+                            width: parent.width
+                            text: Tr?.map["crash_missing_deps_title"] ?? "crash_missing_deps_title"
+                            color: Theme?.textSecondary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                            font.bold: true
+                        }
+
+                        Repeater {
+                            objectName: "gameCrashMissingRows"
+                            model: root.crashMissing
+
+                            delegate: Rectangle {
+                                objectName: "gameCrashMissingRow"
+                                required property var modelData
+
+                                width: parent.width
+                                height: missingRowLayout.implicitHeight + 2 * (Theme?.spacingSm ?? 8)
+                                radius: Theme?.radiusMd ?? 6
+                                color: Theme?.bgMedium ?? "transparent"
+                                border.width: 1
+                                border.color: Theme?.cardBorder ?? "transparent"
+
+                                RowLayout {
+                                    id: missingRowLayout
+                                    anchors.fill: parent
+                                    anchors.margins: Theme?.spacingSm ?? 8
+                                    spacing: Theme?.spacingSm ?? 8
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Theme?.spacingXs ?? 2
+
+                                        Text {
+                                            objectName: "gameCrashMissingName"
+                                            Layout.fillWidth: true
+                                            text: root.dependencyTitle(modelData)
+                                            color: Theme?.textPrimary ?? "transparent"
+                                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                                            font.bold: true
+                                            wrapMode: Text.WordWrap
+                                        }
+
+                                        Text {
+                                            objectName: "gameCrashMissingDetail"
+                                            Layout.fillWidth: true
+                                            visible: text.length > 0
+                                            text: root.dependencyDetail(modelData)
+                                            color: Theme?.textSecondary ?? "transparent"
+                                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+
+                                    FmTag {
+                                        objectName: "gameCrashMissingBadge"
+                                        Layout.alignment: Qt.AlignTop
+                                        visible: !root.dependencyInstallable(modelData)
+                                        text: Tr?.map["crash_dep_badge_missing"] ?? "crash_dep_badge_missing"
+                                        level: "error"
+                                    }
+
+                                    FmButton {
+                                        objectName: "gameCrashMissingInstall"
+                                        visible: root.dependencyInstallable(modelData)
+                                        Layout.alignment: Qt.AlignVCenter
+                                        primary: false
+                                        iconName: "download"
+                                        text: Tr?.map["crash_dep_install"] ?? "crash_dep_install"
+                                        onClicked: root.dependencyInstallRequested(String(modelData.modId || ""))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ── 不兼容 ──
+                    Column {
+                        objectName: "gameCrashIncompatibleSection"
+                        width: parent.width
+                        visible: root.crashIncompatible.length > 0
+                        spacing: Theme?.spacingXs ?? 2
+
+                        Text {
+                            objectName: "gameCrashIncompatibleTitle"
+                            width: parent.width
+                            text: Tr?.map["crash_incompatible_title"] ?? "crash_incompatible_title"
+                            color: Theme?.textSecondary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                            font.bold: true
+                        }
+
+                        Repeater {
+                            objectName: "gameCrashIncompatibleRows"
+                            model: root.crashIncompatible
+
+                            delegate: Rectangle {
+                                objectName: "gameCrashIncompatibleRow"
+                                required property var modelData
+
+                                width: parent.width
+                                height: incompatibleText.implicitHeight + 2 * (Theme?.spacingSm ?? 8)
+                                radius: Theme?.radiusMd ?? 6
+                                color: Theme?.bgMedium ?? "transparent"
+                                border.width: 1
+                                border.color: Theme?.cardBorder ?? "transparent"
+
+                                Text {
+                                    id: incompatibleText
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: Theme?.spacingSm ?? 8
+                                    text: String(modelData)
+                                    color: Theme?.textPrimary ?? "transparent"
+                                    font.pixelSize: Theme?.fontSizeSmall ?? 11
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+                    }
+
+                    // ── 重复模组 ──
+                    Column {
+                        objectName: "gameCrashDuplicateSection"
+                        width: parent.width
+                        visible: root.crashDuplicates.length > 0
+                        spacing: Theme?.spacingXs ?? 2
+
+                        Text {
+                            objectName: "gameCrashDuplicateTitle"
+                            width: parent.width
+                            text: Tr?.map["crash_duplicates_title"] ?? "crash_duplicates_title"
+                            color: Theme?.textSecondary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                            font.bold: true
+                        }
+
+                        Repeater {
+                            objectName: "gameCrashDuplicateRows"
+                            model: root.crashDuplicates
+
+                            delegate: Rectangle {
+                                objectName: "gameCrashDuplicateRow"
+                                required property var modelData
+
+                                width: parent.width
+                                height: duplicateText.implicitHeight + 2 * (Theme?.spacingSm ?? 8)
+                                radius: Theme?.radiusMd ?? 6
+                                color: Theme?.bgMedium ?? "transparent"
+                                border.width: 1
+                                border.color: Theme?.cardBorder ?? "transparent"
+
+                                Text {
+                                    id: duplicateText
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: Theme?.spacingSm ?? 8
+                                    text: String(modelData)
+                                    color: Theme?.textPrimary ?? "transparent"
+                                    font.pixelSize: Theme?.fontSizeSmall ?? 11
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+                    }
+
+                    // ── 相关关键词（标签流）──
+                    Column {
+                        objectName: "gameCrashKeywordSection"
+                        width: parent.width
+                        visible: root.crashKeywords.length > 0
+                        spacing: Theme?.spacingXs ?? 2
+
+                        Text {
+                            objectName: "gameCrashKeywordTitle"
+                            width: parent.width
+                            text: Tr?.map["crash_keywords_title"] ?? "crash_keywords_title"
+                            color: Theme?.textSecondary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeSmall ?? 11
+                            font.bold: true
+                        }
+
+                        Flow {
+                            objectName: "gameCrashKeywordFlow"
+                            width: parent.width
+                            spacing: Theme?.spacingXs ?? 4
+
+                            Repeater {
+                                objectName: "gameCrashKeywordRows"
+                                model: root.crashKeywords
+
+                                delegate: FmTag {
+                                    objectName: "gameCrashKeywordRow"
+                                    required property var modelData
+                                    text: String(modelData)
+                                    level: "neutral"
+                                }
+                            }
                         }
                     }
                 }
@@ -505,7 +735,9 @@ Item {
 
                 delegate: FmButton {
                     objectName: "gameCrashNextAction-" + String(modelData.id)
-                    primary: index === 0
+                    //: 全弹窗只留一个主按钮（右下角 AI 分析）；下一步动作统一次按钮，
+                    //: 否则一排里出现两颗强调色按钮，视觉上分不出主次。
+                    primary: false
                     text: Tr ? (Tr.map[String(modelData.labelKey)] ?? String(modelData.labelKey))
                              : String(modelData.labelKey)
                     enabled: !root.busy

@@ -65,6 +65,14 @@ FmPage {
         return String(raw.loader || "");
     }
 
+    //: 路由给的初始关键词（崩溃弹窗的「安装缺失前置」会带着 mod id 过来）。
+    function wantedQuery() {
+        var raw = page.routeParams;
+        if (raw === undefined || raw === null)
+            return "";
+        return String(raw.query || "");
+    }
+
     onRouteParamsChanged: page.activateFromRoute()
     onRouteIdChanged: page.activateFromRoute()
     Component.onCompleted: page.activateFromRoute()
@@ -81,14 +89,29 @@ FmPage {
     function activateFromRoute() {
         if (!page.live)
             return;
+        //: 路由带关键词时先把搜索框与桥都改成它：「autoSearch()」只看"搜过没有"，
+        //: 不读搜索框，所以这里显式发一次搜索，避免搜出上一次的关键词。
+        var query = page.wantedQuery();
+        if (query.length > 0)
+            searchField.text = query;
         ModBrowser.activate(page.wantedVersion(), page.wantedLoader());
         ModBrowser.loadVersionChoices();
+        if (query.length > 0) {
+            ModBrowser.setTab("mods");
+            ModBrowser.setQuery(query);
+            Qt.callLater(function () { ModBrowser.search() });
+            return;
+        }
         Qt.callLater(page.autoSearch);
     }
 
     //: 只在"还没搜过"（`idle`）时自动搜 —— 从详情页返回或再次进入时结果还在，不重复联网
     function autoSearch() {
         if (!page.live)
+            return;
+        //: 路由带关键词时由 activateFromRoute 显式搜索：这里再搜一次就是两次请求
+        //: （页面创建与 routeParams 写入是两步，两个 callLater 会各跑一遍）。
+        if (page.wantedQuery().length > 0)
             return;
         if (ModBrowser.loadState === "idle")
             ModBrowser.search();

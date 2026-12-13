@@ -14,8 +14,8 @@
 | `change_java` | 跳转「设置 → Java」 | 不适用 |
 | `open_verify` | 触发该实例的文件校验并跳转版本详情 | 不适用 |
 
-动作与崩溃类型的对应关系写在 `CRASH_TYPES` 的 `actions` 字段里（见
-`services/crash_service.py`），本模块只负责"去重取前三个"与"真的去做"。
+动作与崩溃原因的对应关系写在 `services/crash_causes.py` 的 `CAUSES` 表里
+（每个原因带一组 `actions`），本模块只负责"去重取前三个"与"真的去做"。
 """
 from __future__ import annotations
 
