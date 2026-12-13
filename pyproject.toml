@@ -1,6 +1,6 @@
 [project]
 name = "fmcl"
-version = "3.0.0"
+version = "3.0.1"
 description = "Fusion Minecraft Launcher - A Qt Quick (QML) Minecraft launcher with version and modpack management, servers, backups, music, achievements and an AI assistant"
 readme = "README.md"
 license = {text = "GPL-3.0-only"}
