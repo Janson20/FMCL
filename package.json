@@ -1,6 +1,6 @@
 {
   "name": "fmcl",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Fusion Minecraft Launcher - A Qt Quick (QML) Minecraft launcher with version and modpack management, servers, backups, music, achievements and an AI assistant",
   "private": true,
   "scripts": {
