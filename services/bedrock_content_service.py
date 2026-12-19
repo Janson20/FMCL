@@ -7,13 +7,16 @@
 
 from __future__ import annotations
 
+import json
 import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from logzero import logger
 
-from launcher.bedrock import addons, data, worlds
+from launcher.bedrock import addon_sources, addons, data, pack_update, version_compat, worlds
 from launcher.bedrock.data import ContentPaths, DataRoot
 from services.base import Service
 
@@ -36,6 +39,7 @@ class BedrockContentService(Service):
         self._startfile = startfile
         self._config_provider = config_provider
         self._trash_provider = trash_provider
+        self._game_version = ""
 
     # ─── 惰性依赖 ────────────────────────────────────────────
 
@@ -90,6 +94,8 @@ class BedrockContentService(Service):
             "path": str(row.get("path", "") or ""),
         }
         root = data.resolve_root(info, self.preferred_user(info))
+        if root.available:
+            self._game_version = str(info.get("version", "") or "")
         return {"ok": True, "instance": info, "data_root": root}
 
     def select_data_user(self, info: Mapping[str, Any], user: str) -> Dict[str, Any]:
@@ -113,8 +119,41 @@ class BedrockContentService(Service):
 
     # ─── 扫描 / 导入 / 导出 ──────────────────────────────────
 
+    def _base_dir(self) -> Path:
+        try:
+            return Path(getattr(self._config(), "base_dir", Path.cwd()) or Path.cwd())
+        except Exception:  # noqa: BLE001
+            return Path.cwd()
+
+    def _attach_sources(self, pack_data: Dict[str, Any]) -> None:
+        """给扫描出的附加包标注在线来源；手动导入的显示为手动安装。"""
+        try:
+            installs = addon_sources.read_sources(self._base_dir())
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("读取附加包来源记录失败: %s", exc)
+            installs = []
+        index = addon_sources.index_by_uuid(installs)
+        for kind in addons.KINDS:
+            for row in pack_data.get(kind) or []:
+                row.setdefault("sourceProvider", "manual")
+                row.setdefault("sourceTitle", "")
+                row.setdefault("sourceInstallId", "")
+                row.setdefault("sourceVersionLabel", "")
+                row.setdefault("sourceProjectId", 0)
+                row.setdefault("sourceFileId", 0)
+                source = index.get(str(row.get("uuid", "") or "").strip().lower())
+                if source is None:
+                    continue
+                row["sourceProvider"] = str(source.get("provider", "curseforge") or "curseforge")
+                row["sourceTitle"] = str(source.get("title", "") or "")
+                row["sourceInstallId"] = str(source.get("id", "") or "")
+                row["sourceVersionLabel"] = str(source.get("versionLabel", "") or "")
+                row["sourceProjectId"] = int(source.get("projectId", 0) or 0)
+                row["sourceFileId"] = int(source.get("fileId", 0) or 0)
+
     def scan(self, paths: ContentPaths) -> Dict[str, Any]:
         pack_data = addons.scan_installed(paths)
+        self._attach_sources(pack_data)
         world_rows = worlds.scan_worlds(paths, with_size=False)
         return {"worlds": world_rows, "packs": pack_data, "invalid": list(pack_data.get("invalid", []))}
 
@@ -235,6 +274,300 @@ class BedrockContentService(Service):
         installed = list(scanned.get(kind, []))
         outcome = worlds.set_world_pack(folder, kind, pack_uuid, bool(enabled), installed)
         return outcome
+
+    # ─── 来源、检查更新与事务更新 ───────────────────────────
+
+    def _pack_trash_callback(self) -> Callable[[Path], bool]:
+        def callback(path: Path) -> bool:
+            trash = self._trash()
+            if trash is None:
+                return False
+            try:
+                trash.send(path, "bedrock_pack", name=path.name)
+                return True
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("旧附加包移入回收站失败 %s: %s", path, exc)
+                return False
+
+        return callback
+
+    def count_affected_worlds(self, paths: ContentPaths, pack_uuids: Iterable[str]) -> int:
+        wanted = {str(item or "").strip().lower() for item in (pack_uuids or ()) if str(item or "").strip()}
+        if not wanted:
+            return 0
+        root = Path(paths.worlds)
+        try:
+            children = [entry for entry in root.iterdir() if entry.is_dir() and not entry.name.startswith(".")]
+        except OSError:
+            return 0
+        count = 0
+        for world in children:
+            if not (world / "level.dat").is_file():
+                continue
+            matched = False
+            for filename in worlds.WORLD_PACK_FILES.values():
+                path = world / filename
+                if not path.is_file():
+                    continue
+                try:
+                    loaded = json.loads(path.read_text(encoding="utf-8-sig"))
+                except (OSError, ValueError):
+                    continue
+                if not isinstance(loaded, list):
+                    continue
+                for entry in loaded:
+                    if isinstance(entry, dict) and str(entry.get("pack_id", "") or "").strip().lower() in wanted:
+                        matched = True
+                        break
+                if matched:
+                    break
+            if matched:
+                count += 1
+        return count
+
+    def check_updates(
+        self,
+        paths: ContentPaths,
+        *,
+        game_version: str = "",
+        progress: Optional[Callable[[int, int], None]] = None,
+        cancel: Optional[Callable[[], bool]] = None,
+    ) -> Dict[str, Any]:
+        """逐个在线来源检查可用更新；单个来源失败不影响其他来源。"""
+        base = self._base_dir()
+        try:
+            installs = addon_sources.read_sources(base)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("读取附加包来源记录失败: %s", exc)
+            installs = []
+        scan = addons.scan_installed(paths, with_icons=False)
+        installed_uuids = {
+            str(entry.get("uuid", "") or "").strip().lower()
+            for kind in addons.KINDS
+            for entry in (scan.get(kind) or [])
+        }
+        active: List[Dict[str, Any]] = []
+        expired: List[str] = []
+        for install in installs:
+            uuids = [str(item or "").strip().lower() for item in install.get("packUuids") or [] if str(item or "")]
+            if uuids and any(item in installed_uuids for item in uuids):
+                active.append(install)
+            else:
+                expired.append(str(install.get("id", "") or ""))
+        try:
+            import curseforge as cf
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("加载 CurseForge 模块失败: %s", exc)
+            return {"ok": False, "error": "network_error", "results": [], "expired": expired}
+        try:
+            configured = bool(cf.is_configured())
+        except Exception:  # noqa: BLE001
+            configured = False
+        if not configured:
+            return {"ok": False, "error": "not_configured", "results": [], "expired": expired}
+        version = str(game_version or self._game_version or "").strip()
+        total = len(active)
+
+        def _check_one(index: int, install: Dict[str, Any]) -> Dict[str, Any]:
+            title = str(install.get("title", "") or "")
+            row: Dict[str, Any] = {
+                "installId": str(install.get("id", "") or ""),
+                "projectId": int(install.get("projectId", 0) or 0),
+                "title": title,
+                "currentFileId": int(install.get("fileId", 0) or 0),
+                "currentVersionLabel": str(install.get("versionLabel", "") or ""),
+                "ok": True,
+                "error": "",
+                "updatable": False,
+                "latestFileId": 0,
+                "latestVersionLabel": "",
+                "latestFileName": "",
+                "latestFileDate": "",
+                "worldCount": 0,
+            }
+            if callable(cancel) and cancel():
+                row["ok"] = False
+                row["error"] = "cancelled"
+                return row
+            try:
+                files = list(cf.get_bedrock_files(int(install.get("projectId", 0) or 0)) or [])
+                compatible = [
+                    item
+                    for item in files
+                    if isinstance(item, dict) and version_compat.is_compatible(item.get("gameVersions") or [], version)
+                ]
+                current_id = int(install.get("fileId", 0) or 0)
+                current_file = next((item for item in files if int(item.get("id", 0) or 0) == current_id), None)
+                candidates = [
+                    item
+                    for item in compatible
+                    if int(item.get("id", 0) or 0) != current_id and int(item.get("id", 0) or 0) > 0
+                ]
+                if candidates:
+                    latest = max(
+                        candidates, key=lambda item: (str(item.get("fileDate", "") or ""), int(item.get("id", 0) or 0))
+                    )
+                    latest_id = int(latest.get("id", 0) or 0)
+                    latest_date = str(latest.get("fileDate", "") or "")
+                    current_date = str((current_file or {}).get("fileDate", "") or "")
+                    newer = current_file is None or not current_date or latest_date > current_date
+                    if newer and latest_id != current_id:
+                        row["updatable"] = True
+                        row["latestFileId"] = latest_id
+                        row["latestVersionLabel"] = str(
+                            latest.get("displayName") or latest.get("fileName") or latest_id
+                        )
+                        row["latestFileName"] = str(latest.get("fileName", "") or "")
+                        row["latestFileDate"] = latest_date
+                        row["worldCount"] = self.count_affected_worlds(paths, install.get("packUuids") or [])
+            except Exception as exc:  # noqa: BLE001
+                code = str(getattr(exc, "code", "") or "network_error")
+                row["ok"] = False
+                row["error"] = code
+                logger.warning("检查附加包更新失败 project=%s code=%s", install.get("projectId", 0), code)
+            if callable(progress):
+                progress(index + 1, total)
+            return row
+
+        rows: List[Dict[str, Any]] = []
+        if active:
+            with ThreadPoolExecutor(max_workers=4, thread_name_prefix="bedrock-update-check") as pool:
+                futures = [pool.submit(_check_one, idx, install) for idx, install in enumerate(active)]
+                for future in futures:
+                    try:
+                        rows.append(future.result())
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("检查附加包更新任务失败: %s", exc)
+                        rows.append(
+                            {
+                                "installId": "",
+                                "ok": False,
+                                "error": "network_error",
+                                "updatable": False,
+                                "worldCount": 0,
+                            }
+                        )
+        return {"ok": True, "error": "", "results": rows, "expired": expired}
+
+    def update_install(
+        self,
+        paths: ContentPaths,
+        install_id: str,
+        file_id: int,
+        *,
+        game_version: str = "",
+        progress: Optional[Callable[[int, int], None]] = None,
+        cancel: Optional[Callable[[], bool]] = None,
+        is_running: Optional[Callable[[], bool]] = None,
+    ) -> Dict[str, Any]:
+        """下载并校验目标文件，事务替换已安装包并同步世界启用版本。"""
+        if callable(is_running):
+            try:
+                if is_running():
+                    return {"ok": False, "error": "game_running"}
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("检查基岩版运行状态失败（按运行中处理）: %s", exc)
+                return {"ok": False, "error": "game_running"}
+        if callable(cancel) and cancel():
+            return {"ok": False, "error": "cancelled"}
+        base = self._base_dir()
+        install = addon_sources.get_install(str(install_id or ""), base)
+        if install is None:
+            return {"ok": False, "error": "source_missing"}
+        old_uuids = [str(item or "").strip().lower() for item in install.get("packUuids") or [] if str(item or "")]
+        if not old_uuids:
+            return {"ok": False, "error": "structure_changed"}
+        try:
+            import curseforge as cf
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("加载 CurseForge 模块失败: %s", exc)
+            return {"ok": False, "error": "network_error"}
+        try:
+            if not cf.is_configured():
+                return {"ok": False, "error": "not_configured"}
+        except Exception:  # noqa: BLE001
+            return {"ok": False, "error": "not_configured"}
+        project_id = int(install.get("projectId", 0) or 0)
+        try:
+            raw_project = cf.get_project_info(project_id)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("获取更新项目信息失败: %s", type(exc).__name__)
+            return {"ok": False, "error": str(getattr(exc, "code", "") or "network_error")}
+        if isinstance(raw_project, dict):
+            raw_game = raw_project.get("gameId")
+            if raw_game not in (None, "", 0, "0"):
+                try:
+                    if int(raw_game) != 78022:
+                        return {"ok": False, "error": "not_bedrock"}
+                except (TypeError, ValueError):
+                    pass
+        try:
+            files = list(cf.get_bedrock_files(project_id) or [])
+        except Exception as exc:  # noqa: BLE001
+            code = str(getattr(exc, "code", "") or "network_error")
+            logger.warning("获取更新文件列表失败: %s", code)
+            return {"ok": False, "error": code}
+        record = next((item for item in files if int(item.get("id", 0) or 0) == int(file_id or 0)), None)
+        if record is None:
+            return {"ok": False, "error": "file_missing"}
+        raw_game = record.get("gameId")
+        if raw_game not in (None, "", 0, "0"):
+            try:
+                if int(raw_game) != 78022:
+                    return {"ok": False, "error": "not_bedrock"}
+            except (TypeError, ValueError):
+                pass
+        from services.bedrock_browse_service import download_verified_file
+
+        downloaded = download_verified_file(cf, base, project_id, record, progress=progress, cancel=cancel)
+        if not downloaded.get("ok"):
+            return {"ok": False, "error": str(downloaded.get("error", "download_failed"))}
+        archive_path = Path(downloaded["path"])
+        try:
+            outcome = pack_update.transactional_update(
+                paths,
+                archive_path,
+                old_uuids,
+                progress=progress,
+                cancel=cancel,
+                trash_callback=self._pack_trash_callback(),
+            )
+            if not outcome.get("ok"):
+                return {
+                    "ok": False,
+                    "error": str(outcome.get("error", "update_failed")),
+                    "missing": outcome.get("missing", []),
+                }
+            changes: Dict[str, Any] = {
+                "fileId": int(file_id or 0),
+                "fileName": str(downloaded.get("fileName", "") or ""),
+                "sha1": str(downloaded.get("sha1", "") or ""),
+                "versionLabel": str(record.get("displayName") or record.get("fileName") or ""),
+                "packUuids": list(outcome.get("packUuids") or []),
+                "installedAt": datetime.now(timezone.utc).isoformat(),
+            }
+            if game_version:
+                changes["gameVersion"] = str(game_version)
+            updated = addon_sources.update_install(str(install.get("id", "")), changes, base)
+            source_saved = updated is not None
+            if not source_saved:
+                logger.warning("更新后写入来源记录失败 install=%s", install.get("id", ""))
+            return {
+                "ok": True,
+                "error": "",
+                "title": str((updated or install).get("title", "") or ""),
+                "versionLabel": changes["versionLabel"],
+                "packs": list(outcome.get("packs") or []),
+                "packUuids": changes["packUuids"],
+                "worldsUpdated": int(outcome.get("worldCount", 0) or 0),
+                "sourceSaved": source_saved,
+                "sourceError": "" if source_saved else "source_write_failed",
+            }
+        finally:
+            try:
+                archive_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     # ─── 删除 / 打开 ────────────────────────────────────────
 

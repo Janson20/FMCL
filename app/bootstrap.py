@@ -39,6 +39,8 @@ SERVICE_FACTORIES: Tuple[Tuple[str, str], ...] = (
     ("bedrock", "services.bedrock_service:BedrockService"),
     ("bedrock_content", "services.bedrock_content_service:BedrockContentService"),
     ("bedrock_backup", "services.bedrock_backup_service:BedrockBackupService"),
+    ("bedrock_accounts", "services.bedrock_account_service:BedrockAccountService"),
+    ("bedrock_browse", "services.bedrock_browse_service:BedrockBrowseService"),
     ("crash", "services.crash_service:CrashService"),
     ("game", "services.game_service:GameService"),
     ("game_dir", "services.game_dir_service:GameDirService"),

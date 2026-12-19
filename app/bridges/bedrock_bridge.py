@@ -34,6 +34,8 @@ TASK_PLAN = "bedrock.plan"
 TASK_INSTALL = "bedrock.install"
 TASK_LAUNCH = "bedrock.launch"
 TASK_REMOVE = "bedrock.remove"
+TASK_ACCOUNT_ADD = "bedrock.account.add"
+TASK_ACCOUNT_RELOGIN = "bedrock.account.relogin"
 
 TYPE_KEYS = {"release": "bedrock_type_release", "preview": "bedrock_type_preview", "beta": "bedrock_type_beta"}
 
@@ -47,6 +49,7 @@ class BedrockBridge(QObject):
     progressChanged = Signal()
     pendingChanged = Signal()
     msaChanged = Signal()
+    accountsChanged = Signal()
     statusMessage = Signal(str, str)
     noticeRequested = Signal(str, str)
     msaCodeReady = Signal(str, str)
@@ -86,6 +89,15 @@ class BedrockBridge(QObject):
         self._msa_pending = False
         self._msa_code = ""
         self._msa_uri = ""
+        self._account_service: Any = None
+        self._accounts: List[Dict[str, Any]] = []
+        self._launch_mode = "system"
+        self._selected_account: Dict[str, Any] = {}
+        self._accounts_busy = False
+        self._account_error = ""
+        self._account_token = 0
+        self._account_action = ""
+        self._account_target = ""
 
         self._installed_token = 0
         self._available_token = 0
@@ -105,6 +117,7 @@ class BedrockBridge(QObject):
         self._service = self._service_of(context, "bedrock") or BedrockService()
         self._tasks = getattr(context, "tasks", None) if context is not None else None
         self._launcher = self._service_of(context, "launcher")
+        self._account_service = self._service_of(context, "bedrock_accounts")
         self._session = BedrockSession(self._service, launcher=self._launcher)
         self._core_ready_seen = bool(self._session.core_ready)
         self._closing = False
@@ -114,6 +127,14 @@ class BedrockBridge(QObject):
         self._detail_info = {}
         self._detail_seen = False
         self._filters = self._make_filters()
+        self._accounts = []
+        self._launch_mode = "system"
+        self._selected_account = {}
+        self._accounts_busy = False
+        self._account_error = ""
+        self._account_action = ""
+        self._account_target = ""
+        self._reload_accounts()
         self._sync()
 
     def _service_of(self, context: Any, name: str) -> Any:
@@ -182,9 +203,12 @@ class BedrockBridge(QObject):
         self._filters = self._make_filters()
         self.filtersChanged.emit()
         self._sync()
+        self.accountsChanged.emit()
 
     def detach(self) -> None:
         self._closing = True
+        self._account_token += 1
+        self._accounts_busy = False
         self._stop_progress_capture()
         self._clear_pending()
         self._clear_msa()
@@ -332,6 +356,26 @@ class BedrockBridge(QObject):
     def msaUri(self) -> str:  # noqa: N802
         return self._msa_uri
 
+    @Property("QVariantList", notify=accountsChanged)
+    def bedrockAccounts(self) -> List[Dict[str, Any]]:  # noqa: N802
+        return [dict(row) for row in self._accounts]
+
+    @Property(str, notify=accountsChanged)
+    def bedrockLaunchMode(self) -> str:  # noqa: N802
+        return self._launch_mode
+
+    @Property("QVariantMap", notify=accountsChanged)
+    def bedrockSelectedAccount(self) -> Dict[str, Any]:  # noqa: N802
+        return dict(self._selected_account)
+
+    @Property(bool, notify=accountsChanged)
+    def accountsBusy(self) -> bool:  # noqa: N802
+        return bool(self._accounts_busy)
+
+    @Property(str, notify=accountsChanged)
+    def accountsError(self) -> str:  # noqa: N802
+        return self._account_error
+
     @Property("QVariantMap", notify=viewChanged)
     def detail(self) -> Dict[str, Any]:
         return self._detail_info
@@ -417,6 +461,148 @@ class BedrockBridge(QObject):
         session = self._ensure_ready()
         if session is not None and session.select_version(version):
             self._sync()
+
+    # ─── 多账户管理 ─────────────────────────────────────────
+
+    @Slot()
+    def refreshAccounts(self) -> None:  # noqa: N802
+        self._reload_accounts()
+
+    @Slot(str)
+    def selectBedrockAccount(self, account_id: str) -> None:  # noqa: N802
+        if self._account_service is None:
+            self._account_failed("service_unavailable")
+            return
+        try:
+            result = self._account_service.select(str(account_id or ""))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("选择基岩版微软账户失败: %s", exc)
+            self._account_failed("save_failed")
+            return
+        if not result.get("ok"):
+            self._account_failed(str(result.get("error", "save_failed")))
+            return
+        self._account_error = ""
+        self._reload_accounts()
+        selected = self._selected_account or {}
+        self._status("bedrock_account_selected", {"name": str(selected.get("gamertag", "") or "")}, "success")
+
+    @Slot(str)
+    def setBedrockLaunchMode(self, mode: str) -> None:  # noqa: N802
+        if self._account_service is None:
+            self._account_failed("service_unavailable")
+            return
+        try:
+            result = self._account_service.set_launch_mode(str(mode or ""))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("保存基岩版账户启动方式失败: %s", exc)
+            self._account_failed("save_failed")
+            return
+        if not result.get("ok"):
+            self._account_failed(str(result.get("error", "save_failed")))
+            return
+        self._account_error = ""
+        self._reload_accounts()
+        key = "bedrock_account_mode_system" if str(mode) == "system" else "bedrock_account_mode_account"
+        self._status(key, {}, "success")
+
+    @Slot()
+    def addBedrockAccount(self) -> None:  # noqa: N802
+        self._start_account_op("add", "", TASK_ACCOUNT_ADD)
+
+    @Slot(str)
+    def reloginBedrockAccount(self, account_id: str) -> None:  # noqa: N802
+        wanted = str(account_id or "")
+        if not wanted:
+            return
+        self._start_account_op("relogin", wanted, TASK_ACCOUNT_RELOGIN)
+
+    @Slot(str)
+    def removeBedrockAccount(self, account_id: str) -> None:  # noqa: N802
+        if self._account_service is None:
+            self._account_failed("service_unavailable")
+            return
+        if self._accounts_busy:
+            return
+        try:
+            result = self._account_service.remove(str(account_id or ""))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("删除基岩版微软账户失败: %s", exc)
+            self._account_failed("save_failed")
+            return
+        if not result.get("ok"):
+            self._account_failed(str(result.get("error", "account_missing")))
+            return
+        self._account_error = ""
+        self._reload_accounts()
+        self._notice("bedrock_account_removed", {}, "success")
+
+    def _reload_accounts(self) -> None:
+        if self._account_service is None:
+            self._accounts = []
+            self._launch_mode = "system"
+            self._selected_account = {}
+            self._account_error = ""
+            self.accountsChanged.emit()
+            return
+        try:
+            data = self._account_service.accounts_public()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("读取基岩版微软账户失败: %s", exc)
+            self._account_error = "load_failed"
+            data = {}
+        self._accounts = [dict(row) for row in (data.get("accounts") or []) if isinstance(row, dict)]
+        self._launch_mode = str(data.get("launchMode", "system") or "system")
+        selected = data.get("selected")
+        self._selected_account = dict(selected) if isinstance(selected, dict) else {}
+        self._account_error = str(data.get("error", "") or "")
+        self.accountsChanged.emit()
+
+    def _account_failed(self, code: str) -> None:
+        text = self._account_error_text(code)
+        self._account_error = text
+        self.accountsChanged.emit()
+        self._notice_text(text, "error")
+
+    def _start_account_op(self, action: str, target: str, task_name: str) -> None:
+        service = self._account_service
+        if service is None:
+            self._account_failed("service_unavailable")
+            return
+        if self._accounts_busy:
+            return
+        self._account_token += 1
+        token = self._account_token
+        self._accounts_busy = True
+        self._account_action = str(action)
+        self._account_target = str(target)
+        self._account_error = ""
+        self._clear_msa()
+        self.accountsChanged.emit()
+        self._status("bedrock_account_waiting", {}, "info")
+
+        def status_cb(_text: str) -> None:
+            self._post_event("account-status", token)
+
+        def code_cb(code: str, uri: str) -> None:
+            self._post_event("account-code", token, code=str(code or ""), uri=str(uri or ""))
+
+        sinks = {"status_cb": status_cb, "code_cb": code_cb}
+        if action == "relogin":
+            work = partial(service.relogin, target, sinks)
+        else:
+            work = partial(service.add_account, sinks)
+        self._submit(
+            task_name,
+            work,
+            partial(self._task_done, "account-done", token),
+            partial(self._task_error, "account-error", token),
+        )
+
+    def _finish_account_op(self) -> None:
+        self._accounts_busy = False
+        self._clear_msa()
+        self.accountsChanged.emit()
 
     # ─── 操作入口 ───────────────────────────────────────────
 
@@ -898,7 +1084,7 @@ class BedrockBridge(QObject):
                 self._notice("bedrock_launch_success", {"name": name}, "success")
             else:
                 name = getattr(outcome, "name", "")
-                message = getattr(outcome, "message", "") or item.get("error", "")
+                message = self._launch_error_text(getattr(outcome, "message", "") or item.get("error", ""))
                 self._status("bedrock_launch_failed", {"name": name, "error": message}, "error")
                 self._notice("bedrock_launch_failed", {"name": name, "error": message}, "error")
         elif kind == "launch-error":
@@ -907,8 +1093,9 @@ class BedrockBridge(QObject):
             name = self._busy_name
             self._finish_op()
             self._clear_msa()
-            self._status("bedrock_launch_failed", {"name": name, "error": item.get("error", "")}, "error")
-            self._notice("bedrock_launch_failed", {"name": name, "error": item.get("error", "")}, "error")
+            message = self._launch_error_text(str(item.get("error", "")))
+            self._status("bedrock_launch_failed", {"name": name, "error": message}, "error")
+            self._notice("bedrock_launch_failed", {"name": name, "error": message}, "error")
         elif kind == "remove-done":
             if token != self._op_token:
                 return
@@ -938,11 +1125,11 @@ class BedrockBridge(QObject):
         elif kind == "component-status":
             if token == self._op_token and self._busy_kind == "launch":
                 self._status("bedrock_component_downloading", {}, "info")
-        elif kind == "msa-status":
-            if token == self._op_token:
+        elif kind in ("msa-status", "account-status"):
+            if token == self._op_token or token == self._account_token:
                 self._status("bedrock_msa_waiting", {}, "info")
-        elif kind == "msa-code":
-            if token != self._op_token:
+        elif kind in ("msa-code", "account-code"):
+            if token != self._op_token and token != self._account_token:
                 return
             code = str(item.get("code", "") or "")
             uri = str(item.get("uri", "") or "")
@@ -952,6 +1139,31 @@ class BedrockBridge(QObject):
             self.msaChanged.emit()
             self._status("bedrock_msa_waiting", {}, "info")
             self.msaCodeReady.emit(code, uri)
+        elif kind in ("account-done", "account-error"):
+            if token != self._account_token:
+                return
+            action = self._account_action
+            self._account_action = ""
+            self._finish_account_op()
+            if kind == "account-error":
+                message = self._account_error_text("login_failed")
+                self._account_error = message
+                self.accountsChanged.emit()
+                self._notice_text(message, "error")
+                return
+            result = item.get("result") if isinstance(item.get("result"), dict) else {}
+            if result.get("ok"):
+                self._account_error = ""
+                self._reload_accounts()
+                key = "bedrock_account_relogin_done" if action == "relogin" else "bedrock_account_added"
+                self._status(key, {}, "success")
+                self._notice(key, {}, "success")
+            else:
+                code = str(result.get("error", "login_failed") or "login_failed")
+                message = self._account_error_text(code)
+                self._account_error = message
+                self.accountsChanged.emit()
+                self._notice_text(message, "error")
         elif kind == "msa-done":
             if token != self._op_token:
                 return
@@ -1025,12 +1237,49 @@ class BedrockBridge(QObject):
     def _notice(self, key: str, params: Dict[str, Any], level: str = "info") -> None:
         self.noticeRequested.emit(self._text(key, params), level)
 
+    def _notice_text(self, message: str, level: str = "info") -> None:
+        self.noticeRequested.emit(str(message), str(level))
+        self.statusMessage.emit(str(message), str(level))
+
     @staticmethod
     def _text(key: str, params: Dict[str, Any]) -> str:
         try:
             return _(key, **(params or {}))
         except Exception:  # noqa: BLE001
             return str(key)
+
+    @staticmethod
+    def _account_error_text(code: str) -> str:
+        mapping = {
+            "login_failed": "bedrock_account_err_login_failed",
+            "xbl_failed": "bedrock_account_err_xbl_failed",
+            "no_xbox_account": "bedrock_account_err_no_xbox_account",
+            "child_account": "bedrock_account_err_child_account",
+            "adult_verification_required": "bedrock_account_err_adult_verification",
+            "region_unsupported": "bedrock_account_err_region_unsupported",
+            "xsts_failed": "bedrock_account_err_xsts_failed",
+            "save_failed": "bedrock_account_err_save_failed",
+            "account_missing": "bedrock_account_err_account_missing",
+            "invalid_mode": "bedrock_account_err_invalid_mode",
+            "service_unavailable": "bedrock_account_err_service_unavailable",
+            "auth_required": "bedrock_account_err_auth_required",
+            "refresh_failed": "bedrock_account_err_refresh_failed",
+            "no_account": "bedrock_account_err_no_account",
+            "account_not_selected": "bedrock_account_err_account_not_selected",
+        }
+        return _(mapping.get(str(code or ""), "bedrock_account_err_login_failed"))
+
+    @staticmethod
+    def _launch_error_text(message: str) -> str:
+        value = str(message or "")
+        keys = {
+            "no_account": "bedrock_account_err_no_account",
+            "account_not_selected": "bedrock_account_err_account_not_selected",
+            "auth_required": "bedrock_account_err_auth_required",
+            "refresh_failed": "bedrock_account_err_refresh_failed",
+        }
+        key = keys.get(value)
+        return _(key) if key else value
 
     # ─── 内部：清除 / 登录状态 ─────────────────────────────
 

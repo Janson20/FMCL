@@ -138,6 +138,7 @@ QML_DYNAMIC_IMPORTS: Tuple[str, ...] = (
     "app.bridges.backup_bridge",
     "app.bridges.bedrock_bridge",
     "app.bridges.bedrock_content_bridge",
+    "app.bridges.bedrock_browse_bridge",
     # 音乐、工具箱、相关网站
     "app.bridges.music_bridge",
     "app.bridges.tools_bridge",
@@ -158,6 +159,8 @@ QML_DYNAMIC_IMPORTS: Tuple[str, ...] = (
     "services.bedrock_service",
     "services.bedrock_content_service",
     "services.bedrock_backup_service",
+    "services.bedrock_account_service",
+    "services.bedrock_browse_service",
     "services.crash_service",
     "services.game_service",
     "services.game_dir_service",

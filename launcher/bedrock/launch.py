@@ -184,10 +184,14 @@ def launch_gdk(
     """启动 GDK 版本，返回游戏进程 PID
 
     GDK 版依赖 Xbox 认证（XblSignInSilently）：
-    - 系统已有 Xbox 身份（Xbox 应用/Game Bar 登录过）→ 直接启动
-    - 否则需提供 msa_access_token → 认证注入启动（BedrockBoot 方案）
+    - 提供了 msa_access_token → 始终走认证注入（指定账户优先于系统身份）
+    - 未提供 token 且系统已有 Xbox 身份 → 直接启动
+    - 未提供 token 且系统无 Xbox 身份 → 提示登录
     首次启动自动安装包内 GameInput 运行时（需要 UAC）
     """
+    if msa_access_token:
+        return _launch_gdk_injected(version_dir, msa_access_token, args, notify)
+
     if not is_xbox_signed_in():
         if not msa_access_token:
             if notify:

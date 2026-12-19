@@ -17,7 +17,9 @@ API 文档: https://docs.curseforge.com/
 """
 
 import hashlib
+import html
 import os
+import re
 import time
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
@@ -37,6 +39,7 @@ from version_utils import compare_versions, parse_semver
 
 CURSEFORGE_API_BASE = "https://api.curseforge.com/v1"
 CURSEFORGE_GAME_ID = 432  # Minecraft
+BEDROCK_GAME_ID = 78022  # Minecraft Bedrock
 CURSEFORGE_USER_AGENT = "FMCL-MinecraftLauncher/1.0 (github.com/Janson20/FMCL)"
 
 # 从环境变量或构建时嵌入的 secrets 中读取 API Key
@@ -168,7 +171,7 @@ def _auth_headers(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
 # ══════════════════════════════════════════════════════════════════════
 
 
-def _download_file(download_url: str, file_path: Path, timeout: int = 120) -> bool:
+def _download_file(download_url: str, file_path: Path, timeout: int = 120, progress=None, cancel=None) -> bool:
     """下载文件到指定路径（支持断点续传，显式携带 API Key）"""
     headers: Dict[str, str] = {}
     existing_size = 0
@@ -216,8 +219,13 @@ def _download_file(download_url: str, file_path: Path, timeout: int = 120) -> bo
         with open(file_path, mode) as f:
             for chunk in resp.iter_content(chunk_size=8192):
                 if chunk:
+                    if callable(cancel) and cancel():
+                        resp.close()
+                        return False
                     f.write(chunk)
                     downloaded += len(chunk)
+                    if callable(progress):
+                        progress(downloaded, total)
 
         logger.debug(f"下载完成: {file_path.name} ({downloaded} bytes)")
         return True
@@ -233,11 +241,14 @@ def _download_file(download_url: str, file_path: Path, timeout: int = 120) -> bo
 
 
 def _build_search_facets(
-    game_version: Optional[str] = None, mod_loader: Optional[str] = None, class_id: Optional[int] = None
+    game_version: Optional[str] = None,
+    mod_loader: Optional[str] = None,
+    class_id: Optional[int] = None,
+    game_id: int = CURSEFORGE_GAME_ID,
 ) -> Dict[str, str]:
-    """构建 CurseForge 搜索参数"""
+    """构建 CurseForge 搜索参数（gameId 可参数化，默认保持 Java 版）。"""
     params: Dict[str, str] = {}
-    params["gameId"] = str(CURSEFORGE_GAME_ID)
+    params["gameId"] = str(game_id)
 
     if class_id:
         params["classId"] = str(class_id)
@@ -251,6 +262,57 @@ def _build_search_facets(
             params["modLoaderType"] = str(loader_id)
 
     return params
+
+
+class CurseForgeError(RuntimeError):
+    """CurseForge 请求错误，``code`` 供服务层映射成界面错误码。"""
+
+    def __init__(self, code: str, detail: str = ""):
+        super().__init__(detail or code)
+        self.code = str(code or "request_failed")
+        self.detail = str(detail or "")
+
+
+def _require_configured() -> None:
+    if not is_configured():
+        raise CurseForgeError("not_configured")
+
+
+def _search_projects(
+    game_id: int,
+    query: str = "",
+    *,
+    class_id: Optional[int] = None,
+    category_id: Optional[int] = None,
+    game_version: Optional[str] = None,
+    mod_loader: Optional[str] = None,
+    sort: str = "popularity",
+    index: int = 0,
+    page_size: int = 20,
+) -> Dict:
+    """共享搜索请求：按 game_id 参数化，不复制第二套 Session/鉴权。"""
+    params = _build_search_facets(game_version, mod_loader, class_id, game_id)
+    if category_id:
+        params["categoryId"] = str(category_id)
+    if query.strip():
+        params["searchFilter"] = query.strip()
+    params["sortField"] = str(SORT_FIELD_MAP.get(sort, 2))
+    params["sortOrder"] = "desc"
+    params["index"] = str(max(0, int(index or 0)))
+    params["pageSize"] = str(max(1, min(int(page_size or 20), 50)))
+    session = _get_session()
+    try:
+        resp = session.get(f"{CURSEFORGE_API_BASE}/mods/search", params=params, headers=_auth_headers(), timeout=15)
+        resp.raise_for_status()
+        result = resp.json()
+    except requests.exceptions.RequestException as exc:
+        raise CurseForgeError("network_error") from exc
+    data = result.get("data", []) if isinstance(result, dict) else []
+    pagination = result.get("pagination", {}) if isinstance(result, dict) else {}
+    return {
+        "data": data if isinstance(data, list) else [],
+        "pagination": pagination if isinstance(pagination, dict) else {},
+    }
 
 
 def search_mods(
@@ -278,27 +340,25 @@ def search_mods(
     Returns:
         {"data": [...], "pagination": {"totalCount": int, "index": int, "pageSize": int}}
     """
-    params = _build_search_facets(game_version, mod_loader, CLASS_ID_MAP["mod"])
-    if query.strip():
-        params["searchFilter"] = query.strip()
-    params["sortField"] = str(SORT_FIELD_MAP.get(sort, 2))
-    params["sortOrder"] = "desc"
-    params["index"] = str(offset)
-    params["pageSize"] = str(min(limit, 50))
-
     try:
-        session = _get_session()
-        resp = session.get(f"{CURSEFORGE_API_BASE}/mods/search", params=params, timeout=15)
-        resp.raise_for_status()
-        result = resp.json()
+        result = _search_projects(
+            CURSEFORGE_GAME_ID,
+            query,
+            class_id=CLASS_ID_MAP["mod"],
+            game_version=game_version,
+            mod_loader=mod_loader,
+            sort=sort,
+            index=offset,
+            page_size=limit,
+        )
         logger.debug(
-            f"CF 搜索成功: query={query!r}, status={resp.status_code}, "
+            f"CF 搜索成功: query={query!r}, "
             f"total={result.get('pagination', {}).get('totalCount', 0)}, "
             f"items={len(result.get('data', []))}"
         )
         return result
-    except requests.exceptions.RequestException as e:
-        logger.warning(f"CurseForge 搜索失败 (HTTP {getattr(e, 'response', None) and e.response.status_code}): {e}")
+    except CurseForgeError as e:
+        logger.warning(f"CurseForge 搜索失败: {e.code}")
         return {"data": [], "pagination": {"totalCount": 0, "index": offset, "pageSize": limit}}
 
 
@@ -311,55 +371,47 @@ def search_resource_packs(
     query: str = "", game_version: Optional[str] = None, offset: int = 0, limit: int = 20
 ) -> Dict:
     """搜索 CurseForge 资源包 (classId=12)"""
-    params = _build_search_facets(game_version, None, CLASS_ID_MAP["resourcepack"])
-    if query.strip():
-        params["searchFilter"] = query.strip()
-    params["sortField"] = str(SORT_FIELD_MAP["popularity"])
-    params["sortOrder"] = "desc"
-    params["index"] = str(offset)
-    params["pageSize"] = str(min(limit, 50))
-
     try:
-        session = _get_session()
-        resp = session.get(f"{CURSEFORGE_API_BASE}/mods/search", params=params, timeout=15)
-        resp.raise_for_status()
-        result = resp.json()
+        result = _search_projects(
+            CURSEFORGE_GAME_ID,
+            query,
+            class_id=CLASS_ID_MAP["resourcepack"],
+            game_version=game_version,
+            sort="popularity",
+            index=offset,
+            page_size=limit,
+        )
         logger.debug(
-            f"CF 资源包搜索成功: query={query!r}, status={resp.status_code}, "
+            f"CF 资源包搜索成功: query={query!r}, "
             f"total={result.get('pagination', {}).get('totalCount', 0)}, "
             f"items={len(result.get('data', []))}"
         )
         return result
-    except requests.exceptions.RequestException as e:
-        logger.warning(
-            f"CurseForge 资源包搜索失败 (HTTP {getattr(e, 'response', None) and e.response.status_code}): {e}"
-        )
+    except CurseForgeError as e:
+        logger.warning(f"CurseForge 资源包搜索失败: {e.code}")
         return {"data": [], "pagination": {"totalCount": 0}}
 
 
 def search_shaders(query: str = "", game_version: Optional[str] = None, offset: int = 0, limit: int = 20) -> Dict:
     """搜索 CurseForge 光影 (classId=6552)"""
-    params = _build_search_facets(game_version, None, CLASS_ID_MAP["shader"])
-    if query.strip():
-        params["searchFilter"] = query.strip()
-    params["sortField"] = str(SORT_FIELD_MAP["popularity"])
-    params["sortOrder"] = "desc"
-    params["index"] = str(offset)
-    params["pageSize"] = str(min(limit, 50))
-
     try:
-        session = _get_session()
-        resp = session.get(f"{CURSEFORGE_API_BASE}/mods/search", params=params, timeout=15)
-        resp.raise_for_status()
-        result = resp.json()
+        result = _search_projects(
+            CURSEFORGE_GAME_ID,
+            query,
+            class_id=CLASS_ID_MAP["shader"],
+            game_version=game_version,
+            sort="popularity",
+            index=offset,
+            page_size=limit,
+        )
         logger.debug(
-            f"CF 光影搜索成功: query={query!r}, status={resp.status_code}, "
+            f"CF 光影搜索成功: query={query!r}, "
             f"total={result.get('pagination', {}).get('totalCount', 0)}, "
             f"items={len(result.get('data', []))}"
         )
         return result
-    except requests.exceptions.RequestException as e:
-        logger.warning(f"CurseForge 光影搜索失败 (HTTP {getattr(e, 'response', None) and e.response.status_code}): {e}")
+    except CurseForgeError as e:
+        logger.warning(f"CurseForge 光影搜索失败: {e.code}")
         return {"data": [], "pagination": {"totalCount": 0}}
 
 
@@ -1373,3 +1425,251 @@ def check_update_dual_source(
             logger.debug(f"CurseForge 更新检测异常 ({modid}): {e}")
 
     return best_result
+
+
+# ══════════════════════════════════════════════════════════════════════
+# 基岩版内容（gameId = 78022）
+# ══════════════════════════════════════════════════════════════════════
+
+_CATEGORY_CACHE: Dict[int, List[Dict]] = {}
+
+
+def _plain_description(value: object, limit: int = 1500) -> str:
+    """剥离 CurseForge 描述里的 HTML，只保留纯文本并截断。"""
+    text = str(value or "")
+    text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", text)
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</p\s*>", "\n", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html.unescape(text)
+    lines = [re.sub(r"\s+", " ", line).strip() for line in text.splitlines()]
+    cleaned = "\n".join(line for line in lines if line)
+    if len(cleaned) > limit:
+        return cleaned[:limit].rstrip() + "..."
+    return cleaned
+
+
+def _int_value(value: object, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def get_curseforge_categories(game_id: int = CURSEFORGE_GAME_ID) -> List[Dict]:
+    """获取指定游戏的分类列表；按 gameId 进程内缓存，不混用 Java 与基岩版。"""
+    _require_configured()
+    key = _int_value(game_id, CURSEFORGE_GAME_ID)
+    cached = _CATEGORY_CACHE.get(key)
+    if cached is not None:
+        return [dict(row) for row in cached]
+    session = _get_session()
+    try:
+        resp = session.get(
+            f"{CURSEFORGE_API_BASE}/categories", params={"gameId": str(key)}, headers=_auth_headers(), timeout=15
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+    except requests.exceptions.RequestException as exc:
+        raise CurseForgeError("network_error") from exc
+    raw_rows = payload.get("data", []) if isinstance(payload, dict) else []
+    rows: List[Dict] = []
+    for raw in raw_rows if isinstance(raw_rows, list) else []:
+        if not isinstance(raw, dict):
+            continue
+        rows.append(
+            {
+                "id": _int_value(raw.get("id"), 0),
+                "name": str(raw.get("name", "") or ""),
+                "slug": str(raw.get("slug", "") or ""),
+                "classId": raw.get("classId"),
+                "iconUrl": str(raw.get("iconUrl", "") or ""),
+                "parentCategoryId": raw.get("parentCategoryId"),
+                "displayIndex": raw.get("displayIndex"),
+                "isClass": bool(raw.get("isClass", False)),
+            }
+        )
+    _CATEGORY_CACHE[key] = rows
+    return [dict(row) for row in rows]
+
+
+def normalize_bedrock_project(raw: Dict) -> Dict:
+    """把 CurseForge 项目对象归一为界面展示需要的普通字典（简介不含 HTML）。"""
+    data = raw if isinstance(raw, dict) else {}
+    authors_raw = data.get("authors") or []
+    authors: List[str] = []
+    for author in authors_raw if isinstance(authors_raw, list) else []:
+        if isinstance(author, dict):
+            name = str(author.get("name", "") or "").strip()
+        else:
+            name = str(author or "").strip()
+        if name and name not in authors:
+            authors.append(name)
+    if not authors and data.get("author"):
+        authors.append(str(data.get("author", "") or "").strip())
+    categories_raw = data.get("categories") or []
+    categories: List[Dict] = []
+    for cat in categories_raw if isinstance(categories_raw, list) else []:
+        if not isinstance(cat, dict):
+            continue
+        categories.append(
+            {
+                "id": _int_value(cat.get("id"), 0),
+                "name": str(cat.get("name", "") or ""),
+                "classId": cat.get("classId"),
+                "iconUrl": str(cat.get("iconUrl", "") or ""),
+            }
+        )
+    logo = data.get("logo") if isinstance(data.get("logo"), dict) else {}
+    summary_source = data.get("summary") or data.get("description") or ""
+    name = str(data.get("name", "") or data.get("title", "") or "").strip()
+    return {
+        "id": _int_value(data.get("id"), 0),
+        "name": name,
+        "title": name,
+        "slug": str(data.get("slug", "") or ""),
+        "summary": _plain_description(summary_source, 280),
+        "description": _plain_description(data.get("description") or data.get("summary") or "", 1500),
+        "downloadCount": _int_value(data.get("downloadCount"), 0),
+        "authors": authors,
+        "categories": categories,
+        "logoUrl": str(logo.get("thumbnailUrl") or logo.get("url") or ""),
+        "dateModified": str(data.get("dateModified", "") or ""),
+        "dateCreated": str(data.get("dateCreated", "") or ""),
+        "latestFileId": _int_value(data.get("mainFileId") or data.get("defaultFileId"), 0),
+        "gameId": _int_value(data.get("gameId"), 0),
+        "source": "curseforge",
+    }
+
+
+def normalize_bedrock_file(raw: Dict) -> Dict:
+    """归一 CurseForge 文件条目，补齐下载、哈希、版本与依赖字段。"""
+    data = raw if isinstance(raw, dict) else {}
+    hashes_raw = data.get("hashes") or []
+    hashes: Dict[str, str] = {}
+    if isinstance(hashes_raw, dict):
+        for key, value in hashes_raw.items():
+            hashes[str(key).lower()] = str(value or "").lower()
+    else:
+        for item in hashes_raw if isinstance(hashes_raw, list) else []:
+            if not isinstance(item, dict):
+                continue
+            algo = item.get("algo")
+            if algo in (1, "1", "sha1", "SHA1"):
+                hashes["sha1"] = str(item.get("value", "") or "").lower()
+            elif algo in (2, "2", "md5", "MD5"):
+                hashes["md5"] = str(item.get("value", "") or "").lower()
+            elif algo is not None:
+                hashes[str(algo).lower()] = str(item.get("value", "") or "").lower()
+    deps: List[Dict] = []
+    for dep in data.get("dependencies") or []:
+        if not isinstance(dep, dict):
+            continue
+        deps.append(
+            {
+                "projectId": _int_value(dep.get("modId"), 0),
+                "fileId": _int_value(dep.get("fileId"), 0),
+                "relationType": _int_value(dep.get("relationType"), 0),
+            }
+        )
+    file_id = _int_value(data.get("id"), 0)
+    display_name = str(data.get("displayName", "") or "")
+    file_name = str(data.get("fileName", "") or "")
+    return {
+        "id": file_id,
+        "fileId": file_id,
+        "projectId": _int_value(data.get("modId") or data.get("projectId"), 0),
+        "gameId": _int_value(data.get("gameId"), 0),
+        "displayName": display_name,
+        "versionLabel": display_name or file_name,
+        "fileName": file_name,
+        "downloadUrl": str(data.get("downloadUrl", "") or ""),
+        "releaseType": FILE_STATUS_MAP.get(_int_value(data.get("releaseType"), 1), "release"),
+        "fileDate": str(data.get("fileDate", "") or ""),
+        "fileLength": _int_value(data.get("fileLength"), 0),
+        "downloadCount": _int_value(data.get("downloadCount"), 0),
+        "gameVersions": list(data.get("gameVersions") or []),
+        "hashes": hashes,
+        "sha1": hashes.get("sha1", ""),
+        "dependencies": deps,
+        "file_name": file_name,
+        "display_name": display_name,
+        "download_url": str(data.get("downloadUrl", "") or ""),
+        "file_date": str(data.get("fileDate", "") or ""),
+        "file_length": _int_value(data.get("fileLength"), 0),
+        "game_versions": list(data.get("gameVersions") or []),
+    }
+
+
+def search_bedrock_content(
+    query: str,
+    *,
+    class_id: Optional[int] = None,
+    category_id: Optional[int] = None,
+    game_version: str = "",
+    sort_field: str = "popularity",
+    index: int = 0,
+    page_size: int = 20,
+) -> Dict:
+    """搜索 CurseForge 基岩版内容（gameId=78022），返回归一后的分页结构。"""
+    _require_configured()
+    result = _search_projects(
+        BEDROCK_GAME_ID,
+        query,
+        class_id=class_id,
+        category_id=category_id,
+        game_version=game_version or None,
+        sort=sort_field,
+        index=index,
+        page_size=page_size,
+    )
+    raw_items = result.get("data") or []
+    items = [normalize_bedrock_project(item) for item in raw_items if isinstance(item, dict)]
+    pagination = result.get("pagination") or {}
+    return {
+        "items": items,
+        "totalCount": _int_value(pagination.get("totalCount"), len(items)),
+        "index": _int_value(pagination.get("index"), max(0, index)),
+        "pageSize": _int_value(pagination.get("pageSize"), max(1, min(int(page_size or 20), 50))),
+    }
+
+
+def get_bedrock_files(project_id: int, *, page_size: int = 50) -> List[Dict]:
+    """获取基岩版项目文件列表（归一格式，含 hashes / downloadUrl / dependencies）。"""
+    _require_configured()
+    session = _get_session()
+    params = {"pageSize": str(max(1, min(int(page_size or 50), 50))), "index": "0"}
+    try:
+        resp = session.get(
+            f"{CURSEFORGE_API_BASE}/mods/{int(project_id)}/files", params=params, headers=_auth_headers(), timeout=15
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+    except requests.exceptions.RequestException as exc:
+        raise CurseForgeError("network_error") from exc
+    rows = payload.get("data", []) if isinstance(payload, dict) else []
+    return [normalize_bedrock_file(row) for row in rows if isinstance(row, dict)]
+
+
+def get_bedrock_file_download_url(project_id: int, file_id: int) -> Optional[str]:
+    """获取基岩版文件下载链接；复用现有端点并带 forgecdn 直链回退。"""
+    _require_configured()
+    url = get_file_download_url(int(project_id), int(file_id))
+    if url:
+        return url
+    session = _get_session()
+    file_name = ""
+    try:
+        resp = session.get(
+            f"{CURSEFORGE_API_BASE}/mods/{int(project_id)}/files/{int(file_id)}", headers=_auth_headers(), timeout=15
+        )
+        resp.raise_for_status()
+        data = resp.json().get("data", {}) or {}
+        if isinstance(data, dict):
+            direct = str(data.get("downloadUrl", "") or "")
+            if direct:
+                return direct
+            file_name = str(data.get("fileName", "") or "")
+    except requests.exceptions.RequestException:
+        file_name = ""
+    return _build_forgecdn_url(int(file_id), file_name)

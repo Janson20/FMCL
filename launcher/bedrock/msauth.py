@@ -167,7 +167,7 @@ def get_cache_file() -> Path:
         return Path.cwd() / CACHE_FILE_NAME
 
 
-def save_credentials(access_token: str, refresh_token: str = "") -> bool:
+def _write_legacy_cache(access_token: str, refresh_token: str = "", saved_at: Optional[int] = None) -> bool:
     """加密保存凭证到缓存文件（v2 格式：强制加密，字段带版本标记）
 
     注意：必须无条件加密。不能用 is_encrypted 判断——微软账户 token 本身
@@ -189,7 +189,7 @@ def save_credentials(access_token: str, refresh_token: str = "") -> bool:
             "format_version": 2,
             "access_token": encrypt_token(access_token),
             "refresh_token": encrypt_token(refresh_token) if refresh_token else "",
-            "saved_at": int(time.time()),
+            "saved_at": int(saved_at if saved_at is not None else time.time()),
         }
         # 加密失败时拒绝写入明文（token 已损坏时宁可下次重新登录）
         if not data["access_token"] or (refresh_token and not data["refresh_token"]):
@@ -247,15 +247,33 @@ def load_credentials() -> Dict:
 
         # 旧格式明文缓存：自动迁移为 v2 加密格式（仅当确有有效凭证）
         if not is_v2 and (access_token or refresh_token):
-            save_credentials(access_token, refresh_token)
+            _write_legacy_cache(access_token, refresh_token)
         return result
     except Exception as e:
         logger.warning(f"读取缓存的微软账户凭证失败: {e}")
         return {}
 
 
+def save_credentials(access_token: str, refresh_token: str = "") -> bool:
+    """兼容旧接口：委托多账户存储选中账户，并同步旧缓存镜像。"""
+    try:
+        from launcher.bedrock import accounts
+
+        return bool(accounts.save_legacy_credentials(access_token, refresh_token))
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("多账户存储不可用，退回旧缓存写入: %s", exc)
+        return _write_legacy_cache(access_token, refresh_token)
+
+
 def clear_credentials() -> None:
-    """删除缓存的凭证文件"""
+    """兼容旧接口：清除多账户存储的选中账户与旧缓存镜像。"""
+    try:
+        from launcher.bedrock import accounts
+
+        accounts.clear_legacy_credentials()
+        return
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("多账户存储不可用，直接清理旧缓存: %s", exc)
     try:
         cache_file = get_cache_file()
         if cache_file.exists():
@@ -265,15 +283,8 @@ def clear_credentials() -> None:
         logger.warning(f"清除微软账户凭证缓存失败: {e}")
 
 
-def get_cached_access_token(status_cb: Optional[Callable[[str], None]] = None) -> str:
-    """获取缓存的可用 access_token（有 refresh_token 时自动刷新）
-
-    Args:
-        status_cb: 状态回调
-
-    Returns:
-        可用的 access_token；无缓存或刷新失败返回空字符串
-    """
+def _legacy_get_cached_token(status_cb: Optional[Callable[[str], None]] = None) -> str:
+    """旧单缓存刷新逻辑，供多账户存储迁移失败时兜底。"""
     creds = load_credentials()
     if not creds:
         return ""
@@ -295,3 +306,14 @@ def get_cached_access_token(status_cb: Optional[Callable[[str], None]] = None) -
     if saved_at and time.time() - saved_at < _ACCESS_TOKEN_LIFETIME - 60:
         return creds.get("access_token", "")
     return ""
+
+
+def get_cached_access_token(status_cb: Optional[Callable[[str], None]] = None) -> str:
+    """兼容旧接口：取多账户存储中选中账户的可用 access_token。"""
+    try:
+        from launcher.bedrock import accounts
+
+        return str(accounts.legacy_get_cached_token(status_cb=status_cb) or "")
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("多账户存储不可用，退回旧缓存刷新: %s", exc)
+        return _legacy_get_cached_token(status_cb=status_cb)

@@ -55,6 +55,8 @@ TASK_BACKUP_RESTORE = "bedrock_content.backup_restore"
 TASK_BACKUP_VERIFY = "bedrock_content.backup_verify"
 TASK_BACKUP_EXPORT = "bedrock_content.backup_export"
 TASK_BACKUP_DELETE = "bedrock_content.backup_delete"
+TASK_UPDATE_CHECK = "bedrock_content.update_check"
+TASK_UPDATE_INSTALL = "bedrock_content.update_install"
 
 TYPE_KEYS = {"release": "bedrock_type_release", "preview": "bedrock_type_preview", "beta": "bedrock_type_beta"}
 
@@ -73,6 +75,7 @@ class BedrockContentBridge(QObject):
     busyChanged = Signal()
     progressChanged = Signal()
     pendingChanged = Signal()
+    updatePendingChanged = Signal()
     worldPacksChanged = Signal()
     statusMessage = Signal(str, str)
     noticeRequested = Signal(str, str)
@@ -111,6 +114,7 @@ class BedrockContentBridge(QObject):
         self._progress: Dict[str, Any] = {}
         self._duplicates: List[Dict[str, Any]] = []
         self._pending_files: List[str] = []
+        self._pending_update: Dict[str, Any] = {}
         self._cancel_event: Optional[threading.Event] = None
         self._world_packs_world_id = ""
         self._world_packs_resource: List[Dict[str, Any]] = []
@@ -165,6 +169,7 @@ class BedrockContentBridge(QObject):
         self._invalid_count = 0
         self._duplicates = []
         self._pending_files = []
+        self._pending_update = {}
         self._world_packs_world_id = ""
         self._world_packs_resource = []
         self._world_packs_behavior = []
@@ -438,6 +443,28 @@ class BedrockContentBridge(QObject):
             "lastExitCode": play.get("lastExitCode"),
         }
 
+    @Property(str, notify=viewChanged)
+    def updateState(self) -> str:  # noqa: N802
+        return self._session.update_state if self._session is not None else STATE_IDLE
+
+    @Property(str, notify=viewChanged)
+    def updateError(self) -> str:  # noqa: N802
+        if self._session is None or not self._session.update_error:
+            return ""
+        return self._error_text(self._session.update_error)
+
+    @Property(int, notify=viewChanged)
+    def updatableCount(self) -> int:  # noqa: N802
+        return self._session.updatable_count() if self._session is not None else 0
+
+    @Property(int, notify=viewChanged)
+    def updateFailedCount(self) -> int:  # noqa: N802
+        return self._session.update_failed if self._session is not None else 0
+
+    @Property("QVariantMap", notify=updatePendingChanged)
+    def pendingUpdate(self) -> Dict[str, Any]:  # noqa: N802
+        return dict(self._pending_update)
+
     # ─── 路由 / 刷新 / 页签 ─────────────────────────────────
 
     @Slot(str, str)
@@ -449,6 +476,8 @@ class BedrockContentBridge(QObject):
         self._route_name = str(name or "")
         self._duplicates = []
         self._pending_files = []
+        self._pending_update = {}
+        self.updatePendingChanged.emit()
         self._world_packs_world_id = ""
         self._world_packs_resource = []
         self._world_packs_behavior = []
@@ -1141,6 +1170,92 @@ class BedrockContentBridge(QObject):
             partial(self._task_error, "toggle-error", token),
         )
 
+    # ─── 在线来源：检查更新 / 更新 ───────────────────────────
+
+    @Slot()
+    def checkUpdates(self) -> None:  # noqa: N802
+        session = self._ensure_ready()
+        if session is None or not session.core_ready or not session.root_available or self._busy:
+            return
+        token, event = self._begin_op("update_check", "", _("bedrock_content_busy_update_check"))
+        if token is None:
+            return
+        session.mark_update_checking()
+        self._sync()
+        self._submit(
+            TASK_UPDATE_CHECK,
+            partial(
+                self._service.check_updates,
+                session.paths,
+                game_version=str(session.info.get("version", "") or ""),
+                progress=self._progress_callback(token),
+                cancel=event.is_set,
+            ),
+            partial(self._task_done, "update-check-done", token),
+            partial(self._task_error, "update-check-error", token),
+        )
+
+    @Slot(str)
+    def requestUpdate(self, install_id: str) -> None:  # noqa: N802
+        session = self._session
+        if session is None or not install_id:
+            return
+        info = session.update_info(str(install_id))
+        if not info or not info.get("latestFileId"):
+            return
+        self._pending_update = {
+            "installId": str(info.get("installId", install_id) or ""),
+            "fileId": int(info.get("latestFileId", 0) or 0),
+            "projectId": int(info.get("projectId", 0) or 0),
+            "title": str(info.get("title", "") or ""),
+            "currentVersion": str(info.get("currentVersionLabel", "") or ""),
+            "newVersion": str(info.get("latestVersionLabel", "") or ""),
+            "worldCount": int(info.get("worldCount", 0) or 0),
+            "packKind": str(info.get("packKind", "") or ""),
+            "packName": str(info.get("packName", "") or ""),
+        }
+        self.updatePendingChanged.emit()
+
+    @Slot()
+    def cancelUpdate(self) -> None:  # noqa: N802
+        if self._pending_update:
+            self._pending_update = {}
+            self.updatePendingChanged.emit()
+
+    @Slot()
+    def confirmUpdate(self) -> None:  # noqa: N802
+        pending = dict(self._pending_update)
+        self._pending_update = {}
+        self.updatePendingChanged.emit()
+        if not pending or not pending.get("installId") or not pending.get("fileId"):
+            return
+        session = self._ensure_ready()
+        if session is None or not session.core_ready or not session.root_available or self._busy:
+            return
+        if session.game_running():
+            self._fail_guard()
+            return
+        install_id = str(pending.get("installId", ""))
+        file_id = int(pending.get("fileId", 0) or 0)
+        token, event = self._begin_op("update", install_id, _("bedrock_content_busy_update"))
+        if token is None:
+            return
+        self._submit(
+            TASK_UPDATE_INSTALL,
+            partial(
+                self._service.update_install,
+                session.paths,
+                install_id,
+                file_id,
+                game_version=str(session.info.get("version", "") or ""),
+                progress=self._progress_callback(token),
+                cancel=event.is_set,
+                is_running=session.game_running,
+            ),
+            partial(self._task_done, "update-done", token),
+            partial(self._task_error, "update-error", token),
+        )
+
     # ─── 内部：任务投递 ────────────────────────────────────
 
     def _submit(self, task_name: str, work: Any, on_done: Any, on_error: Any) -> None:
@@ -1408,6 +1523,67 @@ class BedrockContentBridge(QObject):
             self._duplicates = []
             self.pendingChanged.emit()
             self._notice_text(_("bedrock_content_op_failed", error=str(item.get("error", ""))), "error")
+        elif kind in ("update-check-done", "update-check-error"):
+            if token != self._op_token:
+                return
+            self._finish_op()
+            if kind == "update-check-error":
+                session.fail_update_check("network_error")
+                self._notice_text(
+                    _("bedrock_content_update_check_failed", error=self._error_text("network_error")), "error"
+                )
+            else:
+                result = item.get("result") if isinstance(item.get("result"), dict) else {}
+                session.apply_update_check(result)
+                if not result.get("ok"):
+                    self._notice_text(
+                        _(
+                            "bedrock_content_update_check_failed",
+                            error=self._error_text(str(result.get("error", "network_error"))),
+                        ),
+                        "error",
+                    )
+                else:
+                    failed = int(session.update_failed or 0)
+                    available = int(session.updatable_count() or 0)
+                    checked = int(session.update_checked or 0)
+                    level = "warning" if failed > 0 else "success"
+                    self._notice_text(
+                        _("bedrock_content_update_check_summary", checked=checked, updatable=available, failed=failed),
+                        level,
+                    )
+            self._sync()
+        elif kind in ("update-done", "update-error"):
+            if token != self._op_token:
+                return
+            self._finish_op()
+            if kind == "update-error":
+                self._notice_text(_("bedrock_content_update_failed", error=self._error_text("update_failed")), "error")
+                self._sync()
+                return
+            result = item.get("result") if isinstance(item.get("result"), dict) else {}
+            if result.get("ok"):
+                self._notice_text(
+                    _(
+                        "bedrock_content_update_done",
+                        title=str(result.get("title", "") or ""),
+                        version=str(result.get("versionLabel", "") or ""),
+                        worlds=int(result.get("worldsUpdated", 0) or 0),
+                    ),
+                    "success",
+                )
+                if not result.get("sourceSaved", True):
+                    self._notice_text(_("bedrock_content_update_source_warning"), "warning")
+                self._start_scan()
+            else:
+                self._notice_text(
+                    _(
+                        "bedrock_content_update_failed",
+                        error=self._error_text(str(result.get("error", "update_failed"))),
+                    ),
+                    "error",
+                )
+                self._sync()
         elif kind == "import-done":
             if token != self._op_token:
                 return
@@ -1634,6 +1810,12 @@ class BedrockContentBridge(QObject):
 
     def _decorate_pack(self, row: Dict[str, Any], kind: str) -> Dict[str, Any]:
         key = PACK_KIND_KEYS.get(kind, "")
+        provider = str(row.get("sourceProvider", "manual") or "manual")
+        source_title = str(row.get("sourceTitle", "") or "")
+        if provider == "curseforge":
+            source_label = source_title or _("bedrock_content_source_online")
+        else:
+            source_label = _("bedrock_content_source_manual")
         return {
             "kind": kind,
             "kindText": _(key) if key else kind,
@@ -1645,6 +1827,18 @@ class BedrockContentBridge(QObject):
             "sizeText": self._size_text(row.get("sizeBytes")),
             "thumbnail": self._register_icon(str(row.get("path", "")) + "#pack", row.get("iconBytes")),
             "path": str(row.get("folderPath", "") or row.get("path", "")),
+            "sourceProvider": provider,
+            "sourceTitle": source_title,
+            "sourceLabel": source_label,
+            "sourceInstallId": str(row.get("sourceInstallId", "") or ""),
+            "sourceVersionLabel": str(row.get("sourceVersionLabel", "") or ""),
+            "sourceProjectId": int(row.get("sourceProjectId", 0) or 0),
+            "sourceFileId": int(row.get("sourceFileId", 0) or 0),
+            "updatable": bool(row.get("updatable", False)),
+            "latestFileId": int(row.get("latestFileId", 0) or 0),
+            "latestVersionLabel": str(row.get("latestVersionLabel", "") or ""),
+            "latestFileName": str(row.get("latestFileName", "") or ""),
+            "worldCount": int(row.get("worldCount", 0) or 0),
         }
 
     def _decorate_server(self, row: Dict[str, Any]) -> Dict[str, Any]:
@@ -1836,6 +2030,18 @@ class BedrockContentBridge(QObject):
             "server_address_invalid": _("bedrock_content_err_server_address_invalid"),
             "server_port_invalid": _("bedrock_content_err_server_port_invalid"),
             "server_missing": _("bedrock_content_err_server_missing"),
+            "not_configured": _("bedrock_content_err_not_configured"),
+            "not_bedrock": _("bedrock_content_err_not_bedrock"),
+            "network_error": _("bedrock_content_err_network_error"),
+            "structure_changed": _("bedrock_content_err_structure_changed"),
+            "source_missing": _("bedrock_content_err_source_missing"),
+            "source_write_failed": _("bedrock_content_err_source_write_failed"),
+            "hash_mismatch": _("bedrock_content_err_hash_mismatch"),
+            "duplicate": _("bedrock_content_err_duplicate"),
+            "download_failed": _("bedrock_content_err_download_failed"),
+            "download_url_failed": _("bedrock_content_err_download_url_failed"),
+            "update_failed": _("bedrock_content_err_update_failed"),
+            "not_found": _("bedrock_content_err_not_found"),
         }
         return mapping.get(value, _("bedrock_content_err_operation_failed"))
 

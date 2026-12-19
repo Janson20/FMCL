@@ -198,6 +198,10 @@
 | 音乐 | `data/music/` |
 | 备份 | `backups/` 或 `backup_dir` |
 | 主题 | `themes/`（导入的主题文件） |
+| 基岩版微软账户 | `bedrock_accounts.json`（整份经 `secure_storage` 加密；含启动方式与选中账户，不保存明文令牌） |
+| 基岩版旧凭证缓存 | `bedrock_msa_cache.json`：仅在旧版本残留时存在；首次加载账户时会迁移到多账户存储并在校验成功后删除，迁移失败则保留旧文件继续兼容旧单账户接口 |
+| 基岩版附加包来源 | `bedrock_addon_sources.json`（非敏感普通 JSON，记录在线安装的 CurseForge 项目 / 文件、包 UUID、SHA1、版本与安装时间；手动导入不记录） |
+| 基岩版在线下载缓存 | `cache/bedrock_addons/`（下载中的 `.part` 与校验后的临时包，安装完成或失败后清理） |
 | 日志 | `latest.log`、`latest_structured.log` |
 
 ---

@@ -588,7 +588,24 @@ class BedrockService(Service):
                     components.download(status_cb=status_cb)
                 try:
                     signed_in = self._resolve_signed_in()
-                    if not signed_in():
+                    account_service = self._optional_service("bedrock_accounts")
+                    if account_service is not None:
+                        mode = str(account_service.launch_mode() or "system")
+                        if mode == "account":
+                            token, error = account_service.resolve_launch_token()
+                            if error:
+                                return LaunchOutcome(name, False, str(error))
+                            access_token = str(token or "")
+                        elif not signed_in():
+                            token, error = account_service.resolve_launch_token()
+                            if error:
+                                return LaunchOutcome(name, False, str(error))
+                            access_token = str(token or "")
+                            if not access_token:
+                                access_token = self.msa_login_flow(
+                                    status_cb=login_status_cb, code_cb=login_code_cb, done_cb=login_done_cb
+                                )
+                    elif not signed_in():
                         access_token = self.msa_login_flow(
                             status_cb=login_status_cb, code_cb=login_code_cb, done_cb=login_done_cb
                         )

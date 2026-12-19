@@ -446,6 +446,7 @@ def test_bedrock_is_hidden_and_rejected_off_windows(nav: NavBridge, spy: _Spy, m
         "bedrock/detail",
         "bedrock/download",
         "bedrock/instance",
+        "bedrock/browse",
     ]
 
     assert nav.push("bedrock") is False

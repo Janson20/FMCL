@@ -27,6 +27,9 @@ FmPage {
     property string deleteName: ""
     property string deleteVersion: ""
     property string deleteBuildType: ""
+    property bool accountDialogOpen: false
+    property string accountDeleteId: ""
+    property string accountDeleteName: ""
 
     title: page.detailRoute ? page.t("bedrock_detail_title") : page.t("bedrock_installed")
     iconName: "bedrock"
@@ -121,6 +124,54 @@ FmPage {
         page.deleteName = "";
     }
 
+    function accountSummaryText() {
+        if (!(page && page.live))
+            return "";
+        var selected = Bedrock.bedrockSelectedAccount || {};
+        if (String(Bedrock.bedrockLaunchMode || "system") === "account"
+                && String(selected.gamertag || "").length > 0)
+            return page.tf("bedrock_account_current_account", {"name": String(selected.gamertag || "")});
+        return page.t("bedrock_account_current_system");
+    }
+
+    function openAccounts(showAdd) {
+        if (!(page && page.live))
+            return;
+        Bedrock.refreshAccounts();
+        page.accountDialogOpen = true;
+        if (showAdd && Bedrock.bedrockAccounts.length === 0)
+            Bedrock.addBedrockAccount();
+    }
+
+    function closeAccounts() {
+        page.accountDialogOpen = false;
+    }
+
+    function requestAccountDelete(row) {
+        if (!row)
+            return;
+        page.accountDeleteId = String(row.id || "");
+        page.accountDeleteName = String(row.gamertag || row.id || "");
+    }
+
+    function cancelAccountDelete() {
+        page.accountDeleteId = "";
+        page.accountDeleteName = "";
+    }
+
+    function confirmAccountDelete() {
+        var id = page.accountDeleteId;
+        page.cancelAccountDelete();
+        if (id.length > 0 && (page && page.live))
+            Bedrock.removeBedrockAccount(id);
+    }
+
+    function openBrowse() {
+        if (!(page && page.live) || typeof Nav === "undefined" || !Nav)
+            return;
+        Nav.push("bedrock/browse", {"name": ""});
+    }
+
     Component.onCompleted: Qt.callLater(function () {
         if (page)
             page.activateRoute();
@@ -176,6 +227,65 @@ FmPage {
             onActionTriggered: {
                 if (page && page.live)
                     Bedrock.refresh();
+            }
+        }
+
+        Rectangle {
+            id: accountSummaryCard
+            objectName: "bedrockAccountSummary"
+            Layout.fillWidth: true
+            visible: (page && page.live) && Bedrock.coreReady
+            implicitHeight: accountSummaryRow.implicitHeight + 2 * (Theme?.spacingSm ?? 0)
+            color: Theme?.cardBg ?? "transparent"
+            radius: Theme?.radiusMd ?? 0
+            border.width: 1
+            border.color: Theme?.cardBorder ?? "transparent"
+
+            RowLayout {
+                id: accountSummaryRow
+                anchors.fill: parent
+                anchors.margins: Theme?.spacingSm ?? 0
+                spacing: Theme?.spacingSm ?? 0
+
+                FmIcon {
+                    name: "account"
+                    color: Theme?.accent ?? "transparent"
+                    size: Theme?.iconSize ?? 0
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme?.spacingXs ?? 0
+
+                    Text {
+                        text: page.t("bedrock_account_title")
+                        color: Theme?.textPrimary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeBase ?? 12
+                        font.bold: true
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: page.accountSummaryText()
+                        color: Theme?.textSecondary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 10
+                        elide: Text.ElideRight
+                    }
+                }
+
+                FmButton {
+                    objectName: "bedrockAccountManageButton"
+                    primary: false
+                    iconName: "account"
+                    text: page.t("bedrock_account_manage")
+                    onClicked: page.openAccounts(false)
+                }
+                FmButton {
+                    objectName: "bedrockAccountSwitchButton"
+                    primary: false
+                    iconName: "account"
+                    text: page.t("bedrock_account_login_switch")
+                    onClicked: page.openAccounts(true)
+                }
             }
         }
 
@@ -307,6 +417,14 @@ FmPage {
 
                         Item { Layout.fillWidth: true }
 
+                        FmButton {
+                            objectName: "bedrockBrowseButton"
+                            primary: false
+                            iconName: "download"
+                            text: page.t("bedrock_browse_entry")
+                            enabled: (page && page.live) && Bedrock.coreReady && !Bedrock.busy
+                            onClicked: page.openBrowse()
+                        }
                         FmToolButton {
                             objectName: "bedrockOpenFolderButton"
                             iconName: "folder"
@@ -1019,6 +1137,309 @@ FmPage {
                     page.confirmDelete();
                 else
                     page.cancelDelete();
+            }
+        }
+    }
+
+    // ─── 账户管理 / 删除确认 ───────────────────────────────
+
+    Loader {
+        objectName: "bedrockAccountLoader"
+        anchors.fill: parent
+        z: 88
+        active: (page && page.live) && page.accountDialogOpen
+        sourceComponent: accountDialogComponent
+    }
+
+    Component {
+        id: accountDialogComponent
+
+        Item {
+            anchors.fill: parent
+
+            Rectangle {
+                anchors.fill: parent
+                color: Theme?.scrim ?? "transparent"
+                MouseArea { anchors.fill: parent; onClicked: page.closeAccounts() }
+            }
+
+            Rectangle {
+                objectName: "bedrockAccountDialog"
+                anchors.centerIn: parent
+                width: Math.min(760, Math.max(360, page.width - 64))
+                height: Math.min(640, Math.max(340, page.height - 64))
+                color: Theme?.overlayBg ?? Theme?.cardBg ?? "transparent"
+                radius: Theme?.radiusMd ?? 0
+                border.width: 1
+                border.color: Theme?.cardBorder ?? "transparent"
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Theme?.spacingSm ?? 0
+                    spacing: Theme?.spacingXs ?? 0
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: page.t("bedrock_account_dialog_title")
+                            color: Theme?.textPrimary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeTitle ?? 18
+                            font.bold: true
+                        }
+                        FmButton {
+                            primary: false
+                            iconName: "close"
+                            text: page.t("bedrock_account_close")
+                            onClicked: page.closeAccounts()
+                        }
+                    }
+
+                    FmInfoBar {
+                        Layout.fillWidth: true
+                        level: "info"
+                        text: page.t("bedrock_account_uwp_note")
+                    }
+
+                    FmInfoBar {
+                        Layout.fillWidth: true
+                        visible: (page && page.live) && String(Bedrock.accountsError || "").length > 0
+                        level: "error"
+                        text: (page && page.live) ? String(Bedrock.accountsError || "") : ""
+                    }
+
+                    FmRadio {
+                        objectName: "bedrockAccountSystemRadio"
+                        autoExclusive: false
+                        text: page.t("bedrock_account_use_system")
+                        checked: (page && page.live) && String(Bedrock.bedrockLaunchMode || "system") === "system"
+                        onClicked: {
+                            if (page && page.live)
+                                Bedrock.setBedrockLaunchMode("system");
+                        }
+                    }
+
+                    Flickable {
+                        id: accountsFlick
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentWidth: accountsInner.width
+                        contentHeight: accountsInner.implicitHeight
+                        clip: true
+                        visible: (page && page.live) && Bedrock.bedrockAccounts.length > 0
+                        ScrollBar.vertical: FmScrollBar {}
+
+                        ColumnLayout {
+                            id: accountsInner
+                            width: accountsFlick.width
+                            spacing: Theme?.spacingXs ?? 0
+
+                            Repeater {
+                                model: (page && page.live) ? Bedrock.bedrockAccounts : []
+
+                                delegate: Rectangle {
+                                    id: accountCard
+                                    required property var modelData
+                                    width: accountsInner.width
+                                    height: accountRow.implicitHeight + 2 * (Theme?.spacingSm ?? 0)
+                                    color: Theme?.bgLight ?? "transparent"
+                                    radius: Theme?.radiusMd ?? 0
+                                    border.width: 1
+                                    border.color: Theme?.cardBorder ?? "transparent"
+
+                                    RowLayout {
+                                        id: accountRow
+                                        anchors.fill: parent
+                                        anchors.margins: Theme?.spacingSm ?? 0
+                                        spacing: Theme?.spacingSm ?? 0
+
+                                        FmRadio {
+                                            autoExclusive: false
+                                            text: String(modelData.gamertag || modelData.id || "")
+                                            checked: (page && page.live)
+                                                     && String(Bedrock.bedrockLaunchMode || "system") === "account"
+                                                     && String((Bedrock.bedrockSelectedAccount || {}).id || "")
+                                                        === String(modelData.id || "")
+                                            onClicked: {
+                                                if (page && page.live)
+                                                    Bedrock.selectBedrockAccount(String(modelData.id || ""));
+                                            }
+                                        }
+                                        FmTag {
+                                            visible: !!modelData.needsRelogin
+                                            text: page.t("bedrock_account_needs_relogin")
+                                            level: "warning"
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                        FmButton {
+                                            primary: false
+                                            iconName: "check"
+                                            text: page.t("bedrock_account_set_active")
+                                            enabled: (page && page.live) && !Bedrock.accountsBusy
+                                            onClicked: {
+                                                if (page && page.live)
+                                                    Bedrock.selectBedrockAccount(String(modelData.id || ""));
+                                            }
+                                        }
+                                        FmButton {
+                                            primary: false
+                                            iconName: "refresh"
+                                            text: page.t("bedrock_account_relogin")
+                                            enabled: (page && page.live) && !Bedrock.accountsBusy
+                                            onClicked: {
+                                                if (page && page.live)
+                                                    Bedrock.reloginBedrockAccount(String(modelData.id || ""));
+                                            }
+                                        }
+                                        FmButton {
+                                            primary: false
+                                            danger: true
+                                            iconName: "trash"
+                                            text: page.t("bedrock_account_delete")
+                                            enabled: (page && page.live) && !Bedrock.accountsBusy
+                                            onClicked: page.requestAccountDelete(modelData)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    FmEmptyState {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: (page && page.live) && !Bedrock.accountsBusy
+                                 && Bedrock.bedrockAccounts.length === 0
+                        iconName: "account"
+                        title: page.t("bedrock_account_empty")
+                        description: page.t("bedrock_account_empty_desc")
+                    }
+
+                    FmLoadingState {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 72
+                        visible: (page && page.live) && Bedrock.accountsBusy
+                                 && !Bedrock.msaPending
+                        title: page.t("bedrock_account_waiting")
+                    }
+
+                    Rectangle {
+                        objectName: "bedrockAccountMsaCard"
+                        Layout.fillWidth: true
+                        visible: (page && page.live) && Bedrock.msaPending
+                        implicitHeight: accountMsaColumn.implicitHeight + 2 * (Theme?.spacingXs ?? 0)
+                        color: Theme?.bgLight ?? "transparent"
+                        radius: Theme?.radiusMd ?? 0
+                        border.width: 1
+                        border.color: Theme?.accent ?? "transparent"
+
+                        ColumnLayout {
+                            id: accountMsaColumn
+                            anchors.fill: parent
+                            anchors.margins: Theme?.spacingXs ?? 0
+                            spacing: Theme?.spacingXs ?? 0
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme?.spacingXs ?? 0
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: page.t("bedrock_msa_instruction")
+                                    color: Theme?.textSecondary ?? "transparent"
+                                    font.pixelSize: Theme?.fontSizeSmall ?? 10
+                                    wrapMode: Text.WordWrap
+                                }
+                                FmButton {
+                                    primary: false
+                                    iconName: "copy"
+                                    text: page.t("bedrock_msa_copy_code")
+                                    onClicked: {
+                                        if (page && page.live
+                                                && String(Bedrock.msaCode).length > 0
+                                                && typeof Dialogs !== "undefined" && Dialogs)
+                                            Dialogs.set_clipboard(String(Bedrock.msaCode));
+                                    }
+                                }
+                                FmButton {
+                                    primary: false
+                                    iconName: "link"
+                                    text: page.t("open_link")
+                                    onClicked: {
+                                        if (page && page.live
+                                                && String(Bedrock.msaUri).length > 0)
+                                            Qt.openUrlExternally(String(Bedrock.msaUri));
+                                    }
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: (page && page.live) ? String(Bedrock.msaCode || "") : ""
+                                color: Theme?.textPrimary ?? "transparent"
+                                font.pixelSize: Theme?.fontSizeTitle ?? 18
+                                font.bold: true
+                                font.letterSpacing: 2
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: (page && page.live) ? String(Bedrock.msaUri || "") : ""
+                                color: Theme?.textSecondary ?? "transparent"
+                                font.pixelSize: Theme?.fontSizeSmall ?? 10
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        FmButton {
+                            objectName: "bedrockAccountAddButton"
+                            primary: true
+                            iconName: "add"
+                            text: page.t("bedrock_account_add")
+                            enabled: (page && page.live) && !Bedrock.accountsBusy
+                            onClicked: {
+                                if (page && page.live)
+                                    Bedrock.addBedrockAccount();
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                        FmButton {
+                            primary: false
+                            text: page.t("bedrock_account_close")
+                            onClicked: page.closeAccounts()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Loader {
+        objectName: "bedrockAccountDeleteLoader"
+        anchors.fill: parent
+        z: 96
+        active: (page && page.live) && page.accountDeleteId.length > 0
+        sourceComponent: accountDeleteComponent
+    }
+
+    Component {
+        id: accountDeleteComponent
+
+        ConfirmDialog {
+            objectName: "bedrockAccountDeleteDialog"
+            modalScrim: true
+            request: ({
+                "title": page.t("bedrock_account_delete_title"),
+                "message": page.tf("bedrock_account_delete_msg", {"name": page.accountDeleteName}),
+                "default": false
+            })
+            onAnswered: function (value) {
+                if (value)
+                    page.confirmAccountDelete();
+                else
+                    page.cancelAccountDelete();
             }
         }
     }

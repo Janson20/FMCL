@@ -91,6 +91,12 @@ FmPage {
         BedrockContent.activate(String(page.routeId || ""), page.routeParam("name"));
     }
 
+    function openBrowse() {
+        if (!(page && page.live) || typeof Nav === "undefined" || !Nav)
+            return;
+        Nav.push("bedrock/browse", {"name": String(BedrockContent.instanceName || "")});
+    }
+
     function currentPacks() {
         if (!(page && page.live))
             return [];
@@ -298,6 +304,16 @@ FmPage {
         return page.tf("bedrock_content_backup_delete_msg", {"name": name});
     }
 
+    function updateMessage() {
+        var data = (page && page.live) ? (BedrockContent.pendingUpdate || {}) : {};
+        return page.tf("bedrock_content_update_dialog_msg", {
+            "title": String(data.title || ""),
+            "current": String(data.currentVersion || ""),
+            "latest": String(data.newVersion || ""),
+            "worlds": Number(data.worldCount || 0)
+        });
+    }
+
     Component.onCompleted: Qt.callLater(function () {
         if (page && page.live)
             page.activateRoute();
@@ -393,6 +409,14 @@ FmPage {
                         font.pixelSize: Theme?.fontSizeSmall ?? 10
                     }
 
+                    FmButton {
+                        objectName: "bedrockContentBrowseButton"
+                        primary: false
+                        iconName: "download"
+                        text: page.t("bedrock_browse_entry")
+                        enabled: (page && page.live) && !BedrockContent.busy
+                        onClicked: page.openBrowse()
+                    }
                     FmButton {
                         primary: false
                         iconName: "refresh"
@@ -861,6 +885,21 @@ FmPage {
                             enabled: !BedrockContent.busy
                             onClicked: { if (page && page.live) BedrockContent.refresh(); }
                         }
+                        FmButton {
+                            objectName: "bedrockContentCheckUpdatesButton"
+                            primary: false
+                            iconName: "history"
+                            text: page.t("bedrock_content_check_updates")
+                            enabled: !BedrockContent.busy
+                            loading: BedrockContent.busy
+                                     && String(BedrockContent.busyKind || "") === "update_check"
+                            onClicked: { if (page && page.live) BedrockContent.checkUpdates(); }
+                        }
+                        FmTag {
+                            visible: BedrockContent.updatableCount > 0
+                            text: page.tf("bedrock_content_update_count", {"count": BedrockContent.updatableCount})
+                            level: "warning"
+                        }
                         Item { Layout.fillWidth: true }
                     }
 
@@ -869,6 +908,13 @@ FmPage {
                         visible: BedrockContent.invalidCount > 0
                         level: "warning"
                         text: page.tf("bedrock_content_invalid_count", {"count": BedrockContent.invalidCount})
+                    }
+
+                    FmInfoBar {
+                        Layout.fillWidth: true
+                        visible: String(BedrockContent.updateError || "").length > 0
+                        level: "error"
+                        text: (page && page.live) ? String(BedrockContent.updateError || "") : ""
                     }
 
                     FmDropZone {
@@ -956,6 +1002,16 @@ FmPage {
                                                 }
                                                 FmTag { text: String(modelData.kindText || ""); level: "accent" }
                                                 FmTag { text: String(modelData.versionText || ""); level: "neutral" }
+                                                FmTag {
+                                                    text: String(modelData.sourceLabel || "")
+                                                    level: String(modelData.sourceProvider || "manual") === "curseforge"
+                                                           ? "accent" : "neutral"
+                                                }
+                                                FmTag {
+                                                    visible: !!modelData.updatable
+                                                    text: page.t("bedrock_content_update_available")
+                                                    level: "warning"
+                                                }
                                             }
                                             Text {
                                                 Layout.fillWidth: true
@@ -977,6 +1033,16 @@ FmPage {
                                                 font.pixelSize: Theme?.fontSizeSmall ?? 10
                                                 elide: Text.ElideRight
                                             }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                visible: !!modelData.updatable
+                                                text: page.tf("bedrock_content_update_to", {
+                                                    "version": String(modelData.latestVersionLabel || "")
+                                                })
+                                                color: Theme?.accent ?? "transparent"
+                                                font.pixelSize: Theme?.fontSizeSmall ?? 10
+                                                elide: Text.ElideRight
+                                            }
                                         }
                                     }
 
@@ -990,6 +1056,20 @@ FmPage {
                                             onClicked: {
                                                 if (page && page.live)
                                                     BedrockContent.openFolder(String(modelData.path || ""));
+                                            }
+                                        }
+                                        FmButton {
+                                            visible: !!modelData.updatable
+                                                    && String(modelData.sourceInstallId || "").length > 0
+                                            primary: false
+                                            iconName: "refresh"
+                                            text: page.t("bedrock_content_update_action")
+                                            enabled: (page && page.live) && !BedrockContent.busy
+                                            onClicked: {
+                                                if (page && page.live)
+                                                    BedrockContent.requestUpdate(
+                                                        String(modelData.sourceInstallId || "")
+                                                    );
                                             }
                                         }
                                         Item { Layout.fillWidth: true }
@@ -2068,6 +2148,36 @@ FmPage {
                     page.confirmBackupDelete();
                 else
                     page.backupDeleteId = "";
+            }
+        }
+    }
+
+    Loader {
+        objectName: "bedrockContentUpdateLoader"
+        anchors.fill: parent
+        z: 96
+        active: (page && page.live)
+                && String(BedrockContent.pendingUpdate.installId || "").length > 0
+        sourceComponent: updateComponent
+    }
+
+    Component {
+        id: updateComponent
+
+        ConfirmDialog {
+            objectName: "bedrockContentUpdateDialog"
+            modalScrim: true
+            confirmText: page.t("bedrock_content_update_confirm")
+            request: ({
+                "title": page.t("bedrock_content_update_dialog_title"),
+                "message": page.updateMessage(),
+                "default": false
+            })
+            onAnswered: function (value) {
+                if (value)
+                    BedrockContent.confirmUpdate();
+                else
+                    BedrockContent.cancelUpdate();
             }
         }
     }

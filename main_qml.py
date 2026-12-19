@@ -88,6 +88,7 @@ CONTEXT_BRIDGES: Tuple[Tuple[str, str, str], ...] = (
     # 基岩版：已安装、下载、安装、启动、删除与 MSA 设备码。
     ("Bedrock", "app.bridges.bedrock_bridge", "BedrockBridge"),
     ("BedrockContent", "app.bridges.bedrock_content_bridge", "BedrockContentBridge"),
+    ("BedrockBrowse", "app.bridges.bedrock_browse_bridge", "BedrockBrowseBridge"),
     # 音乐：播放核心、本地曲库、队列与歌词。
     ("Music", "app.bridges.music_bridge", "MusicBridge"),
     # 工具箱：八个工具、异步任务、问答与续传下载。
@@ -661,7 +662,16 @@ def assemble(
                 bedrock_content_inject(engine)
             except Exception as e:  # noqa: BLE001
                 logger.warning("第二次注入引擎给 BedrockContent 失败: %s", e)
-        logger.info("已把 Startup 注入给需要它的桥（Home / Versions / Servers / Bedrock / BedrockContent）")
+        bedrock_browse_obj = engine._fmcl_bridges.get("BedrockBrowse")
+        bedrock_browse_inject = getattr(bedrock_browse_obj, "use_engine", None)
+        if callable(bedrock_browse_inject):
+            try:
+                bedrock_browse_inject(engine)
+            except Exception as e:  # noqa: BLE001
+                logger.warning("第二次注入引擎给 BedrockBrowse 失败: %s", e)
+        logger.info(
+            "已把 Startup 注入给需要它的桥（Home / Versions / Servers / Bedrock / BedrockContent / BedrockBrowse）"
+        )
     except Exception as e:  # noqa: BLE001 - 启动流程起不来也要能进界面（宁可没有启动画面）
         logger.error("StartupController 不可用（%s）—— 跳过启动画面与启动链条", e)
 
@@ -842,6 +852,14 @@ def assemble(
                     detach()
                 except Exception as e:  # noqa: BLE001
                     logger.warning("取消基岩版内容后台任务失败: %s", e)
+        bedrock_browse = bridges.get("BedrockBrowse")
+        if bedrock_browse is not None:
+            detach = getattr(bedrock_browse, "detach", None)
+            if callable(detach):
+                try:
+                    detach()
+                except Exception as e:  # noqa: BLE001
+                    logger.warning("取消基岩版在线资源后台任务失败: %s", e)
         # 音乐桥：停播放、存会话/曲库/配置。
         music = bridges.get("Music")
         if music is not None:

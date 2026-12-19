@@ -48,6 +48,12 @@ class BedrockContentSession:
         self._worlds: List[Dict[str, Any]] = []
         self._packs: Dict[str, List[Dict[str, Any]]] = {kind: [] for kind in PACK_TABS}
         self._invalid: List[Dict[str, Any]] = []
+        self._update_map: Dict[str, Dict[str, Any]] = {}
+        self._update_state = STATE_IDLE
+        self._update_error = ""
+        self._update_checked = 0
+        self._update_failed = 0
+        self._update_expired = 0
         self.use_launcher(launcher)
 
     # ─── 启动器回调（与 BedrockSession 同一取法）─────────────
@@ -153,6 +159,12 @@ class BedrockContentSession:
             self._worlds = []
             self._packs = {kind: [] for kind in PACK_TABS}
             self._invalid = []
+            self._update_map = {}
+            self._update_state = STATE_IDLE
+            self._update_error = ""
+            self._update_checked = 0
+            self._update_failed = 0
+            self._update_expired = 0
 
     def activate(self, name: str, installed: List[Dict[str, Any]]) -> Dict[str, Any]:
         """选中实例并解析数据根；失败时清空内容并保留错误码。"""
@@ -180,6 +192,12 @@ class BedrockContentSession:
             self._worlds = []
             self._packs = {kind: [] for kind in PACK_TABS}
             self._invalid = []
+            self._update_map = {}
+            self._update_state = STATE_IDLE
+            self._update_error = ""
+            self._update_checked = 0
+            self._update_failed = 0
+            self._update_expired = 0
             self._scan_state = STATE_LOADING if self.root_available else STATE_IDLE
         return result
 
@@ -229,6 +247,7 @@ class BedrockContentSession:
             packs = result.get("packs") or {}
             self._packs = {kind: list(packs.get(kind) or []) for kind in PACK_TABS}
             self._invalid = list(result.get("invalid") or packs.get("invalid") or [])
+            self._merge_updates_locked()
             self._scan_state = STATE_READY
             self._scan_error = ""
 
@@ -257,6 +276,138 @@ class BedrockContentSession:
         if paths is None:
             raise RuntimeError("instance_not_selected")
         return self._service.scan_world_sizes(paths)
+
+    # ─── 在线来源更新状态 ────────────────────────────────────
+
+    def _merge_updates_locked(self) -> None:
+        for kind in PACK_TABS:
+            for row in self._packs.get(kind) or []:
+                install_id = str(row.get("sourceInstallId", "") or "")
+                info = self._update_map.get(install_id) if install_id else None
+                if not info:
+                    row["updatable"] = False
+                    row["latestFileId"] = 0
+                    row["latestVersionLabel"] = ""
+                    row["latestFileName"] = ""
+                    row["latestFileDate"] = ""
+                    row["worldCount"] = 0
+                    continue
+                latest_id = int(info.get("latestFileId", 0) or 0)
+                current_id = int(row.get("sourceFileId", 0) or 0)
+                updatable = bool(info.get("ok") and info.get("updatable") and latest_id and latest_id != current_id)
+                row["updatable"] = updatable
+                row["latestFileId"] = latest_id if updatable else 0
+                row["latestVersionLabel"] = str(info.get("latestVersionLabel", "") or "") if updatable else ""
+                row["latestFileName"] = str(info.get("latestFileName", "") or "") if updatable else ""
+                row["latestFileDate"] = str(info.get("latestFileDate", "") or "") if updatable else ""
+                row["worldCount"] = int(info.get("worldCount", 0) or 0) if updatable else 0
+
+    @property
+    def update_state(self) -> str:
+        return self._update_state
+
+    @property
+    def update_error(self) -> str:
+        return self._update_error
+
+    @property
+    def update_checked(self) -> int:
+        return self._update_checked
+
+    @property
+    def update_failed(self) -> int:
+        return self._update_failed
+
+    @property
+    def update_expired(self) -> int:
+        return self._update_expired
+
+    def mark_update_checking(self) -> None:
+        with self._state_lock:
+            self._update_state = STATE_LOADING
+            self._update_error = ""
+
+    def apply_update_check(self, result: Dict[str, Any]) -> None:
+        data = result if isinstance(result, dict) else {}
+        with self._state_lock:
+            if not data.get("ok"):
+                self._update_map = {}
+                self._update_state = STATE_ERROR
+                self._update_error = str(data.get("error", "network_error") or "network_error")
+                self._update_checked = 0
+                self._update_failed = 0
+                self._update_expired = len(data.get("expired") or [])
+                self._merge_updates_locked()
+                return
+            mapping: Dict[str, Dict[str, Any]] = {}
+            failed = 0
+            for row in data.get("results") or []:
+                if not isinstance(row, dict):
+                    continue
+                install_id = str(row.get("installId", "") or "")
+                if not install_id:
+                    continue
+                mapping[install_id] = dict(row)
+                if not row.get("ok"):
+                    failed += 1
+            self._update_map = mapping
+            self._update_checked = len(mapping)
+            self._update_failed = failed
+            self._update_expired = len(data.get("expired") or [])
+            self._update_state = STATE_READY
+            self._update_error = ""
+            self._merge_updates_locked()
+
+    def fail_update_check(self, error: str) -> None:
+        with self._state_lock:
+            self._update_state = STATE_ERROR
+            self._update_error = str(error or "network_error")
+
+    def clear_update_for(self, install_id: str) -> None:
+        with self._state_lock:
+            self._update_map.pop(str(install_id or ""), None)
+            self._merge_updates_locked()
+
+    def update_info(self, install_id: str) -> Dict[str, Any]:
+        wanted = str(install_id or "")
+        with self._state_lock:
+            info = self._update_map.get(wanted)
+            if not info:
+                return {}
+            result = dict(info)
+            for kind in PACK_TABS:
+                row = next(
+                    (
+                        item
+                        for item in self._packs.get(kind) or []
+                        if str(item.get("sourceInstallId", "") or "") == wanted
+                    ),
+                    None,
+                )
+                if row is not None:
+                    result.setdefault("packKind", str(row.get("kind", "") or kind))
+                    result.setdefault("packName", str(row.get("name", "") or ""))
+                    break
+            return result
+
+    def updatable_count(self) -> int:
+        with self._state_lock:
+            total = 0
+            for kind in PACK_TABS:
+                for row in self._packs.get(kind) or []:
+                    if row.get("updatable"):
+                        total += 1
+            return total
+
+    def update_install_ids(self) -> list:
+        with self._state_lock:
+            ids: list = []
+            for kind in PACK_TABS:
+                for row in self._packs.get(kind) or []:
+                    install_id = str(row.get("sourceInstallId", "") or "")
+                    if install_id and row.get("updatable") and install_id not in ids:
+                        ids.append(install_id)
+            return ids
 
     # ─── 单飞 ────────────────────────────────────────────────
 
