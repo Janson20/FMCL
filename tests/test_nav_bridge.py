@@ -441,7 +441,12 @@ def test_bedrock_is_hidden_and_rejected_off_windows(nav: NavBridge, spy: _Spy, m
 
     assert nav.resolve("bedrock")["available"] is False
     assert nav.resolve("versions")["available"] is True
-    assert [r["id"] for r in nav.routes() if not r["available"]] == ["bedrock", "bedrock/detail", "bedrock/download"]
+    assert [r["id"] for r in nav.routes() if not r["available"]] == [
+        "bedrock",
+        "bedrock/detail",
+        "bedrock/download",
+        "bedrock/instance",
+    ]
 
     assert nav.push("bedrock") is False
     assert nav.openDeepLink("fmcl://bedrock/download") is False

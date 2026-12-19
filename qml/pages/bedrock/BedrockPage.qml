@@ -417,6 +417,17 @@ FmPage {
                                             }
                                         }
 
+                                        FmButton {
+                                            primary: false
+                                            iconName: "world"
+                                            text: page.t("bedrock_content_manage")
+                                            enabled: (page && page.live) && Bedrock.coreReady && !Bedrock.busy
+                                            onClicked: {
+                                                if (page && page.live && typeof Nav !== "undefined" && Nav)
+                                                    Nav.push("bedrock/instance", {"name": String(modelData.name || "")});
+                                            }
+                                        }
+
                                         Item { Layout.fillWidth: true }
 
                                         FmButton {

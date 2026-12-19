@@ -66,6 +66,7 @@
   "terms_consent": false,
   "bedrock_terms_accepted": false,
   "bedrock_components_consented": false,
+  "bedrock_data_users": {},
   "backup_dir": null,
   "backup_compress_level": 6,
   "backup_max_per_world": 10,
@@ -137,6 +138,12 @@
 | `ai_privacy_consent` | bool | `false` | 是否已同意 AI 分析的日志上传说明 |
 | `bedrock_terms_accepted` | bool | `false` | 是否已接受基岩版相关条款 |
 | `bedrock_components_consented` | bool | `false` | 是否同意按需下载 GDK 认证组件 |
+
+### 基岩版
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `bedrock_data_users` | object | `{}` | GDK 数据根选中的 Xbox 用户目录名，键为 `release` / `preview`（`preview` 同时用于 `beta`）；未设置时取最近修改的用户目录 |
 
 ### Java
 

@@ -310,6 +310,7 @@ _ROUTE_TABLE: Tuple[Tuple[str, str, str, str, str, str], ...] = (
     ("bedrock", "bedrock_installed", "bedrock", "", "pages/bedrock/BedrockPage.qml", ""),
     ("bedrock/detail", "bedrock_detail_title", "info", "bedrock", "pages/bedrock/BedrockPage.qml", ""),
     ("bedrock/download", "bedrock_available", "download", "bedrock", "pages/bedrock/BedrockPage.qml", ""),
+    ("bedrock/instance", "bedrock_content_title", "folder", "bedrock", "pages/bedrock/BedrockContentPage.qml", ""),
     # ── 设置 ───────────────────────────────────────────────────
     ("settings", "settings", "settings-gear", "", "pages/settings/SettingsPage.qml", ""),
     ("settings/launcher", "settings_tab_launcher", "rocket", "settings", "pages/settings/SettingsPage.qml", ""),

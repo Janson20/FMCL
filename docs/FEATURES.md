@@ -300,7 +300,23 @@
 ## 11. 基岩版
 
 - 仅 Windows 10 19041 及以上；提供 UWP（AppX 注册）与 GDK（XVD 解压后裸启动）两种构建。
-- 已安装卡片显示名称、版本、UWP/GDK、正式/预览/测试，支持启动、删除、详情与打开版本目录。
+- 已安装卡片显示名称、版本、UWP/GDK、正式/预览/测试，支持启动、删除、详情、打开版本目录与「管理内容」。
+- 内容工作台（`bedrock/instance`）：按 GDK / UWP 与正式 / 预览 / 测试解析游戏自己的数据根（GDK 在
+  `%APPDATA%\Minecraft Bedrock[ Preview]\Users\<用户>\games\com.mojang`，UWP 在对应包族的
+  `LocalState\games\com.mojang`）；GDK 多个用户目录时可选并在 `bedrock_data_users` 记住；所有同构建、
+  同版本类型的实例共用一份数据，页面常驻提示；数据根不存在时显示空态与路径，不替用户创建目录。
+- 世界页签读取 `level.dat` 元数据（只读 NBT）、`levelname.txt`、图标、大小与最后游玩时间；支持导入
+  `.mcworld`（暂存解压后校验唯一世界根与 `db/`，再改名落入 `minecraftWorlds`）、导出 `.mcworld`
+  （先写 `.part` 再改名）和删除进回收站；每个世界可打开附加包对话框。
+- 资源包 / 行为包 / 皮肤 / 世界模板页签：扫描 `manifest.json` 按 `modules[].type` 分类，列出名称、描述、
+  UUID、版本、大小与图标；支持导入 `.mcpack`、`.mcaddon`（含嵌套 `.mcpack`）、`.mctemplate`；重复 UUID
+  先询问「替换旧包 / 跳过重复项」，替换时旧包进入回收站；删除进入回收站。
+- 世界级附加包启停：读写世界目录的 `world_resource_packs.json` 与 `world_behavior_packs.json`，按
+  `pack_id` 增删条目并写入已安装 manifest 的版本，保留其他条目、顺序与未知字段；游戏运行时拒绝导入、
+  启停、删除、导出世界等写操作。
+- 压缩包安全校验：拒绝绝对路径、盘符、`..`、符号链接与加密条目；条目数上限 20000，包类解压后上限
+  512 MiB；解压前检查磁盘剩余空间；资源包目录名按规范化 UUID 命名；失败或取消清理暂存目录。
+- 回收站新增「基岩版世界」与「基岩版附加包」类型，可在「设置 → 存储」恢复。
 - 版本库来自 McAppx 多源回退；支持搜索、全部/UWP/GDK 筛选、每页 20 条与分页。
 - 安装前需同意 MCAPPX 条款；GDK 会检测 .NET 10 SDK 并提供官方下载引导，认证组件需用户明确同意后
   从 BedrockBoot 官方 NuGet 按需下载。

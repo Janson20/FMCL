@@ -67,6 +67,10 @@ Item {
             return dialog.t("trash_kind_bedrock")
         if (value === "world")
             return dialog.t("trash_kind_world")
+        if (value === "bedrock_world")
+            return dialog.t("trash_kind_bedrock_world")
+        if (value === "bedrock_pack")
+            return dialog.t("trash_kind_bedrock_pack")
         return value
     }
 

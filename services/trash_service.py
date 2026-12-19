@@ -53,7 +53,17 @@ KIND_RESOURCE = "resource"
 KIND_SERVER_RESOURCE = "server_resource"
 KIND_BEDROCK = "bedrock"
 KIND_WORLD = "world"
-KINDS: Tuple[str, ...] = (KIND_VERSION, KIND_RESOURCE, KIND_SERVER_RESOURCE, KIND_BEDROCK, KIND_WORLD)
+KIND_BEDROCK_WORLD = "bedrock_world"
+KIND_BEDROCK_PACK = "bedrock_pack"
+KINDS: Tuple[str, ...] = (
+    KIND_VERSION,
+    KIND_RESOURCE,
+    KIND_SERVER_RESOURCE,
+    KIND_BEDROCK,
+    KIND_WORLD,
+    KIND_BEDROCK_WORLD,
+    KIND_BEDROCK_PACK,
+)
 
 #: 索引格式版本（结构不兼容时靠它做迁移；当前只有 1）。
 INDEX_VERSION = 1

@@ -356,6 +356,9 @@ class Config:
         # 基岩版 GDK 闭源认证组件下载同意（首次使用认证注入时确认）
         self.bedrock_components_consented: bool = False
 
+        # 基岩版数据根用户选择：release / preview -> GDK Users 下的用户目录名
+        self.bedrock_data_users: Dict[str, str] = {}
+
         # 语言设置
         self.language: str = self.DEFAULT_LANGUAGE
 
@@ -713,6 +716,12 @@ class Config:
                 self.bedrock_terms_accepted = data["bedrock_terms_accepted"]
             if "bedrock_components_consented" in data:
                 self.bedrock_components_consented = data["bedrock_components_consented"]
+            if "bedrock_data_users" in data and isinstance(data["bedrock_data_users"], dict):
+                self.bedrock_data_users = {
+                    str(key): str(value)
+                    for key, value in data["bedrock_data_users"].items()
+                    if str(key).strip() and str(value).strip()
+                }
             if "accounts_file" in data:
                 self.accounts_file = data["accounts_file"]
             if "current_account_id" in data:
@@ -779,6 +788,7 @@ class Config:
                 "terms_consent": self.terms_consent,
                 "bedrock_terms_accepted": self.bedrock_terms_accepted,
                 "bedrock_components_consented": self.bedrock_components_consented,
+                "bedrock_data_users": dict(self.bedrock_data_users),
                 "backup_dir": self.backup_dir,
                 "backup_compress_level": self.backup_compress_level,
                 "backup_max_per_world": self.backup_max_per_world,

@@ -95,6 +95,7 @@ FMCL（Fusion Minecraft Launcher）是面向 Windows 与 Linux 桌面的 Minecra
 
 - 支持 UWP（AppX 注册）与 GDK（XVD 解压后裸启动）两种构建，版本库来自 McAppx 多源回退。
 - 微软设备码登录、多线程断点续传与 MD5 校验；环境检测覆盖开发者模式、Gaming Services、VC++ 运行库与 GameInput。
+- 实例卡片「管理内容」进入内容工作台：查看与管理世界、资源包、行为包、皮肤包和世界模板，支持 `.mcworld` / `.mcpack` / `.mcaddon` / `.mctemplate` 导入、导出、按世界启停附加包，删除先进入回收站；同构建、同版本类型的实例共用游戏数据目录。
 - 需要 Windows 10 19041 及以上；GDK 版首次使用会引导安装 .NET 10 SDK。
 
 ### 插件与更新
