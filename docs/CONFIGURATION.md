@@ -67,6 +67,9 @@
   "bedrock_terms_accepted": false,
   "bedrock_components_consented": false,
   "bedrock_data_users": {},
+  "bedrock_backup_auto_launch": false,
+  "bedrock_backup_auto_exit": false,
+  "bedrock_backup_max_per_world": 5,
   "backup_dir": null,
   "backup_compress_level": 6,
   "backup_max_per_world": 10,
@@ -144,6 +147,9 @@
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `bedrock_data_users` | object | `{}` | GDK 数据根选中的 Xbox 用户目录名，键为 `release` / `preview`（`preview` 同时用于 `beta`）；未设置时取最近修改的用户目录 |
+| `bedrock_backup_auto_launch` | bool | `false` | 启动基岩版游戏前自动备份有变化的世界 |
+| `bedrock_backup_auto_exit` | bool | `false` | 基岩版游戏退出后自动备份有变化的世界 |
+| `bedrock_backup_max_per_world` | int | `5` | 每个世界保留的自动备份份数（1-50，非法值回退 5）；手动备份不自动清理 |
 
 ### Java
 

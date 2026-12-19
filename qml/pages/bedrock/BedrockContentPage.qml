@@ -23,12 +23,34 @@ FmPage {
         {"key": "resource", "labelKey": "bedrock_content_tab_resources"},
         {"key": "behavior", "labelKey": "bedrock_content_tab_behaviors"},
         {"key": "skin", "labelKey": "bedrock_content_tab_skins"},
-        {"key": "template", "labelKey": "bedrock_content_tab_templates"}
+        {"key": "template", "labelKey": "bedrock_content_tab_templates"},
+        {"key": "servers", "labelKey": "bedrock_content_tab_servers"}
     ]
     property string pendingDeleteKind: ""
     property string pendingDeleteId: ""
     property string pendingDeleteName: ""
     property string exportWorldId: ""
+    property string exportBackupId: ""
+    property bool settingsOpen: false
+    property bool settingsEditorMode: false
+    property string settingsArgs: ""
+    property bool backupSettingsOpen: false
+    property bool backupDraftAutoLaunch: false
+    property bool backupDraftAutoExit: false
+    property int backupDraftMax: 5
+    property bool serverFormOpen: false
+    property bool serverFormEdit: false
+    property string serverFormOrigName: ""
+    property string serverFormOrigAddress: ""
+    property string serverFormOrigPort: ""
+    property string serverFormName: ""
+    property string serverFormAddress: ""
+    property string serverFormPort: ""
+    property string serverDeleteName: ""
+    property string serverDeleteAddress: ""
+    property string serverDeletePort: ""
+    property string backupRestoreId: ""
+    property string backupDeleteId: ""
 
     title: page.t("bedrock_content_title")
     iconName: "world"
@@ -142,6 +164,138 @@ FmPage {
         if (!(page && page.live) || checked === current)
             return;
         BedrockContent.toggleWorldPack(String(BedrockContent.worldPacksWorldId), String(kind), String(uuid), checked);
+    }
+
+    function openSettings() {
+        if (!(page && page.live))
+            return;
+        var data = BedrockContent.launchSettings || {};
+        page.settingsEditorMode = !!data.editorMode;
+        page.settingsArgs = String(data.args || "");
+        page.settingsOpen = true;
+    }
+
+    function saveSettings() {
+        if (!(page && page.live))
+            return;
+        if (BedrockContent.saveLaunchSettings(page.settingsEditorMode, page.settingsArgs))
+            page.settingsOpen = false;
+    }
+
+    function openBackupSettings() {
+        if (!(page && page.live))
+            return;
+        var data = BedrockContent.backupSettings || {};
+        page.backupDraftAutoLaunch = !!data.autoLaunch;
+        page.backupDraftAutoExit = !!data.autoExit;
+        page.backupDraftMax = Math.max(1, Math.min(50, Number(data.maxPerWorld || 5)));
+        page.backupSettingsOpen = true;
+    }
+
+    function saveBackupSettings() {
+        if (!(page && page.live))
+            return;
+        if (BedrockContent.saveBackupSettings(page.backupDraftAutoLaunch, page.backupDraftAutoExit, String(page.backupDraftMax)))
+            page.backupSettingsOpen = false;
+    }
+
+    function openServerAdd() {
+        page.serverFormEdit = false;
+        page.serverFormOrigName = "";
+        page.serverFormOrigAddress = "";
+        page.serverFormOrigPort = "";
+        page.serverFormName = "";
+        page.serverFormAddress = "";
+        page.serverFormPort = "";
+        page.serverFormOpen = true;
+    }
+
+    function openServerEdit(row) {
+        if (!row)
+            return;
+        page.serverFormEdit = true;
+        page.serverFormOrigName = String(row.name || "");
+        page.serverFormOrigAddress = String(row.address || "");
+        page.serverFormOrigPort = String(row.port || "");
+        page.serverFormName = String(row.name || "");
+        page.serverFormAddress = String(row.address || "");
+        page.serverFormPort = String(row.port || "");
+        page.serverFormOpen = true;
+    }
+
+    function saveServerForm() {
+        if (!(page && page.live))
+            return;
+        var ok = false;
+        if (page.serverFormEdit)
+            ok = BedrockContent.updateServer(page.serverFormOrigName, page.serverFormOrigAddress, page.serverFormOrigPort, page.serverFormName, page.serverFormAddress, page.serverFormPort);
+        else
+            ok = BedrockContent.addServer(page.serverFormName, page.serverFormAddress, page.serverFormPort);
+        if (ok)
+            page.serverFormOpen = false;
+    }
+
+    function requestServerDelete(row) {
+        if (!row)
+            return;
+        page.serverDeleteName = String(row.name || "");
+        page.serverDeleteAddress = String(row.address || "");
+        page.serverDeletePort = String(row.port || "");
+    }
+
+    function clearServerDelete() {
+        page.serverDeleteName = "";
+        page.serverDeleteAddress = "";
+        page.serverDeletePort = "";
+    }
+
+    function confirmServerDelete() {
+        var name = page.serverDeleteName;
+        var address = page.serverDeleteAddress;
+        var port = page.serverDeletePort;
+        page.clearServerDelete();
+        if (page && page.live && address.length > 0)
+            BedrockContent.deleteServer(name, address, port);
+    }
+
+    function requestBackupRestore(entry) {
+        if (entry)
+            page.backupRestoreId = String(entry.id || "");
+    }
+
+    function confirmBackupRestore() {
+        var id = page.backupRestoreId;
+        page.backupRestoreId = "";
+        if (page && page.live && id.length > 0)
+            BedrockContent.restoreBackup(String(BedrockContent.backupWorldId), id);
+    }
+
+    function requestBackupDelete(entry) {
+        if (entry)
+            page.backupDeleteId = String(entry.id || "");
+    }
+
+    function confirmBackupDelete() {
+        var id = page.backupDeleteId;
+        page.backupDeleteId = "";
+        if (page && page.live && id.length > 0)
+            BedrockContent.deleteBackup(String(BedrockContent.backupWorldId), id);
+    }
+
+    function backupExport(entry) {
+        if (!(page && page.live) || !entry)
+            return;
+        page.exportBackupId = String(entry.id || "");
+        exportBackupDialog.open();
+    }
+
+    function backupRestoreMessage() {
+        return page.tf("bedrock_content_backup_restore_msg", {"name": String(BedrockContent.backupWorldName || "")});
+    }
+
+    function backupDeleteMessage() {
+        var name = String(BedrockContent.backupWorldName || "");
+        return page.tf("bedrock_content_backup_delete_msg", {"name": name});
     }
 
     Component.onCompleted: Qt.callLater(function () {
@@ -290,6 +444,28 @@ FmPage {
                             if (page && page.live && currentText.length > 0)
                                 BedrockContent.selectDataUser(String(currentText));
                         }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme?.spacingSm ?? 0
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: page.tf("bedrock_content_stats", {
+                            "time": String(BedrockContent.playStats.totalText || "0:00"),
+                            "sessions": Number(BedrockContent.playStats.sessions || 0)
+                        })
+                        color: Theme?.textSecondary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 10
+                        elide: Text.ElideRight
+                    }
+                    FmButton {
+                        primary: false
+                        iconName: "settings-gear"
+                        text: page.t("bedrock_content_settings_button")
+                        onClicked: page.openSettings()
                     }
                 }
 
@@ -444,6 +620,12 @@ FmPage {
                             enabled: !BedrockContent.busy
                             onClicked: { if (page && page.live) BedrockContent.refresh(); }
                         }
+                        FmButton {
+                            primary: false
+                            iconName: "backup"
+                            text: page.t("bedrock_content_backup_settings_button")
+                            onClicked: page.openBackupSettings()
+                        }
                         Item { Layout.fillWidth: true }
                         FmTag {
                             text: page.tf("bedrock_content_world_count", {"count": BedrockContent.worlds.length})
@@ -597,6 +779,16 @@ FmPage {
                                             onClicked: {
                                                 if (page && page.live)
                                                     BedrockContent.requestWorldPacks(String(modelData.id || ""));
+                                            }
+                                        }
+                                        FmButton {
+                                            primary: false
+                                            iconName: "backup"
+                                            text: page.t("bedrock_content_action_backup")
+                                            enabled: !BedrockContent.busy
+                                            onClicked: {
+                                                if (page && page.live)
+                                                    BedrockContent.requestBackups(String(modelData.id || ""));
                                             }
                                         }
                                         FmButton {
@@ -820,6 +1012,158 @@ FmPage {
                             iconName: "package"
                             title: page.t("bedrock_content_addons_empty")
                             description: page.t("bedrock_content_addons_empty_desc")
+                        }
+                    }
+                }
+
+                // ─── 服务器页签 ─────────────────────────────
+                ColumnLayout {
+                    anchors.fill: parent
+                    visible: (page && page.live) && String(BedrockContent.scanState || "") === "ready"
+                             && String(BedrockContent.tab || "") === "servers"
+                    spacing: Theme?.spacingSm ?? 0
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+
+                        FmButton {
+                            primary: true
+                            iconName: "add"
+                            text: page.t("bedrock_content_server_add")
+                            onClicked: page.openServerAdd()
+                        }
+                        FmButton {
+                            primary: false
+                            iconName: "refresh"
+                            text: page.t("refresh")
+                            onClicked: { if (page && page.live) BedrockContent.refreshServers(); }
+                        }
+                        FmButton {
+                            primary: false
+                            iconName: "play"
+                            text: page.t("bedrock_content_server_test_all")
+                            enabled: BedrockContent.servers.length > 0
+                            onClicked: { if (page && page.live) BedrockContent.pingAllServers(); }
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    FmInfoBar {
+                        Layout.fillWidth: true
+                        visible: BedrockContent.serversMalformedCount > 0
+                        level: "warning"
+                        text: page.tf("bedrock_content_server_malformed", {"count": BedrockContent.serversMalformedCount})
+                    }
+
+                    FmInfoBar {
+                        Layout.fillWidth: true
+                        visible: String(BedrockContent.serversError || "").length > 0
+                        level: "error"
+                        text: String(BedrockContent.serversError || "")
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        ListView {
+                            id: serversList
+                            objectName: "bedrockContentServerList"
+                            anchors.fill: parent
+                            clip: true
+                            spacing: Theme?.spacingXs ?? 0
+                            visible: (page && page.live) && BedrockContent.servers.length > 0
+                            model: (page && page.live) ? BedrockContent.servers : []
+                            ScrollBar.vertical: FmScrollBar {}
+
+                            delegate: Rectangle {
+                                id: serverCard
+                                required property var modelData
+                                width: ListView.view.width
+                                height: serverColumn.implicitHeight + 2 * (Theme?.spacingSm ?? 0)
+                                color: Theme?.bgLight ?? "transparent"
+                                radius: Theme?.radiusMd ?? 0
+                                border.width: 1
+                                border.color: Theme?.cardBorder ?? "transparent"
+
+                                ColumnLayout {
+                                    id: serverColumn
+                                    anchors.fill: parent
+                                    anchors.margins: Theme?.spacingSm ?? 0
+                                    spacing: Theme?.spacingXs ?? 0
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Theme?.spacingXs ?? 0
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: String(modelData.name || "")
+                                            color: Theme?.textPrimary ?? "transparent"
+                                            font.pixelSize: Theme?.fontSizeBase ?? 12
+                                            font.bold: true
+                                            elide: Text.ElideRight
+                                        }
+                                        FmTag {
+                                            text: String(modelData.statusText || "")
+                                            level: String(modelData.level || "neutral")
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Theme?.spacingXs ?? 0
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: String(modelData.addressPort || "")
+                                            color: Theme?.textSecondary ?? "transparent"
+                                            font.pixelSize: Theme?.fontSizeSmall ?? 10
+                                            elide: Text.ElideMiddle
+                                        }
+                                        FmButton {
+                                            primary: false
+                                            text: page.t("bedrock_content_server_test")
+                                            enabled: String(modelData.state || "") !== "testing"
+                                            onClicked: {
+                                                if (page && page.live)
+                                                    BedrockContent.pingServer(String(modelData.address || ""), String(modelData.port || ""));
+                                            }
+                                        }
+                                        FmButton {
+                                            primary: false
+                                            iconName: "copy"
+                                            text: page.t("bedrock_content_server_copy")
+                                            onClicked: {
+                                                if (typeof Dialogs !== "undefined" && Dialogs)
+                                                    Dialogs.set_clipboard(String(modelData.addressPort || ""));
+                                            }
+                                        }
+                                        FmButton {
+                                            primary: false
+                                            iconName: "edit"
+                                            text: page.t("bedrock_content_server_edit")
+                                            onClicked: page.openServerEdit(modelData)
+                                        }
+                                        FmButton {
+                                            primary: false
+                                            danger: true
+                                            iconName: "trash"
+                                            text: page.t("bedrock_content_action_delete")
+                                            onClicked: page.requestServerDelete(modelData)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        FmEmptyState {
+                            anchors.fill: parent
+                            visible: (page && page.live) && BedrockContent.servers.length === 0
+                            iconName: "server"
+                            title: page.t("bedrock_content_server_empty")
+                            description: page.t("bedrock_content_server_empty_desc")
+                            actionText: page.t("bedrock_content_server_add")
+                            onActionTriggered: page.openServerAdd()
                         }
                     }
                 }
@@ -1101,4 +1445,631 @@ FmPage {
             }
         }
     }
+    FileDialog {
+        id: exportBackupDialog
+        objectName: "bedrockContentExportBackupDialog"
+        title: page.t("bedrock_content_backup_export_title")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "mcworld"
+        nameFilters: (page && page.live) ? [page.t("bedrock_content_world_filter"), "*"] : ["*"]
+        onAccepted: {
+            var id = page.exportBackupId;
+            page.exportBackupId = "";
+            if (page && page.live && id.length > 0)
+                BedrockContent.exportBackup(String(BedrockContent.backupWorldId || ""), id, String(selectedFile));
+        }
+        onRejected: page.exportBackupId = ""
+    }
+
+    // ─── 实例设置 ──────────────────────────────────────────
+
+    Loader {
+        anchors.fill: parent
+        z: 95
+        active: (page && page.live) && page.settingsOpen
+        sourceComponent: settingsComponent
+    }
+
+    Component {
+        id: settingsComponent
+
+        Item {
+            anchors.fill: parent
+
+            Rectangle {
+                anchors.fill: parent
+                color: Theme?.scrim ?? "transparent"
+                MouseArea { anchors.fill: parent; onClicked: page.settingsOpen = false }
+            }
+
+            Rectangle {
+                objectName: "bedrockContentSettingsDialog"
+                anchors.centerIn: parent
+                width: Math.min(560, Math.max(320, parent.width - 64))
+                height: Math.min(480, Math.max(260, parent.height - 64))
+                color: Theme?.cardBg ?? "transparent"
+                radius: Theme?.radiusMd ?? 0
+                border.width: 1
+                border.color: Theme?.cardBorder ?? "transparent"
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Theme?.spacingSm ?? 0
+                    spacing: Theme?.spacingXs ?? 0
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: page.t("bedrock_content_settings_title")
+                            color: Theme?.textPrimary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeTitle ?? 18
+                            font.bold: true
+                        }
+                        FmButton {
+                            primary: false
+                            iconName: "close"
+                            text: page.t("bedrock_content_close")
+                            onClicked: page.settingsOpen = false
+                        }
+                    }
+
+                    FmSwitch {
+                        Layout.fillWidth: true
+                        text: page.t("bedrock_content_settings_editor_mode")
+                        checked: page.settingsEditorMode
+                        onToggled: page.settingsEditorMode = checked
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: page.t("bedrock_content_settings_editor_mode_hint")
+                        color: Theme?.textSecondary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 10
+                        wrapMode: Text.WordWrap
+                    }
+                    FmTextArea {
+                        id: settingsArgsArea
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 120
+                        lines: 4
+                        label: page.t("bedrock_content_settings_args_label")
+                        placeholder: page.t("bedrock_content_settings_args_placeholder")
+                        Component.onCompleted: text = String(page.settingsArgs || "")
+                        onTextChanged: { if (page && page.live) page.settingsArgs = text }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: page.t("bedrock_content_settings_hint")
+                        color: Theme?.textSecondary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 10
+                        wrapMode: Text.WordWrap
+                    }
+                    Item { Layout.fillHeight: true }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        Item { Layout.fillWidth: true }
+                        FmButton {
+                            primary: false
+                            text: page.t("bedrock_content_cancel")
+                            onClicked: page.settingsOpen = false
+                        }
+                        FmButton {
+                            primary: true
+                            text: page.t("bedrock_content_save")
+                            onClicked: page.saveSettings()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ─── 备份设置 ──────────────────────────────────────────
+
+    Loader {
+        anchors.fill: parent
+        z: 95
+        active: (page && page.live) && page.backupSettingsOpen
+        sourceComponent: backupSettingsComponent
+    }
+
+    Component {
+        id: backupSettingsComponent
+
+        Item {
+            anchors.fill: parent
+
+            Rectangle {
+                anchors.fill: parent
+                color: Theme?.scrim ?? "transparent"
+                MouseArea { anchors.fill: parent; onClicked: page.backupSettingsOpen = false }
+            }
+
+            Rectangle {
+                objectName: "bedrockContentBackupSettingsDialog"
+                anchors.centerIn: parent
+                width: Math.min(560, Math.max(320, parent.width - 64))
+                height: Math.min(420, Math.max(240, parent.height - 64))
+                color: Theme?.cardBg ?? "transparent"
+                radius: Theme?.radiusMd ?? 0
+                border.width: 1
+                border.color: Theme?.cardBorder ?? "transparent"
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Theme?.spacingSm ?? 0
+                    spacing: Theme?.spacingXs ?? 0
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: page.t("bedrock_content_backup_settings_title")
+                            color: Theme?.textPrimary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeTitle ?? 18
+                            font.bold: true
+                        }
+                        FmButton {
+                            primary: false
+                            iconName: "close"
+                            text: page.t("bedrock_content_close")
+                            onClicked: page.backupSettingsOpen = false
+                        }
+                    }
+
+                    FmSwitch {
+                        Layout.fillWidth: true
+                        text: page.t("bedrock_content_backup_auto_launch_label")
+                        checked: page.backupDraftAutoLaunch
+                        onToggled: page.backupDraftAutoLaunch = checked
+                    }
+                    FmSwitch {
+                        Layout.fillWidth: true
+                        text: page.t("bedrock_content_backup_auto_exit_label")
+                        checked: page.backupDraftAutoExit
+                        onToggled: page.backupDraftAutoExit = checked
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: page.t("bedrock_content_backup_max_label")
+                            color: Theme?.textPrimary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeBase ?? 12
+                            wrapMode: Text.WordWrap
+                        }
+                        FmSpinBox {
+                            objectName: "bedrockContentBackupMaxSpin"
+                            from: 1
+                            to: 50
+                            stepSize: 1
+                            editable: true
+                            value: page.backupDraftMax
+                            onValueModified: page.backupDraftMax = value
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        Item { Layout.fillWidth: true }
+                        FmButton {
+                            primary: false
+                            text: page.t("bedrock_content_cancel")
+                            onClicked: page.backupSettingsOpen = false
+                        }
+                        FmButton {
+                            primary: true
+                            text: page.t("bedrock_content_save")
+                            onClicked: page.saveBackupSettings()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ─── 服务器表单 / 删除确认 ─────────────────────────────
+
+    Loader {
+        anchors.fill: parent
+        z: 95
+        active: (page && page.live) && page.serverFormOpen
+        sourceComponent: serverFormComponent
+    }
+
+    Component {
+        id: serverFormComponent
+
+        Item {
+            anchors.fill: parent
+
+            Rectangle {
+                anchors.fill: parent
+                color: Theme?.scrim ?? "transparent"
+                MouseArea { anchors.fill: parent; onClicked: page.serverFormOpen = false }
+            }
+
+            Rectangle {
+                objectName: "bedrockContentServerFormDialog"
+                anchors.centerIn: parent
+                width: Math.min(460, Math.max(300, parent.width - 64))
+                height: Math.min(430, Math.max(300, parent.height - 64))
+                color: Theme?.cardBg ?? "transparent"
+                radius: Theme?.radiusMd ?? 0
+                border.width: 1
+                border.color: Theme?.cardBorder ?? "transparent"
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Theme?.spacingSm ?? 0
+                    spacing: Theme?.spacingSm ?? 0
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: page.serverFormEdit ? page.t("bedrock_content_server_edit_title") : page.t("bedrock_content_server_add_title")
+                            color: Theme?.textPrimary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeTitle ?? 18
+                            font.bold: true
+                        }
+                        FmButton {
+                            primary: false
+                            iconName: "close"
+                            text: page.t("bedrock_content_close")
+                            onClicked: page.serverFormOpen = false
+                        }
+                    }
+                    FmTextField {
+                        Layout.fillWidth: true
+                        label: page.t("bedrock_content_server_name_label")
+                        text: page.serverFormName
+                        onTextChanged: { if (page && page.live) page.serverFormName = text }
+                    }
+                    FmTextField {
+                        Layout.fillWidth: true
+                        label: page.t("bedrock_content_server_address_label")
+                        text: page.serverFormAddress
+                        onTextChanged: { if (page && page.live) page.serverFormAddress = text }
+                    }
+                    FmTextField {
+                        Layout.fillWidth: true
+                        label: page.t("bedrock_content_server_port_label")
+                        text: page.serverFormPort
+                        onTextChanged: { if (page && page.live) page.serverFormPort = text }
+                    }
+                    Item { Layout.fillHeight: true }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        Item { Layout.fillWidth: true }
+                        FmButton {
+                            primary: false
+                            text: page.t("bedrock_content_cancel")
+                            onClicked: page.serverFormOpen = false
+                        }
+                        FmButton {
+                            primary: true
+                            text: page.t("bedrock_content_server_save")
+                            onClicked: page.saveServerForm()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        z: 96
+        active: (page && page.live) && page.serverDeleteAddress.length > 0
+        sourceComponent: serverDeleteComponent
+    }
+
+    Component {
+        id: serverDeleteComponent
+
+        ConfirmDialog {
+            objectName: "bedrockContentServerDeleteDialog"
+            modalScrim: true
+            request: ({
+                "title": page.t("bedrock_content_server_delete_title"),
+                "message": page.tf("bedrock_content_server_delete_msg", {"name": page.serverDeleteName}),
+                "default": false
+            })
+            onAnswered: function (value) {
+                if (value)
+                    page.confirmServerDelete();
+                else
+                    page.clearServerDelete();
+            }
+        }
+    }
+
+
+    // ─── 世界备份对话框 ────────────────────────────────────
+
+    Loader {
+        anchors.fill: parent
+        z: 85
+        active: (page && page.live) && String(BedrockContent.backupWorldId || "").length > 0
+        sourceComponent: backupDialogComponent
+    }
+
+    Component {
+        id: backupDialogComponent
+
+        Item {
+            anchors.fill: parent
+
+            Rectangle {
+                anchors.fill: parent
+                color: Theme?.scrim ?? "transparent"
+                MouseArea { anchors.fill: parent; onClicked: { if (page && page.live) BedrockContent.closeBackups(); } }
+            }
+
+            Rectangle {
+                objectName: "bedrockContentBackupDialog"
+                anchors.centerIn: parent
+                width: Math.min(760, Math.max(360, parent.width - 64))
+                height: Math.min(620, Math.max(320, parent.height - 64))
+                color: Theme?.cardBg ?? "transparent"
+                radius: Theme?.radiusMd ?? 0
+                border.width: 1
+                border.color: Theme?.cardBorder ?? "transparent"
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Theme?.spacingSm ?? 0
+                    spacing: Theme?.spacingXs ?? 0
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: page.t("bedrock_content_backup_title") + " · " + String(BedrockContent.backupWorldName || "")
+                            color: Theme?.textPrimary ?? "transparent"
+                            font.pixelSize: Theme?.fontSizeTitle ?? 18
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                        FmButton {
+                            primary: false
+                            iconName: "close"
+                            text: page.t("bedrock_content_close")
+                            onClicked: { if (page && page.live) BedrockContent.closeBackups(); }
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: page.t("bedrock_content_backup_running_hint")
+                        color: Theme?.textSecondary ?? "transparent"
+                        font.pixelSize: Theme?.fontSizeSmall ?? 10
+                        wrapMode: Text.WordWrap
+                    }
+
+                    FmInfoBar {
+                        Layout.fillWidth: true
+                        visible: String(BedrockContent.backupError || "").length > 0
+                        level: "error"
+                        text: String(BedrockContent.backupError || "")
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme?.spacingSm ?? 0
+                        FmTextField {
+                            id: backupNoteField
+                            objectName: "bedrockContentBackupNoteField"
+                            Layout.fillWidth: true
+                            placeholder: page.t("bedrock_content_backup_note_placeholder")
+                        }
+                        FmButton {
+                            primary: true
+                            iconName: "backup"
+                            text: page.t("bedrock_content_backup_create")
+                            enabled: !BedrockContent.busy
+                            onClicked: {
+                                if (page && page.live) {
+                                    BedrockContent.createBackup(String(BedrockContent.backupWorldId || ""), backupNoteField.text);
+                                    backupNoteField.text = "";
+                                }
+                            }
+                        }
+                    }
+
+                    FmLoadingState {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 64
+                        visible: String(BedrockContent.backupState || "") === "idle"
+                                || String(BedrockContent.backupState || "") === "loading"
+                        title: page.t("bedrock_content_backup_loading")
+                    }
+
+                    Flickable {
+                        id: backupsFlick
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentWidth: backupsInner.width
+                        contentHeight: backupsInner.implicitHeight
+                        clip: true
+                        visible: String(BedrockContent.backupState || "") === "ready" && BedrockContent.backups.length > 0
+                        ScrollBar.vertical: FmScrollBar {}
+
+                        ColumnLayout {
+                            id: backupsInner
+                            width: backupsFlick.width
+                            spacing: Theme?.spacingXs ?? 0
+
+                            Repeater {
+                                model: (page && page.live) ? BedrockContent.backups : []
+
+                                delegate: Rectangle {
+                                    id: backupCard
+                                    required property var modelData
+                                    width: backupsInner.width
+                                    height: backupColumn.implicitHeight + 2 * (Theme?.spacingSm ?? 0)
+                                    color: Theme?.bgLight ?? "transparent"
+                                    radius: Theme?.radiusMd ?? 0
+                                    border.width: 1
+                                    border.color: Theme?.cardBorder ?? "transparent"
+
+                                    ColumnLayout {
+                                        id: backupColumn
+                                        anchors.fill: parent
+                                        anchors.margins: Theme?.spacingSm ?? 0
+                                        spacing: Theme?.spacingXs ?? 0
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: Theme?.spacingXs ?? 0
+                                            Text {
+                                                text: String(modelData.kindLabel || "")
+                                                color: Theme?.textPrimary ?? "transparent"
+                                                font.pixelSize: Theme?.fontSizeBase ?? 12
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: String(modelData.timestamp || "")
+                                                color: Theme?.textSecondary ?? "transparent"
+                                                font.pixelSize: Theme?.fontSizeSmall ?? 10
+                                                elide: Text.ElideRight
+                                            }
+                                            Text {
+                                                text: String(modelData.sizeText || "")
+                                                color: Theme?.textSecondary ?? "transparent"
+                                                font.pixelSize: Theme?.fontSizeSmall ?? 10
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            visible: String(modelData.note || "").length > 0
+                                            text: String(modelData.note || "")
+                                            color: Theme?.textSecondary ?? "transparent"
+                                            font.pixelSize: Theme?.fontSizeSmall ?? 10
+                                            wrapMode: Text.WordWrap
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: Theme?.spacingXs ?? 0
+                                            Item { Layout.fillWidth: true }
+                                            FmButton {
+                                                primary: false
+                                                iconName: "history"
+                                                text: page.t("bedrock_content_backup_restore")
+                                                enabled: !BedrockContent.busy
+                                                onClicked: page.requestBackupRestore(modelData)
+                                            }
+                                            FmButton {
+                                                primary: false
+                                                iconName: "check"
+                                                text: page.t("bedrock_content_backup_verify")
+                                                enabled: !BedrockContent.busy
+                                                onClicked: {
+                                                    if (page && page.live)
+                                                        BedrockContent.verifyBackup(String(BedrockContent.backupWorldId || ""), String(modelData.id || ""));
+                                                }
+                                            }
+                                            FmButton {
+                                                primary: false
+                                                iconName: "upload"
+                                                text: page.t("bedrock_content_backup_export")
+                                                enabled: !BedrockContent.busy
+                                                onClicked: page.backupExport(modelData)
+                                            }
+                                            FmButton {
+                                                primary: false
+                                                danger: true
+                                                iconName: "trash"
+                                                text: page.t("bedrock_content_backup_delete")
+                                                enabled: !BedrockContent.busy
+                                                onClicked: page.requestBackupDelete(modelData)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    FmEmptyState {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: String(BedrockContent.backupState || "") === "ready" && BedrockContent.backups.length === 0
+                        iconName: "backup"
+                        title: page.t("bedrock_content_backup_empty")
+                        description: page.t("bedrock_content_backup_empty_desc")
+                    }
+                }
+            }
+        }
+    }
+
+    // ─── 备份还原 / 删除确认 ───────────────────────────────
+
+    Loader {
+        anchors.fill: parent
+        z: 96
+        active: (page && page.live) && page.backupRestoreId.length > 0
+        sourceComponent: backupRestoreComponent
+    }
+
+    Component {
+        id: backupRestoreComponent
+
+        ConfirmDialog {
+            objectName: "bedrockContentBackupRestoreDialog"
+            modalScrim: true
+            request: ({
+                "title": page.t("bedrock_content_backup_restore_title"),
+                "message": page.backupRestoreMessage(),
+                "default": false
+            })
+            onAnswered: function (value) {
+                if (value)
+                    page.confirmBackupRestore();
+                else
+                    page.backupRestoreId = "";
+            }
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        z: 96
+        active: (page && page.live) && page.backupDeleteId.length > 0
+        sourceComponent: backupDeleteComponent
+    }
+
+    Component {
+        id: backupDeleteComponent
+
+        ConfirmDialog {
+            objectName: "bedrockContentBackupDeleteDialog"
+            modalScrim: true
+            request: ({
+                "title": page.t("bedrock_content_backup_delete_title"),
+                "message": page.backupDeleteMessage(),
+                "default": false
+            })
+            onAnswered: function (value) {
+                if (value)
+                    page.confirmBackupDelete();
+                else
+                    page.backupDeleteId = "";
+            }
+        }
+    }
+
 }

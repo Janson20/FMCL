@@ -157,6 +157,23 @@ def scan_world_sizes(paths: ContentPaths) -> Dict[str, int]:
     return sizes
 
 
+def world_dir_for(paths: ContentPaths, world_id: str) -> Optional[Path]:
+    """按世界目录名校验并返回世界目录；非法路径或不存在返回 ``None``。"""
+    raw = str(world_id or "").strip()
+    if not raw or raw in (".", "..") or any(sep in raw for sep in ("/", "\\", "\x00")):
+        return None
+    root = Path(paths.worlds)
+    folder = root / raw
+    try:
+        resolved_root = root.resolve()
+        resolved = folder.resolve()
+    except OSError:
+        return None
+    if resolved.parent != resolved_root or not folder.is_dir() or not (folder / "level.dat").is_file():
+        return None
+    return folder
+
+
 def _pack_file_entries(path: Path) -> Dict[str, Any]:
     if not path.is_file():
         return {"entries": [], "error": ""}
@@ -334,4 +351,5 @@ __all__ = [
     "scan_world_sizes",
     "scan_worlds",
     "set_world_pack",
+    "world_dir_for",
 ]

@@ -21,7 +21,7 @@ STATE_LOADING = "loading"
 STATE_READY = "ready"
 STATE_ERROR = "error"
 
-TABS: Tuple[str, ...] = ("worlds", "resource", "behavior", "skin", "template")
+TABS: Tuple[str, ...] = ("worlds", "resource", "behavior", "skin", "template", "servers")
 PACK_TABS: Tuple[str, ...] = ("resource", "behavior", "skin", "template")
 
 CALLBACK_NAMES: Tuple[str, ...] = ("bedrock_get_installed_versions", "bedrock_is_running")

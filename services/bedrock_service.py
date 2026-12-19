@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import inspect
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -247,6 +248,14 @@ class DotnetCheck:
 # ═══════════════════════════════════════════════════════════════════
 # 服务对象
 # ═══════════════════════════════════════════════════════════════════
+
+
+def _run_after_exit_backup(backup_service: Any, paths: Any) -> None:
+    """退出后在 daemon 线程里补做自动备份；异常只记日志，不影响任何链路。"""
+    try:
+        backup_service.auto_backup_after_exit(paths)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("基岩版退出后自动备份失败: %s", exc)
 
 
 class BedrockService(Service):
@@ -585,10 +594,81 @@ class BedrockService(Service):
                         )
                 except ImportError:
                     pass
-            success, msg = callbacks["bedrock_launch_version"](name, "", access_token)
+            args = ""
+            if info and info.get("path"):
+                try:
+                    from launcher.bedrock import instance_meta
+
+                    args = instance_meta.effective_args(instance_meta.read_meta(info["path"]))
+                except Exception as exc:  # noqa: BLE001 - sidecar 读取失败不阻断启动
+                    logger.warning("读取基岩版实例启动参数失败: %s", exc)
+            backup_service = self._optional_service("bedrock_backup")
+            backup_paths = self._backup_paths(info) if info else None
+            if backup_service is not None and backup_paths is not None:
+                try:
+                    backup_service.auto_backup_before_launch(backup_paths)
+                except Exception as exc:  # noqa: BLE001 - 备份失败不阻断启动
+                    logger.warning("基岩版启动前自动备份失败: %s", exc)
+            active_started: Dict[str, Any] = {"epoch": None}
+
+            def _on_start(pid: int) -> None:
+                active_started["epoch"] = time.time()
+
+            def _on_exit(code: int) -> None:
+                started = active_started.get("epoch")
+                if started is not None and info and info.get("path"):
+                    try:
+                        from launcher.bedrock import instance_meta
+
+                        instance_meta.record_session(info["path"], float(started), time.time(), code)
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("记录基岩版游玩时长失败: %s", exc)
+                if backup_service is not None and backup_paths is not None:
+                    # 这里已经是 core 的基岩版启动 worker 线程（on_exit 由它在游戏退出后调用），
+                    # 直接补做退出后备份即可，不阻塞界面、也不再新起线程。
+                    _run_after_exit_backup(backup_service, backup_paths)
+
+            handler = callbacks["bedrock_launch_version"]
+            extra: Dict[str, Any] = {}
+            if _accepts_keyword(handler, "on_start"):
+                extra["on_start"] = _on_start
+            if _accepts_keyword(handler, "on_exit"):
+                extra["on_exit"] = _on_exit
+            success, msg = handler(name, args, access_token, **extra)
             return LaunchOutcome(name, success, msg)
         finally:
             LAUNCH_LOCK.release()
+
+    def _optional_service(self, name: str) -> Any:
+        """取可选服务；未绑定上下文（单测）或服务缺失时返回 None。"""
+        if not self.attached:
+            return None
+        try:
+            return self.try_get(name)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("取基岩版可选服务 %s 失败: %s", name, exc)
+            return None
+
+    def _backup_paths(self, info: Dict[str, Any]) -> Any:
+        """按实例的构建 / 版本类型解析数据根，得到备份需要的 ContentPaths。"""
+        try:
+            from launcher.bedrock import data as data_module
+
+            preferred = ""
+            try:
+                mapping = getattr(self._resolve_config(), "bedrock_data_users", {}) or {}
+                if isinstance(mapping, dict):
+                    key = data_module.config_key(str(info.get("game_type", "release") or "release"))
+                    preferred = str(mapping.get(key, "") or "").strip()
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("读取 bedrock_data_users 失败: %s", exc)
+            root = data_module.resolve_root(info, preferred)
+            if not root.available:
+                return None
+            return data_module.content_paths(root)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("解析基岩版数据根失败: %s", exc)
+            return None
 
     def msa_login_flow(
         self,

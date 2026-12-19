@@ -359,6 +359,11 @@ class Config:
         # 基岩版数据根用户选择：release / preview -> GDK Users 下的用户目录名
         self.bedrock_data_users: Dict[str, str] = {}
 
+        # 基岩版世界备份（与 Java 版 backup_auto_* 独立）
+        self.bedrock_backup_auto_launch: bool = False
+        self.bedrock_backup_auto_exit: bool = False
+        self.bedrock_backup_max_per_world: int = 5
+
         # 语言设置
         self.language: str = self.DEFAULT_LANGUAGE
 
@@ -722,6 +727,15 @@ class Config:
                     for key, value in data["bedrock_data_users"].items()
                     if str(key).strip() and str(value).strip()
                 }
+            if "bedrock_backup_auto_launch" in data:
+                self.bedrock_backup_auto_launch = bool(data["bedrock_backup_auto_launch"])
+            if "bedrock_backup_auto_exit" in data:
+                self.bedrock_backup_auto_exit = bool(data["bedrock_backup_auto_exit"])
+            if "bedrock_backup_max_per_world" in data:
+                try:
+                    self.bedrock_backup_max_per_world = int(data["bedrock_backup_max_per_world"])
+                except (TypeError, ValueError):
+                    self.bedrock_backup_max_per_world = 5
             if "accounts_file" in data:
                 self.accounts_file = data["accounts_file"]
             if "current_account_id" in data:
@@ -789,6 +803,9 @@ class Config:
                 "bedrock_terms_accepted": self.bedrock_terms_accepted,
                 "bedrock_components_consented": self.bedrock_components_consented,
                 "bedrock_data_users": dict(self.bedrock_data_users),
+                "bedrock_backup_auto_launch": self.bedrock_backup_auto_launch,
+                "bedrock_backup_auto_exit": self.bedrock_backup_auto_exit,
+                "bedrock_backup_max_per_world": self.bedrock_backup_max_per_world,
                 "backup_dir": self.backup_dir,
                 "backup_compress_level": self.backup_compress_level,
                 "backup_max_per_world": self.backup_max_per_world,

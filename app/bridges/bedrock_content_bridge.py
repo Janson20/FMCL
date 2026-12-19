@@ -17,11 +17,14 @@ import base64
 import logging
 import threading
 from collections import Counter
+from datetime import datetime
 from functools import partial
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
+from services.bedrock_backup_service import BedrockBackupService
 from services.bedrock_content_service import BedrockContentService
 from services.bedrock_content_session import (
     PACK_TABS,
@@ -45,6 +48,13 @@ TASK_EXPORT = "bedrock_content.export"
 TASK_DELETE = "bedrock_content.delete"
 TASK_WORLD_PACKS = "bedrock_content.world_packs"
 TASK_TOGGLE = "bedrock_content.toggle"
+TASK_SERVER_PING = "bedrock_content.server_ping"
+TASK_BACKUP_LIST = "bedrock_content.backup_list"
+TASK_BACKUP_CREATE = "bedrock_content.backup_create"
+TASK_BACKUP_RESTORE = "bedrock_content.backup_restore"
+TASK_BACKUP_VERIFY = "bedrock_content.backup_verify"
+TASK_BACKUP_EXPORT = "bedrock_content.backup_export"
+TASK_BACKUP_DELETE = "bedrock_content.backup_delete"
 
 TYPE_KEYS = {"release": "bedrock_type_release", "preview": "bedrock_type_preview", "beta": "bedrock_type_beta"}
 
@@ -107,6 +117,20 @@ class BedrockContentBridge(QObject):
         self._world_packs_behavior: List[Dict[str, Any]] = []
         self._world_packs_loading = False
         self._world_packs_error = ""
+        self._backup_service: Optional[BedrockBackupService] = None
+        self._servers: List[Dict[str, Any]] = []
+        self._servers_state = STATE_IDLE
+        self._servers_error = ""
+        self._servers_malformed = 0
+        self._server_pings: Dict[str, Dict[str, Any]] = {}
+        self._backup_world_id = ""
+        self._backup_world_name = ""
+        self._backup_rows: List[Dict[str, Any]] = []
+        self._backup_state = STATE_IDLE
+        self._backup_error = ""
+        self._backup_settings: Dict[str, Any] = {"autoLaunch": False, "autoExit": False, "maxPerWorld": 5}
+        self._backup_token = 0
+        self._instance_meta: Dict[str, Any] = {}
         self._scan_token = 0
         self._sizes_token = 0
         self._op_token = 0
@@ -121,6 +145,7 @@ class BedrockContentBridge(QObject):
     def bind(self, context: Any = None) -> None:
         self._context = context
         self._service = self._service_of(context, "bedrock_content") or BedrockContentService()
+        self._backup_service = self._service_of(context, "bedrock_backup") or BedrockBackupService()
         self._tasks = getattr(context, "tasks", None) if context is not None else None
         self._launcher = self._service_of(context, "launcher")
         self._session = BedrockContentSession(self._service, launcher=self._launcher)
@@ -145,6 +170,17 @@ class BedrockContentBridge(QObject):
         self._world_packs_behavior = []
         self._world_packs_loading = False
         self._world_packs_error = ""
+        self._servers = []
+        self._servers_state = STATE_IDLE
+        self._servers_error = ""
+        self._servers_malformed = 0
+        self._server_pings = {}
+        self._backup_world_id = ""
+        self._backup_world_name = ""
+        self._backup_rows = []
+        self._backup_state = STATE_IDLE
+        self._backup_error = ""
+        self._instance_meta = {}
         self._sync()
 
     def _service_of(self, context: Any, name: str) -> Any:
@@ -340,6 +376,68 @@ class BedrockContentBridge(QObject):
     def worldPacksError(self) -> str:  # noqa: N802
         return self._world_packs_error
 
+    @Property("QVariantList", notify=viewChanged)
+    def servers(self) -> List[Dict[str, Any]]:
+        return [self._decorate_server(row) for row in self._servers]
+
+    @Property(str, notify=viewChanged)
+    def serversState(self) -> str:  # noqa: N802
+        return self._servers_state
+
+    @Property(str, notify=viewChanged)
+    def serversError(self) -> str:  # noqa: N802
+        return self._servers_error
+
+    @Property(int, notify=viewChanged)
+    def serversMalformedCount(self) -> int:  # noqa: N802
+        return self._servers_malformed
+
+    @Property(str, notify=viewChanged)
+    def backupWorldId(self) -> str:  # noqa: N802
+        return self._backup_world_id
+
+    @Property(str, notify=viewChanged)
+    def backupWorldName(self) -> str:  # noqa: N802
+        return self._backup_world_name
+
+    @Property("QVariantList", notify=viewChanged)
+    def backups(self) -> List[Dict[str, Any]]:
+        return [self._decorate_backup(row) for row in self._backup_rows]
+
+    @Property(str, notify=viewChanged)
+    def backupState(self) -> str:  # noqa: N802
+        return self._backup_state
+
+    @Property(str, notify=viewChanged)
+    def backupError(self) -> str:  # noqa: N802
+        return self._backup_error
+
+    @Property("QVariantMap", notify=viewChanged)
+    def backupSettings(self) -> Dict[str, Any]:  # noqa: N802
+        return dict(self._backup_settings)
+
+    @Property("QVariantMap", notify=viewChanged)
+    def launchSettings(self) -> Dict[str, Any]:  # noqa: N802
+        launch = self._instance_meta.get("launch") if isinstance(self._instance_meta.get("launch"), dict) else {}
+        return {"args": str(launch.get("args", "") or ""), "editorMode": bool(launch.get("editorMode", False))}
+
+    @Property("QVariantMap", notify=viewChanged)
+    def playStats(self) -> Dict[str, Any]:  # noqa: N802
+        play = self._instance_meta.get("play") if isinstance(self._instance_meta.get("play"), dict) else {}
+        total = 0
+        try:
+            total = max(0, int(play.get("totalSeconds", 0) or 0))
+        except (TypeError, ValueError):
+            total = 0
+        return {
+            "totalSeconds": total,
+            "totalText": self._format_duration(total),
+            "sessions": max(0, int(play.get("sessions", 0) or 0)),
+            "firstLaunchedAt": str(play.get("firstLaunchedAt", "") or ""),
+            "lastLaunchedAt": str(play.get("lastLaunchedAt", "") or ""),
+            "lastExitCode": play.get("lastExitCode"),
+        }
+
     # ─── 路由 / 刷新 / 页签 ─────────────────────────────────
 
     @Slot(str, str)
@@ -355,6 +453,17 @@ class BedrockContentBridge(QObject):
         self._world_packs_resource = []
         self._world_packs_behavior = []
         self._world_packs_error = ""
+        self._servers = []
+        self._servers_state = STATE_IDLE
+        self._servers_error = ""
+        self._servers_malformed = 0
+        self._server_pings = {}
+        self._backup_world_id = ""
+        self._backup_world_name = ""
+        self._backup_rows = []
+        self._backup_state = STATE_IDLE
+        self._backup_error = ""
+        self._instance_meta = {}
         pending_changed = True
         self._instance_error = ""
         if not session.core_ready:
@@ -389,6 +498,9 @@ class BedrockContentBridge(QObject):
             self.pendingChanged.emit()
             self.worldPacksChanged.emit()
             return
+        self._load_instance_meta()
+        self._reload_backup_settings()
+        self._reload_servers_now()
         self._sync()
         self.pendingChanged.emit()
         self.worldPacksChanged.emit()
@@ -611,6 +723,357 @@ class BedrockContentBridge(QObject):
         if self._cancel_event is not None:
             self._cancel_event.set()
 
+    # ─── 服务器列表 ────────────────────────────────────────
+
+    @staticmethod
+    def _server_key(address: Any, port: Any) -> str:
+        return f"{str(address or '').strip()}:{str(port or '').strip()}"
+
+    def _reload_servers_now(self) -> None:
+        session = self._session
+        if session is None or not session.root_available or session.paths is None:
+            self._servers = []
+            self._servers_state = STATE_IDLE
+            self._servers_error = ""
+            self._servers_malformed = 0
+            self._server_pings = {}
+            return
+        result = self._service.read_servers(session.paths)
+        if not result.get("ok"):
+            self._servers = []
+            self._servers_state = STATE_ERROR
+            self._servers_error = self._error_text(str(result.get("error", "operation_failed")))
+            self._servers_malformed = 0
+            return
+        self._servers = list(result.get("rows") or [])
+        self._servers_malformed = len(result.get("malformed") or [])
+        self._servers_state = STATE_READY
+        self._servers_error = ""
+        keys = {self._server_key(row.get("address"), row.get("port")) for row in self._servers}
+        self._server_pings = {key: value for key, value in self._server_pings.items() if key in keys}
+
+    @Slot()
+    def refreshServers(self) -> None:  # noqa: N802
+        session = self._ensure_ready()
+        if session is None or not session.root_available:
+            self._sync()
+            return
+        self._reload_servers_now()
+        self.viewChanged.emit()
+
+    def _save_server(self, action: str, payload: Dict[str, Any]) -> bool:
+        session = self._ensure_ready()
+        if session is None or not session.core_ready or not session.root_available:
+            return False
+        if session.game_running():
+            self._fail_guard()
+            return False
+        result = self._service.save_server(session.paths, action, payload)
+        if not result.get("ok"):
+            self._notice_text(self._error_text(str(result.get("error", "operation_failed"))), "error")
+            return False
+        self._reload_servers_now()
+        self._notice_text(_("bedrock_content_server_saved"), "success")
+        self.viewChanged.emit()
+        return True
+
+    @Slot(str, str, str, result=bool)
+    def addServer(self, name: str, address: str, port: str) -> bool:  # noqa: N802
+        return self._save_server("add", {"name": name, "address": address, "port": port})
+
+    @Slot(str, str, str, str, str, str, result=bool)
+    def updateServer(
+        self, orig_name: str, orig_address: str, orig_port: str, name: str, address: str, port: str
+    ) -> bool:  # noqa: N802
+        return self._save_server(
+            "update",
+            {
+                "original": {"name": orig_name, "address": orig_address, "port": orig_port},
+                "name": name,
+                "address": address,
+                "port": port,
+            },
+        )
+
+    @Slot(str, str, str, result=bool)
+    def deleteServer(self, name: str, address: str, port: str) -> bool:  # noqa: N802
+        return self._save_server("delete", {"original": {"name": name, "address": address, "port": port}})
+
+    def _apply_ping(self, key: str, result: Dict[str, Any]) -> None:
+        row_exists = any(self._server_key(row.get("address"), row.get("port")) == key for row in self._servers)
+        if not row_exists:
+            return
+        data = dict(result or {})
+        data["state"] = "online" if data.get("online") else "offline"
+        self._server_pings[key] = data
+        self.viewChanged.emit()
+
+    @Slot(str, str)
+    def pingServer(self, address: str, port: str) -> None:  # noqa: N802
+        session = self._session
+        if session is None or not session.root_available or not address or not port:
+            return
+        key = self._server_key(address, port)
+        if not any(self._server_key(row.get("address"), row.get("port")) == key for row in self._servers):
+            return
+        if (self._server_pings.get(key) or {}).get("state") == "testing":
+            return
+        self._server_pings[key] = {"state": "testing"}
+        self.viewChanged.emit()
+        if self._tasks is None:
+            self._apply_ping(key, self._service.ping_server(address, port))
+            return
+
+        def done(result: Any) -> None:
+            self._post({"kind": "ping-done", "key": key, "result": result})
+
+        def fail(error: Any) -> None:
+            self._post({"kind": "ping-error", "key": key, "error": str(error)})
+
+        self._submit(TASK_SERVER_PING + ":" + key, partial(self._service.ping_server, address, port), done, fail)
+
+    @Slot()
+    def pingAllServers(self) -> None:  # noqa: N802
+        for row in list(self._servers):
+            self.pingServer(str(row.get("address", "")), str(row.get("port", "")))
+
+    # ─── 实例 sidecar / 启动设置 ───────────────────────────
+
+    def _load_instance_meta(self) -> None:
+        session = self._session
+        if session is None or not session.info:
+            self._instance_meta = {}
+            return
+        path_text = str(session.info.get("path", "") or "")
+        try:
+            self._instance_meta = self._service.read_instance_meta(path_text) if path_text else {}
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("读取基岩版实例 sidecar 失败: %s", exc)
+            self._instance_meta = {}
+
+    @Slot(bool, str, result=bool)
+    def saveLaunchSettings(self, editor_mode: bool, args: str) -> bool:  # noqa: N802
+        session = self._ensure_ready()
+        if session is None or not session.info or not session.info.get("path"):
+            return False
+        result = self._service.save_launch_settings(str(session.info.get("path", "")), bool(editor_mode), args)
+        if not result.get("ok"):
+            self._notice_text(self._error_text(str(result.get("error", "operation_failed"))), "error")
+            return False
+        self._instance_meta = dict(result.get("meta") or {})
+        self._notice_text(_("bedrock_content_settings_saved"), "success")
+        self.viewChanged.emit()
+        return True
+
+    # ─── 世界备份 ──────────────────────────────────────────
+
+    def _reload_backup_settings(self) -> None:
+        if self._backup_service is None:
+            return
+        try:
+            self._backup_settings = dict(self._backup_service.get_settings())
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("读取基岩版备份设置失败: %s", exc)
+            self._backup_settings = {"autoLaunch": False, "autoExit": False, "maxPerWorld": 5}
+
+    @Slot(bool, bool, str, result=bool)
+    def saveBackupSettings(self, auto_launch: bool, auto_exit: bool, max_per_world: str) -> bool:  # noqa: N802
+        if self._backup_service is None:
+            return False
+        result = self._backup_service.save_settings(bool(auto_launch), bool(auto_exit), max_per_world)
+        if not result.get("ok"):
+            self._notice_text(self._error_text(str(result.get("error", "operation_failed"))), "error")
+            return False
+        self._reload_backup_settings()
+        self._notice_text(_("bedrock_content_settings_saved"), "success")
+        self.viewChanged.emit()
+        return True
+
+    @Slot(str)
+    def requestBackups(self, world_id: str) -> None:  # noqa: N802
+        session = self._ensure_ready()
+        if (
+            session is None
+            or not session.core_ready
+            or not session.root_available
+            or not world_id
+            or self._tasks is None
+            or self._backup_service is None
+        ):
+            return
+        self._backup_token += 1
+        token = self._backup_token
+        name = next((str(row.get("name", "")) for row in self._worlds if str(row.get("id", "")) == world_id), world_id)
+        self._backup_world_id = world_id
+        self._backup_world_name = name
+        self._backup_rows = []
+        self._backup_state = STATE_LOADING
+        self._backup_error = ""
+        self.viewChanged.emit()
+        self._submit(
+            TASK_BACKUP_LIST,
+            partial(self._backup_service.list_backups, world_id),
+            partial(self._task_done, "backups-done", token),
+            partial(self._task_error, "backups-error", token),
+        )
+
+    @Slot()
+    def closeBackups(self) -> None:  # noqa: N802
+        self._backup_token += 1
+        self._backup_world_id = ""
+        self._backup_world_name = ""
+        self._backup_rows = []
+        self._backup_state = STATE_IDLE
+        self._backup_error = ""
+        self.viewChanged.emit()
+
+    @Slot(str, str)
+    def createBackup(self, world_id: str, note: str) -> None:  # noqa: N802
+        session = self._ensure_ready()
+        if (
+            session is None
+            or not session.core_ready
+            or self._busy
+            or not session.root_available
+            or self._backup_service is None
+        ):
+            return
+        row = next((item for item in self._worlds if str(item.get("id", "")) == world_id), None)
+        if row is None:
+            return
+        if session.game_running():
+            self._fail_guard()
+            return
+        token, event = self._begin_op("backup", world_id, _("bedrock_content_busy_backup"))
+        if token is None:
+            return
+        work = partial(
+            self._backup_service.create_backup,
+            Path(str(row.get("path", ""))),
+            kind="manual",
+            note=str(note or ""),
+            progress=self._progress_callback(token),
+            cancel=event.is_set,
+        )
+        self._submit(
+            TASK_BACKUP_CREATE,
+            work,
+            partial(self._task_done, "backup-create-done", token),
+            partial(self._task_error, "backup-create-error", token),
+        )
+
+    @Slot(str, str)
+    def restoreBackup(self, world_id: str, entry_id: str) -> None:  # noqa: N802
+        session = self._ensure_ready()
+        if (
+            session is None
+            or not session.core_ready
+            or self._busy
+            or not session.root_available
+            or self._backup_service is None
+        ):
+            return
+        if not world_id or not entry_id:
+            return
+        if session.game_running():
+            self._fail_guard()
+            return
+        token, event = self._begin_op("restore", entry_id, _("bedrock_content_busy_restore"))
+        if token is None:
+            return
+        work = partial(
+            self._backup_service.restore_backup,
+            session.paths,
+            world_id,
+            entry_id,
+            progress=self._progress_callback(token),
+            cancel=event.is_set,
+        )
+        self._submit(
+            TASK_BACKUP_RESTORE,
+            work,
+            partial(self._task_done, "backup-restore-done", token),
+            partial(self._task_error, "backup-restore-error", token),
+        )
+
+    @Slot(str, str)
+    def verifyBackup(self, world_id: str, entry_id: str) -> None:  # noqa: N802
+        session = self._ensure_ready()
+        if (
+            session is None
+            or not session.core_ready
+            or self._busy
+            or not session.root_available
+            or self._backup_service is None
+        ):
+            return
+        token, _event = self._begin_op("verify", entry_id, _("bedrock_content_busy_verify"))
+        if token is None:
+            return
+        self._submit(
+            TASK_BACKUP_VERIFY,
+            partial(self._backup_service.verify_backup, world_id, entry_id),
+            partial(self._task_done, "backup-verify-done", token),
+            partial(self._task_error, "backup-verify-error", token),
+        )
+
+    @Slot(str, str, str)
+    def exportBackup(self, world_id: str, entry_id: str, target: str) -> None:  # noqa: N802
+        session = self._ensure_ready()
+        if (
+            session is None
+            or not session.core_ready
+            or self._busy
+            or not session.root_available
+            or self._backup_service is None
+        ):
+            return
+        target_text = self._local_path(target)
+        if not target_text:
+            return
+        token, event = self._begin_op("backup_export", entry_id, _("bedrock_content_busy_backup_export"))
+        if token is None:
+            return
+        work = partial(
+            self._backup_service.export_backup,
+            world_id,
+            entry_id,
+            target_text,
+            progress=self._progress_callback(token),
+            cancel=event.is_set,
+        )
+        self._submit(
+            TASK_BACKUP_EXPORT,
+            work,
+            partial(self._task_done, "backup-export-done", token),
+            partial(self._task_error, "backup-export-error", token),
+        )
+
+    @Slot(str, str)
+    def deleteBackup(self, world_id: str, entry_id: str) -> None:  # noqa: N802
+        session = self._ensure_ready()
+        if (
+            session is None
+            or not session.core_ready
+            or self._busy
+            or not session.root_available
+            or self._backup_service is None
+        ):
+            return
+        token, _event = self._begin_op("backup_delete", entry_id, _("bedrock_content_busy_backup_delete"))
+        if token is None:
+            return
+        self._submit(
+            TASK_BACKUP_DELETE,
+            partial(self._backup_service.delete_backup, world_id, entry_id),
+            partial(self._task_done, "backup-delete-done", token),
+            partial(self._task_error, "backup-delete-error", token),
+        )
+
+    def _reload_backups(self) -> None:
+        if self._backup_world_id:
+            self.requestBackups(self._backup_world_id)
+
     # ─── 世界附加包对话框 ──────────────────────────────────
 
     @Slot(str)
@@ -800,6 +1263,124 @@ class BedrockContentBridge(QObject):
                 return
             session.fail_scan(str(item.get("error", "")))
             self._sync()
+        elif kind in ("ping-done", "ping-error"):
+            key = str(item.get("key", ""))
+            if kind == "ping-done":
+                self._apply_ping(key, item.get("result") or {})
+            else:
+                self._apply_ping(key, {"online": False, "error": "network_error"})
+        elif kind == "backups-done":
+            if token != self._backup_token:
+                return
+            result = item.get("result")
+            self._backup_rows = list(result) if isinstance(result, list) else []
+            self._backup_state = STATE_READY
+            self._backup_error = ""
+            self.viewChanged.emit()
+        elif kind == "backups-error":
+            if token != self._backup_token:
+                return
+            self._backup_rows = []
+            self._backup_state = STATE_ERROR
+            self._backup_error = self._error_text("operation_failed")
+            self.viewChanged.emit()
+        elif kind in ("backup-create-done", "backup-create-error"):
+            if token != self._op_token:
+                return
+            self._finish_op()
+            if kind == "backup-create-error":
+                self._notice_text(
+                    _("bedrock_content_backup_create_failed", error=self._error_text("operation_failed")), "error"
+                )
+            else:
+                result = item.get("result") or {}
+                if result.get("ok"):
+                    self._notice_text(_("bedrock_content_backup_created"), "success")
+                else:
+                    self._notice_text(
+                        _("bedrock_content_backup_create_failed", error=self._error_text(str(result.get("error", "")))),
+                        "error",
+                    )
+            self._reload_backups()
+        elif kind in ("backup-restore-done", "backup-restore-error"):
+            if token != self._op_token:
+                return
+            self._finish_op()
+            succeeded = False
+            if kind == "backup-restore-error":
+                self._notice_text(
+                    _("bedrock_content_backup_restore_failed", error=self._error_text("operation_failed")), "error"
+                )
+            else:
+                result = item.get("result") or {}
+                if result.get("ok"):
+                    succeeded = True
+                    self._notice_text(_("bedrock_content_backup_restore_done"), "success")
+                else:
+                    self._notice_text(
+                        _(
+                            "bedrock_content_backup_restore_failed",
+                            error=self._error_text(str(result.get("error", ""))),
+                        ),
+                        "error",
+                    )
+            self._reload_backups()
+            if succeeded:
+                self._start_scan()
+        elif kind in ("backup-verify-done", "backup-verify-error"):
+            if token != self._op_token:
+                return
+            self._finish_op()
+            if kind == "backup-verify-error":
+                self._notice_text(
+                    _("bedrock_content_backup_verify_failed", error=self._error_text("operation_failed")), "error"
+                )
+            else:
+                result = item.get("result") or {}
+                if result.get("ok"):
+                    self._notice_text(_("bedrock_content_backup_verify_ok"), "success")
+                else:
+                    self._notice_text(
+                        _("bedrock_content_backup_verify_failed", error=self._error_text(str(result.get("error", "")))),
+                        "error",
+                    )
+        elif kind in ("backup-export-done", "backup-export-error"):
+            if token != self._op_token:
+                return
+            self._finish_op()
+            if kind == "backup-export-error":
+                self._notice_text(
+                    _("bedrock_content_backup_export_failed", error=self._error_text("operation_failed")), "error"
+                )
+            else:
+                result = item.get("result") or {}
+                if result.get("ok"):
+                    self._notice_text(
+                        _("bedrock_content_backup_export_done", path=str(result.get("path", ""))), "success"
+                    )
+                else:
+                    self._notice_text(
+                        _("bedrock_content_backup_export_failed", error=self._error_text(str(result.get("error", "")))),
+                        "error",
+                    )
+        elif kind in ("backup-delete-done", "backup-delete-error"):
+            if token != self._op_token:
+                return
+            self._finish_op()
+            if kind == "backup-delete-error":
+                self._notice_text(
+                    _("bedrock_content_backup_delete_failed", error=self._error_text("operation_failed")), "error"
+                )
+            else:
+                result = item.get("result") or {}
+                if result.get("ok"):
+                    self._notice_text(_("bedrock_content_backup_deleted"), "success")
+                else:
+                    self._notice_text(
+                        _("bedrock_content_backup_delete_failed", error=self._error_text(str(result.get("error", "")))),
+                        "error",
+                    )
+            self._reload_backups()
         elif kind == "progress":
             if token != self._op_token:
                 return
@@ -1066,6 +1647,98 @@ class BedrockContentBridge(QObject):
             "path": str(row.get("folderPath", "") or row.get("path", "")),
         }
 
+    def _decorate_server(self, row: Dict[str, Any]) -> Dict[str, Any]:
+        address = str(row.get("address", "") or "")
+        port = str(row.get("port", "") or "")
+        key = self._server_key(address, port)
+        ping = self._server_pings.get(key) or {}
+        state = str(ping.get("state", "untested") or "untested")
+        if state not in ("untested", "testing", "online", "offline"):
+            state = "untested"
+        return {
+            "name": str(row.get("name", "") or ""),
+            "address": address,
+            "port": port,
+            "addressPort": f"{address}:{port}",
+            "state": state,
+            "statusText": self._server_status_text(state, ping),
+            "level": (
+                "success"
+                if state == "online"
+                else ("error" if state == "offline" else ("accent" if state == "testing" else "neutral"))
+            ),
+            "latencyMs": int(ping.get("latencyMs", 0) or 0) if state == "online" else 0,
+            "version": str(ping.get("version", "") or ""),
+            "players": int(ping.get("players", 0) or 0),
+            "maxPlayers": int(ping.get("maxPlayers", 0) or 0),
+            "motd": str(ping.get("motd", "") or ""),
+        }
+
+    def _server_status_text(self, state: str, ping: Dict[str, Any]) -> str:
+        if state == "testing":
+            return _("bedrock_content_server_testing")
+        if state == "online":
+            return _(
+                "bedrock_content_server_online",
+                players=int(ping.get("players", 0) or 0),
+                max=int(ping.get("maxPlayers", 0) or 0),
+                latency=int(ping.get("latencyMs", 0) or 0),
+                version=str(ping.get("version", "") or "-"),
+            )
+        if state == "offline":
+            error = str(ping.get("error", "") or "network_error")
+            if error == "timeout":
+                return _("bedrock_content_server_timeout")
+            if error == "resolve_failed":
+                return _("bedrock_content_server_resolve_failed")
+            if error == "invalid_response":
+                return _("bedrock_content_server_invalid_response")
+            if error == "invalid_address":
+                return _("bedrock_content_server_invalid_address")
+            return _("bedrock_content_server_network_error")
+        return _("bedrock_content_server_untested")
+
+    @staticmethod
+    def _format_timestamp(timestamp: Any) -> str:
+        text = str(timestamp or "").strip()
+        if not text:
+            return ""
+        try:
+            return datetime.fromisoformat(text).astimezone().strftime("%Y-%m-%d %H:%M")
+        except ValueError:
+            return text[:16]
+
+    @staticmethod
+    def _format_duration(seconds: int) -> str:
+        total = max(0, int(seconds or 0))
+        hours, remainder = divmod(total, 3600)
+        minutes, secs = divmod(remainder, 60)
+        if hours:
+            return f"{hours}:{minutes:02d}:{secs:02d}"
+        return f"{minutes}:{secs:02d}"
+
+    def _decorate_backup(self, row: Dict[str, Any]) -> Dict[str, Any]:
+        kind = str(row.get("kind", "manual") or "manual")
+        trigger = str(row.get("trigger", "") or "")
+        if kind == "auto":
+            if trigger == "launch":
+                kind_label = _("bedrock_content_backup_auto_launch")
+            elif trigger == "exit":
+                kind_label = _("bedrock_content_backup_auto_exit")
+            else:
+                kind_label = _("bedrock_content_backup_auto")
+        else:
+            kind_label = _("bedrock_content_backup_manual")
+        return {
+            "id": str(row.get("id", "") or ""),
+            "kind": kind,
+            "kindLabel": kind_label,
+            "timestamp": self._format_timestamp(row.get("timestamp")),
+            "sizeText": self._size_text(row.get("size_bytes")),
+            "note": str(row.get("note", "") or ""),
+            "gameVersion": str(row.get("game_version", "") or ""),
+        }
+
     def _register_icon(self, key: str, raw: Any) -> str:
         if not isinstance(raw, (bytes, bytearray)) or not raw:
             return ""
@@ -1150,6 +1823,19 @@ class BedrockContentBridge(QObject):
             "replace_unavailable": _("bedrock_content_err_replace_unavailable"),
             "target_exists": _("bedrock_content_err_target_exists"),
             "load_failed": _("bedrock_content_err_load_failed"),
+            "args_too_long": _("bedrock_content_err_args_too_long"),
+            "invalid_max": _("bedrock_content_err_invalid_max"),
+            "busy": _("bedrock_content_err_busy"),
+            "backup_missing": _("bedrock_content_err_backup_missing"),
+            "invalid_target": _("bedrock_content_err_invalid_target"),
+            "save_failed": _("bedrock_content_err_save_failed"),
+            "server_name_required": _("bedrock_content_err_server_name_required"),
+            "server_name_too_long": _("bedrock_content_err_server_name_too_long"),
+            "server_name_invalid": _("bedrock_content_err_server_name_invalid"),
+            "server_address_required": _("bedrock_content_err_server_address_required"),
+            "server_address_invalid": _("bedrock_content_err_server_address_invalid"),
+            "server_port_invalid": _("bedrock_content_err_server_port_invalid"),
+            "server_missing": _("bedrock_content_err_server_missing"),
         }
         return mapping.get(value, _("bedrock_content_err_operation_failed"))
 

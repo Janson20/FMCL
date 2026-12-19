@@ -363,6 +363,7 @@ class BedrockManager:
         on_exit: Optional[Callable[[int], None]] = None,
         stop_event: Optional[threading.Event] = None,
         msa_access_token: str = "",
+        on_start: Optional[Callable[[int], None]] = None,
     ) -> bool:
         """启动已安装的基岩版版本（阻塞直至游戏退出）
 
@@ -373,6 +374,7 @@ class BedrockManager:
             stop_event: 取消事件
             msa_access_token: 微软账户 access_token（GDK 版系统无 Xbox
                 身份时用于认证注入启动）
+            on_start: 游戏进程确认启动后的回调（只调用一次，参数为 PID）
 
         Returns:
             True 表示启动成功（调用方在 on_exit 中感知退出）
@@ -390,10 +392,20 @@ class BedrockManager:
 
         if build_type == "GDK":
             game_pid = launch_mod.launch_gdk(folder, args, self._notify, msa_access_token=msa_access_token)
+            self._fire_start(on_start, game_pid)
             return self._wait_gdk(game_pid, on_exit, stop_event)
         else:
             launch_mod.launch_uwp(folder, game_type, args, self._notify)
-            return self._wait_uwp(game_type, on_exit, stop_event)
+            return self._wait_uwp(game_type, on_exit, stop_event, on_start=on_start)
+
+    @staticmethod
+    def _fire_start(on_start: Optional[Callable[[int], None]], game_pid: int) -> None:
+        if not callable(on_start):
+            return
+        try:
+            on_start(int(game_pid))
+        except Exception as exc:  # noqa: BLE001 - 统计回调失败不能影响启动
+            logger.warning("基岩版启动回调异常: %s", exc)
 
     def _wait_gdk(
         self, game_pid: int, on_exit: Optional[Callable[[int], None]], stop_event: Optional[threading.Event]
@@ -428,7 +440,11 @@ class BedrockManager:
         return True
 
     def _wait_uwp(
-        self, game_type: str, on_exit: Optional[Callable[[int], None]], stop_event: Optional[threading.Event]
+        self,
+        game_type: str,
+        on_exit: Optional[Callable[[int], None]],
+        stop_event: Optional[threading.Event],
+        on_start: Optional[Callable[[int], None]] = None,
     ) -> bool:
         """等待 UWP 游戏进程退出（轮询游戏进程名）"""
         import time
@@ -437,6 +453,7 @@ class BedrockManager:
             pid = launch_mod.find_game_process(game_type)
             if pid:
                 self._notify("游戏已启动")
+                self._fire_start(on_start, pid)
                 break
             time.sleep(1)
         else:

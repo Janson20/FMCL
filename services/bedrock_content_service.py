@@ -278,6 +278,81 @@ class BedrockContentService(Service):
         name = str(entry.get("name") or folder.name)
         return self._send_to_trash(folder, "bedrock_pack", name)
 
+    # ─── 服务器列表 / 实例 sidecar ──────────────────────────
+
+    def read_servers(self, paths: ContentPaths) -> Dict[str, Any]:
+        from launcher.bedrock import servers as servers_module
+
+        try:
+            payload = servers_module.read_servers(paths.servers_file)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("读取服务器列表失败: %s", exc)
+            return {"ok": False, "error": "operation_failed", "rows": [], "malformed": []}
+        return {"ok": True, "rows": list(payload.get("rows") or []), "malformed": list(payload.get("malformed") or [])}
+
+    def save_server(self, paths: ContentPaths, action: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        from launcher.bedrock import servers as servers_module
+
+        try:
+            current = servers_module.read_servers(paths.servers_file)
+            rows = [dict(row) for row in current.get("rows") or []]
+            malformed = list(current.get("malformed") or [])
+            kind = str(action or "")
+            data = dict(payload or {})
+            if kind == "add":
+                checked = servers_module.validate_server(data.get("name"), data.get("address"), data.get("port"))
+                if not checked.get("ok"):
+                    return {"ok": False, "error": checked.get("error", "server_invalid")}
+                rows.append(
+                    {"index": 0, "name": checked["name"], "address": checked["address"], "port": checked["port"]}
+                )
+            elif kind in ("update", "delete"):
+                original = data.get("original") if isinstance(data.get("original"), dict) else {}
+                target = None
+                for row in rows:
+                    if (
+                        str(row.get("name", "")) == str(original.get("name", ""))
+                        and str(row.get("address", "")) == str(original.get("address", ""))
+                        and str(row.get("port", "")) == str(original.get("port", ""))
+                    ):
+                        target = row
+                        break
+                if target is None:
+                    return {"ok": False, "error": "server_missing"}
+                if kind == "delete":
+                    rows.remove(target)
+                else:
+                    checked = servers_module.validate_server(data.get("name"), data.get("address"), data.get("port"))
+                    if not checked.get("ok"):
+                        return {"ok": False, "error": checked.get("error", "server_invalid")}
+                    target["name"] = checked["name"]
+                    target["address"] = checked["address"]
+                    target["port"] = checked["port"]
+            else:
+                return {"ok": False, "error": "operation_failed"}
+            servers_module.write_servers(paths.servers_file, rows, malformed)
+            return {"ok": True}
+        except servers_module.ServerFileError as exc:
+            return {"ok": False, "error": exc.code}
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("保存服务器列表失败: %s", exc)
+            return {"ok": False, "error": "operation_failed", "detail": str(exc)}
+
+    def ping_server(self, address: str, port: Any) -> Dict[str, Any]:
+        from launcher.bedrock import servers as servers_module
+
+        return servers_module.ping_server(address, port)
+
+    def read_instance_meta(self, instance_path: str) -> Dict[str, Any]:
+        from launcher.bedrock import instance_meta
+
+        return instance_meta.read_meta(instance_path)
+
+    def save_launch_settings(self, instance_path: str, editor_mode: Any, args: Any) -> Dict[str, Any]:
+        from launcher.bedrock import instance_meta
+
+        return instance_meta.save_launch_settings(instance_path, editor_mode, args)
+
     def open_folder(self, path_text: str) -> Dict[str, Any]:
         target = Path(str(path_text or ""))
         if not target.is_dir():

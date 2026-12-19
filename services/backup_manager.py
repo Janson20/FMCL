@@ -23,93 +23,11 @@ _ZIP_DEFLATE = getattr(zipfile, "ZIP_DEFLATE", 8)
 from logzero import logger
 
 from config import Config, _json_dumps, _json_loads
+from launcher.archive_store import BackupEntry, BackupIndex
+from launcher.archive_store import format_size as _format_size
+from launcher.archive_store import sanitize_filename as _sanitize_filename
 from services.trash_platform import move_to_os_trash
 from structured_logger import slog
-
-
-class BackupEntry:
-    """单条备份记录"""
-
-    def __init__(self, data: Dict[str, Any]):
-        self.id: str = data.get("id", str(uuid4()))
-        self.world_name: str = data.get("world_name", "")
-        self.timestamp: str = data.get("timestamp", "")
-        self.size_bytes: int = data.get("size_bytes", 0)
-        self.game_version: str = data.get("game_version", "")
-        self.note: str = data.get("note", "")
-        self.file_name: str = data.get("file_name", "")
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "id": self.id,
-            "world_name": self.world_name,
-            "timestamp": self.timestamp,
-            "size_bytes": self.size_bytes,
-            "game_version": self.game_version,
-            "note": self.note,
-            "file_name": self.file_name,
-        }
-
-    @property
-    def timestamp_dt(self) -> datetime:
-        try:
-            return datetime.fromisoformat(self.timestamp)
-        except (ValueError, TypeError):
-            return datetime.now(timezone.utc)
-
-    @property
-    def size_display(self) -> str:
-        b = self.size_bytes
-        if b >= 1024**3:
-            return f"{b / (1024 ** 3):.1f} GB"
-        if b >= 1024**2:
-            return f"{b / (1024 ** 2):.1f} MB"
-        if b >= 1024:
-            return f"{b / 1024:.1f} KB"
-        return f"{b} B"
-
-
-class BackupIndex:
-    """备份索引文件管理"""
-
-    def __init__(self, index_path: Path):
-        self.index_path = index_path
-        self._entries: List[BackupEntry] = []
-        self._load()
-
-    def _load(self):
-        if self.index_path.exists():
-            try:
-                with open(self.index_path, "rb") as f:
-                    data = _json_loads(f.read())
-                self._entries = [BackupEntry(e) for e in data.get("backups", [])]
-            except Exception as e:
-                logger.error(f"加载备份索引失败: {e}")
-                self._entries = []
-
-    def _save(self):
-        try:
-            self.index_path.parent.mkdir(parents=True, exist_ok=True)
-            data = {"backups": [e.to_dict() for e in self._entries]}
-            with open(self.index_path, "w", encoding="utf-8") as f:
-                f.write(_json_dumps(data, indent=2, ensure_ascii=False))
-        except Exception as e:
-            logger.error(f"保存备份索引失败: {e}")
-
-    @property
-    def entries(self) -> List[BackupEntry]:
-        return list(self._entries)
-
-    def add(self, entry: BackupEntry):
-        self._entries.append(entry)
-        self._save()
-
-    def remove(self, entry_id: str):
-        self._entries = [e for e in self._entries if e.id != entry_id]
-        self._save()
-
-    def find_by_world(self, world_name: str) -> List[BackupEntry]:
-        return [e for e in self._entries if e.world_name == world_name]
 
 
 class BackupManager:
@@ -698,21 +616,3 @@ class BackupManager:
             return True, f"已导出到: {dest_path}"
         except Exception as e:
             return False, f"导出失败: {e}"
-
-
-def _sanitize_filename(name: str) -> str:
-    """清理文件名中的非法字符"""
-    import re
-
-    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name)
-
-
-def _format_size(size_bytes: int) -> str:
-    """格式化文件大小"""
-    if size_bytes >= 1024**3:
-        return f"{size_bytes / (1024 ** 3):.1f} GB"
-    if size_bytes >= 1024**2:
-        return f"{size_bytes / (1024 ** 2):.1f} MB"
-    if size_bytes >= 1024:
-        return f"{size_bytes / 1024:.1f} KB"
-    return f"{size_bytes} B"

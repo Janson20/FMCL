@@ -157,6 +157,7 @@ QML_DYNAMIC_IMPORTS: Tuple[str, ...] = (
     "services.agent_chat_service",
     "services.bedrock_service",
     "services.bedrock_content_service",
+    "services.bedrock_backup_service",
     "services.crash_service",
     "services.game_service",
     "services.game_dir_service",

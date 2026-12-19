@@ -2825,30 +2825,53 @@ class MinecraftLauncher:
             logger.error(f"基岩版安装失败: {e}")
             return False, str(e)
 
-    def _bedrock_launch_version(self, name: str, args: str = "", access_token: str = "") -> tuple:
+    def _bedrock_launch_version(
+        self,
+        name: str,
+        args: str = "",
+        access_token: str = "",
+        on_start: Optional[Callable[[int], None]] = None,
+        on_exit: Optional[Callable[[int], None]] = None,
+    ) -> tuple:
         """启动基岩版版本（后台线程），返回 (是否已启动, 信息)
 
         access_token: GDK 版无系统 Xbox 身份时的微软账户 access_token（认证注入）
+        on_start / on_exit: 可选的启动成功与退出回调（退出回调在进度通知之后调用）
         """
         manager = self._get_bedrock_manager()
         if manager is None:
             return False, "基岩版仅支持 Windows 系统"
         try:
             threading.Thread(
-                target=self._bedrock_launch_worker, args=(manager, name, args, access_token), daemon=True
+                target=self._bedrock_launch_worker,
+                args=(manager, name, args, access_token, on_start, on_exit),
+                daemon=True,
             ).start()
             return True, "启动中"
         except Exception as e:
             logger.error(f"基岩版启动失败: {e}")
             return False, str(e)
 
-    def _bedrock_launch_worker(self, manager, name: str, args: str, access_token: str) -> None:
+    def _bedrock_launch_worker(
+        self,
+        manager,
+        name: str,
+        args: str,
+        access_token: str,
+        on_start: Optional[Callable[[int], None]] = None,
+        on_exit: Optional[Callable[[int], None]] = None,
+    ) -> None:
+        def _notify_exit(code: int) -> None:
+            self._bedrock_notify(f"基岩版已退出 (代码 {code})")
+            if callable(on_exit):
+                try:
+                    on_exit(code)
+                except Exception as exc:  # noqa: BLE001 - 退出回调异常不能吞掉通知
+                    logger.warning("基岩版退出回调异常: %s", exc)
+
         try:
             manager.launch_version(
-                name,
-                args=args,
-                msa_access_token=access_token,
-                on_exit=lambda code: self._bedrock_notify(f"基岩版已退出 (代码 {code})"),
+                name, args=args, msa_access_token=access_token, on_start=on_start, on_exit=_notify_exit
             )
         except Exception as e:
             logger.error(f"基岩版启动异常: {e}")
