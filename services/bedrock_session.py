@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
@@ -21,6 +22,8 @@ from services.bedrock_service import (
     LaunchOutcome,
     RemoveOutcome,
 )
+
+logger = logging.getLogger("services.bedrock_session")
 
 STATE_IDLE = "idle"
 STATE_LOADING = "loading"
@@ -103,7 +106,8 @@ class BedrockSession:
             if callable(getter):
                 try:
                     raw = getter()
-                except Exception:
+                except Exception as e:  # noqa: BLE001 - 一次取字典失败不该让整页打不开，但必须留下诊断
+                    logger.warning("取 launcher.get_callbacks() 失败，基岩版回调不可用: %s", e)
                     raw = None
                 if isinstance(raw, dict):
                     source = raw

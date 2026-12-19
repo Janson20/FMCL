@@ -180,6 +180,29 @@ def test_no_missing_callback_keys():
     assert missing_soft == [], f"软读取了无人提供的键（功能会静默失效）: {missing_soft}"
 
 
+def test_get_callbacks_can_be_built_and_bedrock_session_is_core_ready():
+    """键名都在也不够：字典值的 ``self.<方法>`` 已删除时，整个 ``get_callbacks()`` 会抛
+    AttributeError。基岩会话拿不到任何回调，页面就一直停在「启动器核心尚未就绪」。"""
+    from launcher import MinecraftLauncher
+    from services.bedrock_service import BedrockService
+    from services.bedrock_session import BedrockSession
+
+    launcher = object.__new__(MinecraftLauncher)  # 不跑 __init__，只验证属性解析
+    callbacks = launcher.get_callbacks()
+    assert "bedrock_get_installed_versions" in callbacks
+    assert BedrockSession(BedrockService(), launcher=launcher).core_ready
+
+
+def test_reset_game_dir_caches_drops_bedrock_manager():
+    """基岩管理器构造时固化了 versions_root；切目录不清它，列表与安装仍指向旧目录。"""
+    from launcher import MinecraftLauncher
+
+    launcher = object.__new__(MinecraftLauncher)
+    launcher._bedrock_manager = object()
+    launcher.reset_game_dir_caches()
+    assert launcher._bedrock_manager is None
+
+
 def test_install_game_and_get_ai_token_are_gone():
     """两个历史死键不得复活。"""
     keys = _load_script("check_callback_keys")

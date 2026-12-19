@@ -246,11 +246,15 @@ class MinecraftLauncher:
         """切换游戏目录后清掉与目录绑定的内存缓存。
 
         实例缓存按 versions 目录名做键、Java 扫描缓存按目录内容算结果；
-        不清的话切到另一个目录后会读到上一个目录的版本元数据。
+        基岩版管理器则在构造时固化了 versions_root。不清的话切到另一个目录
+        后会读到上一个目录的版本元数据。
         """
         self.invalidate_instance_cache()
         self._java_scan_cache = None
         self._java_scan_cache_time = 0.0
+        # 基岩版管理器在构造时就把 versions_root 固化成了当时的 .minecraft，
+        # 不一起丢掉的话切换目录后仍会扫描/安装到上一个目录。
+        self._bedrock_manager = None
 
     def set_account_system(self, account_system):
         self._account_system = account_system
@@ -2742,12 +2746,10 @@ class MinecraftLauncher:
             "set_java_mode": self.set_java_mode,
             "get_java_custom_path": self.get_java_custom_path,
             "set_java_custom_path": self.set_java_custom_path,
-            "save_music_state": self.save_music_state,
-            "load_music_state": self.load_music_state,
-            "get_music_baike_original_enabled": self.get_music_baike_original_enabled,
-            "set_music_baike_original_enabled": self.set_music_baike_original_enabled,
-            "get_wy_cookie": self.get_wy_cookie,
-            "set_wy_cookie": self.set_wy_cookie,
+            # 音乐回调（状态 / 百度百科开关 / 网易云 Cookie）随 Tk 界面退役
+            # 已无消费者，对应方法也已从 core 删除。旧键在这里调用 self 上已不存在
+            # 的方法，会让整个 get_callbacks() 在取字典时直接 AttributeError
+            # （基岩版等懒取回调的路径因此一直显示「启动器核心尚未就绪」）。
             # 基岩版相关（仅 Windows 可用，其他平台返回空实现）
             "bedrock_get_available_versions": self._bedrock_get_available_versions,
             "bedrock_get_installed_versions": self._bedrock_get_installed_versions,
